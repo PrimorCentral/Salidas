@@ -788,31 +788,42 @@ function etiquetaParte_(parte) {
  *   trae "camion"/"reparto" se usan; si no, se buscan en los camiones.
  * Devuelve { html, filas (para imprimir), totContados, totCargar, totSobra, camiones }.
  */
-function tablaCargaFija_(lista, revisar, marcarAjustadas, camiones) {
+function tablaCargaFija_(lista, revisar, marcarAjustadas, camiones, limites) {
   revisar = revisar || {};
+  // limites (opcional): { 'NOMBRE TIENDA': límite de palets }. Si viene, sale
+  // la columna «Límite» y la suma de límites de las tiendas abiertas.
+  const conLimite = !!limites;
+  let totLimite = 0, tiendasSinLimite = 0;
+  function limiteDe_(tienda) {
+    const n = conLimite ? parseFloat(limites[tienda]) : NaN;
+    return !isNaN(n) && n > 0 ? n : null;
+  }
   camiones = camionesValidos_(camiones);
   let totContados = 0, totCargar = 0, totSobra = 0;
   const filas = lista.map(function (t) {
     const camion = typeof t.camion === 'number' ? t.camion : indiceCamionTienda_(camiones, t.tienda);
     const reparto = t.reparto !== undefined ? t.reparto : repartoTienda_(camiones, t.tienda);
     if (t.cerrada) return { tienda: t.tienda, cerrada: true, camion: camion, reparto: null };
+    const limite = limiteDe_(t.tienda);
+    if (conLimite) { if (limite === null) tiendasSinLimite++; else totLimite += limite; }
     const contados = Number(t.contados) || 0;
     const cargar = Number(t.cargar) || 0;
     const sobra = Math.max(0, contados - cargar);
     const cambio = revisar[t.tienda];
     totContados += contados; totCargar += cargar; totSobra += sobra;
     return {
-      tienda: t.tienda, cargar: cargar, sobra: sobra, camion: camion, reparto: reparto,
+      tienda: t.tienda, cargar: cargar, sobra: sobra, camion: camion, reparto: reparto, limite: limite,
       cambio: cambio, ajustada: marcarAjustadas && cargar !== contados && !cambio
     };
   });
   function filaHtml(f, cargar, sobra, parte) {
-    if (f.cerrada) return '<tr class="cerrada"><td class="tienda">' + escapeHtml(f.tienda) + '</td><td class="num" colspan="2">CERRADA</td></tr>';
+    if (f.cerrada) return '<tr class="cerrada"><td class="tienda">' + escapeHtml(f.tienda) + '</td><td class="num" colspan="' + (conLimite ? 3 : 2) + '">CERRADA</td></tr>';
     if (cargar === undefined) { cargar = f.cargar; sobra = f.sobra; }
     return '<tr class="' + (f.cambio ? 'revisar' : (f.ajustada ? 'ajustada' : '')) + '"><td class="tienda">' + escapeHtml(f.tienda) +
         etiquetaParte_(parte) + (f.cambio ? etiquetaCambioConteo_(f.cambio) : '') + '</td>' +
       '<td class="num cargar' + (f.cambio ? ' revisar' : '') + '">' + cargar + '</td>' +
-      '<td class="num sobra' + (sobra ? '' : ' cero') + '">' + (sobra || '—') + '</td></tr>';
+      '<td class="num sobra' + (sobra ? '' : ' cero') + '">' + (sobra || '—') + '</td>' +
+      (conLimite ? '<td class="num limite' + (f.limite === null ? ' cero' : '') + '">' + (parte ? '' : (f.limite === null ? '—' : f.limite)) + '</td>' : '') + '</tr>';
   }
   const agr = agruparFilasPorCamion_(filas, camiones);
   let cuerpo;
@@ -820,23 +831,40 @@ function tablaCargaFija_(lista, revisar, marcarAjustadas, camiones) {
     cuerpo = filas.map(function (f) { return filaHtml(f); }).join('');
   } else {
     cuerpo = agr.grupos.map(function (g) {
-      return '<tr class="fila-camion' + (g.idx < 0 ? ' sin-camion' : '') + '"><td colspan="3">' + tituloCamionCortoHtml_(g.camion, g.idx, agr.n) + '</td></tr>' +
+      return '<tr class="fila-camion' + (g.idx < 0 ? ' sin-camion' : '') + '"><td colspan="' + (conLimite ? 4 : 3) + '">' + tituloCamionCortoHtml_(g.camion, g.idx, agr.n) + '</td></tr>' +
         g.items.map(function (it) { return filaHtml(it.f, it.cargar, it.sobra, it.parte); }).join('') +
         (agr.n >= 2 && g.idx >= 0
-          ? '<tr class="fila-subtotal-camion"><td>Subtotal camión ' + (g.idx + 1) + '</td><td class="num">' + g.cargar + '</td><td class="num">' + (g.sobra || '—') + '</td></tr>'
+          ? '<tr class="fila-subtotal-camion"><td>Subtotal camión ' + (g.idx + 1) + '</td><td class="num">' + g.cargar + '</td><td class="num">' + (g.sobra || '—') + '</td>' + (conLimite ? '<td></td>' : '') + '</tr>'
           : '');
     }).join('') + agr.cerradas.map(function (f) { return filaHtml(f); }).join('');
   }
   const html = '<div class="modal-tabla-scroll"><table class="modal-lista-tabla">' +
-    '<thead><tr><th>Tienda</th><th class="num">A cargar</th><th class="num">Sobrante</th></tr></thead>' +
+    '<thead><tr><th>Tienda</th><th class="num">A cargar</th><th class="num">Sobrante</th>' + (conLimite ? '<th class="num">Límite</th>' : '') + '</tr></thead>' +
     '<tbody>' + cuerpo + '</tbody>' +
-    '<tfoot><tr><td>Total palets' + (camiones.length >= 2 ? ' (' + camiones.length + ' camiones)' : '') + '</td><td class="num">' + totCargar + '</td><td class="num">' + totSobra + '</td></tr></tfoot>' +
+    '<tfoot><tr><td>Total palets' + (camiones.length >= 2 ? ' (' + camiones.length + ' camiones)' : '') + '</td><td class="num">' + totCargar + '</td><td class="num">' + totSobra + '</td>' + (conLimite ? '<td class="num limite">' + totLimite + '</td>' : '') + '</tr></tfoot>' +
   '</table></div>';
   const paletsCamion = camiones.map(function (c, i) {
     const g = agr ? agr.grupos.filter(function (x) { return x.idx === i; })[0] : null;
     return g ? g.cargar : 0;
   });
-  return { html: html, filas: filas, totContados: totContados, totCargar: totCargar, totSobra: totSobra, camiones: camiones, paletsCamion: paletsCamion };
+  return { html: html, filas: filas, totContados: totContados, totCargar: totCargar, totSobra: totSobra, camiones: camiones, paletsCamion: paletsCamion,
+    conLimite: conLimite, totLimite: totLimite, tiendasSinLimite: tiendasSinLimite };
+}
+
+/** Recuadro «Máximo de ruta por límite de tiendas»: suma de los límites de
+ *  las tiendas abiertas, para prever lo que podría entrar en la ruta. */
+function maximoRutaHtml_(tabla) {
+  if (!tabla.conLimite) return '';
+  const margen = tabla.totLimite - tabla.totCargar;
+  const pct = tabla.totLimite > 0 ? Math.min(100, Math.round(tabla.totCargar * 100 / tabla.totLimite)) : 0;
+  return '<div class="modal-maximo-ruta">' +
+    '<div class="fila"><span class="lbl">Máximo de ruta por límite de tiendas</span>' +
+      '<span class="val">' + tabla.totLimite + ' <small>palets</small></span></div>' +
+    '<div class="modal-envio-barra"><div class="modal-envio-barra-fill" style="width:' + pct + '%"></div></div>' +
+    '<div class="nota">' + tabla.totCargar + ' a cargar · ' +
+      (margen >= 0 ? 'caben ' + margen + ' más hasta el límite' : '<b>' + (-margen) + ' por encima del límite</b>') +
+      (tabla.tiendasSinLimite ? ' · ' + tabla.tiendasSinLimite + ' tienda(s) sin límite' : '') + '</div>' +
+  '</div>';
 }
 
 /** Franja de la tabla en pantalla: "CAMIÓN 2 · Matrícula 2210 MBX ·
@@ -877,6 +905,8 @@ function fichasCamionesHtml_(camiones, paletsCamion) {
  *   onEditar:    si viene, lápiz al lado de la X para pasar a editar la carga
  *   onMatriculas: si viene (permiso «Ajustar carga»), botón para poner o
  *                 cambiar matrícula y remolque sin ajustar la carga
+ *   limites:     { 'NOMBRE TIENDA': límite } → columna «Límite» y recuadro
+ *                «Máximo de ruta por límite de tiendas» (suma de límites)
  * info.tipo 'contado': nadie ha ajustado todavía; se enseña lo contado.
  */
 function mostrarModalListaCarga(info, titulo, fechaTexto, extra) {
@@ -895,7 +925,7 @@ function mostrarModalListaCarga(info, titulo, fechaTexto, extra) {
     cuerpo = estadoCargaHtml_({ origen: tipo, hora: info.hora, por: info.enviadoPor }) +
       '<p class="modal-envio-nota">Este envío se hizo antes de que la app guardase la lista de carga, así que no hay lista para él. Aparecerá en los próximos envíos.</p>';
   } else {
-    tabla = tablaCargaFija_(lista, revisar, tipo === 'ajuste', info.camiones);
+    tabla = tablaCargaFija_(lista, revisar, tipo === 'ajuste', info.camiones, extra.limites || null);
     // tipo 'contado': aún no hay carga guardada, no hay hora ni autor.
     cuerpo = estadoCargaHtml_({ origen: tipo, hora: info.hora, por: info.enviadoPor }) +
       (hayRevisar
@@ -903,6 +933,7 @@ function mostrarModalListaCarga(info, titulo, fechaTexto, extra) {
             '<span>El conteo ha cambiado después de fijar la carga. Un responsable con permiso «Ajustar carga» tiene que verificarla.</span></div></div>'
         : '') +
       statsCargaHtml_(tabla.totContados, tabla.totCargar, tabla.totSobra) +
+      maximoRutaHtml_(tabla) +
       // Camiones con su matrícula a la izquierda; si no hay, se avisa.
       (tabla.camiones.length === 0
         ? '<div class="modal-envio-aviso modal-envio-alerta"><div class="modal-envio-aviso-titulo">' + ICONO_CAMION_16_ +

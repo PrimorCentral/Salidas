@@ -1010,8 +1010,12 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     // tocar palets y sin bloquear el conteo), también con el definitivo enviado.
     const onMatriculas = (info && tienePermiso('ajustar_carga') && ((c && c.origen === 'definitivo') || puede))
       ? function (camiones) { abrirMatriculas_(camiones, info.tipo); } : null;
+    // Límite de palets de cada tienda (ya resuelto: el de ese día o el general).
+    const limites = {};
+    filasCargaActuales_().forEach(function (f) { if (!f.cerrada) limites[f.nombre] = f.limite; });
     mostrarModalListaCarga(info, titulo, fechaTexto, {
       revisar: revisar,
+      limites: limites,
       soloLectura: !puede && !(c && c.origen === 'definitivo') && seccion.estado !== 'enviado',
       onEditar: onEditar,
       onMatriculas: onMatriculas
