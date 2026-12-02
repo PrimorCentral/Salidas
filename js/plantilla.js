@@ -2591,7 +2591,14 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
   // en el propio cambio puntual).
   const puntualesRuta = (PLANTILLA_ESTADO.puntuales || []).filter(function (p) { return p.destino === nombreRuta; });
   puntualesRuta.forEach(function (p) {
-    if (p.grupoId && (p.grupoId in indicePorId)) grupos[indicePorId[p.grupoId]].puntuales.push(p.id);
+    if (!p.grupoId) return;
+    // Grupo con solo tiendas puntuales (ninguna tienda de la ruta): se
+    // monta con los datos del propio grupo que vienen en el cambio puntual.
+    if (!(p.grupoId in indicePorId)) {
+      indicePorId[p.grupoId] = grupos.length;
+      grupos.push({ texto: p.grupoTexto || '', limite: p.grupoLimite != null ? String(p.grupoLimite) : '', tipo: p.grupoTipo || '', rows: [], puntuales: [] });
+    }
+    grupos[indicePorId[p.grupoId]].puntuales.push(p.id);
   });
   function puntualPorId(id) { return puntualesRuta.find(function (p) { return p.id === id; }); }
   function nombrePuntual(p) { return quitarCodigoTienda(quitarMarcadorNombre(p.tienda)); }
@@ -2926,49 +2933,25 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
         mostrarToast('Ponle un texto al grupo ' + (i + 1) + ' antes de guardar', true);
         return;
       }
-      if (!grupos[i].rows.length && grupos[i].puntuales.length) {
-        mostrarToast('El grupo "' + grupos[i].texto.trim() + '" necesita al menos una tienda de la ruta, no solo puntuales', true);
-        return;
-      }
     }
-    // Al guardar, el backend borra y vuelve a crear los grupos de la ruta
-    // (cambian sus ids), así que luego hay que volver a apuntar cada tienda
-    // puntual a su grupo: se localiza el grupo nuevo por una de sus tiendas.
-    const puntualesTrasGuardar = puntualesRuta.map(function (p) {
-      const g = grupos.find(function (x) { return x.rows.length && x.puntuales.indexOf(p.id) !== -1; });
-      const ancla = g ? seccion.tiendas.find(function (t) { return t.row === g.rows[0]; }) : null;
-      return { id: p.id, tiendaAncla: ancla ? ancla.nombre : null, antes: p.grupoId || null };
-    });
+    // Las tiendas puntuales (cambios puntuales del conteo especial) van
+    // dentro de cada grupo ("excepciones") y el servidor las coloca en el
+    // mismo momento, así que un grupo puede tener solo tiendas puntuales.
     const payload = grupos
-      .filter(function (g) { return g.rows.length > 0; })
+      .filter(function (g) { return g.rows.length > 0 || g.puntuales.length > 0; })
       .map(function (g) {
         return {
           texto: g.texto.trim(),
           limite: g.limite ? Number(g.limite) : null,
           tipo: g.tipo || null,
-          rows: g.rows
+          rows: g.rows,
+          excepciones: g.puntuales
         };
       });
     const dias = diasACopiar();
     const diaActual = PLANTILLA_ESTADO.dia;
     cerrarModal();
     llamarApi_('establecerGruposLimiteRuta', [diaActual, nombreRuta, payload])
-      .then(function () {
-        if (!puntualesTrasGuardar.length) return null;
-        return llamarApi_('getPlantillaDia', [diaActual]).then(function (datos) {
-          const sec = ((datos && datos.secciones) || []).find(function (x) { return x.nombre === nombreRuta; });
-          let cadena = Promise.resolve();
-          puntualesTrasGuardar.forEach(function (pt) {
-            const t = (sec && pt.tiendaAncla) ? sec.tiendas.find(function (x) { return x.nombre === pt.tiendaAncla; }) : null;
-            const nuevo = t ? (t.notaGrupoId || null) : null;
-            if (!nuevo && !pt.antes) return; // sigue sin grupo
-            cadena = cadena.then(function () { return llamarApi_('asignarGrupoCambioPuntual', [pt.id, nuevo]); });
-          });
-          return cadena;
-        }).catch(function (err) {
-          mostrarToast('Grupos guardados, pero no se pudo colocar alguna tienda puntual: ' + ((err && err.message) || 'error'), true);
-        });
-      })
       .then(function () {
         if (!dias.length) return null;
         // Se copia lo que ACABA de guardarse en este día (el backend lo lee
@@ -3515,6 +3498,12 @@ function abrirModalGrupoPuntualPlantilla_(puntualId) {
     if (!t.notaGrupoId || vistos[t.notaGrupoId]) return;
     vistos[t.notaGrupoId] = true;
     grupos.push({ id: t.notaGrupoId, texto: t.nota || 'Grupo', tipo: t.notaGrupoTipo, limite: t.notaLimite });
+  });
+  // También los grupos que solo tienen tiendas puntuales.
+  (PLANTILLA_ESTADO.puntuales || []).forEach(function (x) {
+    if (x.destino !== p.destino || !x.grupoId || vistos[x.grupoId]) return;
+    vistos[x.grupoId] = true;
+    grupos.push({ id: x.grupoId, texto: x.grupoTexto || 'Grupo', tipo: x.grupoTipo, limite: x.grupoLimite });
   });
 
   document.getElementById('modal-box').classList.remove('ancho');
