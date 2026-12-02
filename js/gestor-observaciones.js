@@ -531,6 +531,12 @@ function actualizarFormularioSegunTipo_() {
     inputBusqueda.placeholder = 'Busca y añade una o varias tiendas…';
     ayuda.textContent = 'Puedes marcar varias tiendas: todas saldrán ese día por la misma agrupación destino.';
     if (campoTexto) campoTexto.style.display = 'none';
+    const wrapBusq = inputBusqueda.closest('.gestor-busqueda-wrap');
+    if (wrapBusq) wrapBusq.style.display = GESTOR_OBS.cambioEditar ? 'none' : '';
+    if (GESTOR_OBS.cambioEditar) {
+      label.textContent = 'Tienda';
+      ayuda.textContent = 'Cambia la agrupación por la que sale, si sale solo por ella o por las dos, las naves o el plazo. Para cambiar de tienda, quita este cambio y crea otro.';
+    }
   } else {
     campoBusqueda.style.display = 'block';
     ayuda.style.display = 'block';
@@ -572,7 +578,9 @@ function actualizarSeccionDestinoGestorObs_() {
     .map(function (s) { return s.nombre; })
     .filter(function (n) { return excluidas.indexOf(n) === -1; })
     .sort(function (a, b) { return a.localeCompare(b, 'es'); });
-  if (sel.destino && opciones.indexOf(sel.destino) === -1) sel.destino = null;
+  // Solo con los datos del día ya cargados (al modificar un cambio el
+  // destino viene puesto antes de que lleguen).
+  if (GESTOR_OBS.datosDia && sel.destino && opciones.indexOf(sel.destino) === -1) sel.destino = null;
   selectEl.innerHTML = '<option value="">' + (opciones.length ? 'Elige la agrupación por la que salen…' : 'No hay otras agrupaciones ese día') + '</option>' +
     opciones.map(function (n) {
       return '<option value="' + escapeAttr(n) + '"' + (n === sel.destino ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
@@ -784,7 +792,7 @@ function actualizarBotonGuardarGestor_() {
   }
   if (GESTOR_OBS.tipo === 'cambio') {
     const nc = sel && sel.origenes ? sel.origenes.length : 0;
-    btn.textContent = nc > 1 ? 'Guardar ' + nc + ' cambios' : 'Guardar';
+    btn.textContent = GESTOR_OBS.cambioEditar ? 'Guardar cambios' : (nc > 1 ? 'Guardar ' + nc + ' cambios' : 'Guardar');
     return;
   }
   const n = GESTOR_OBS.tipo === 'cierre' && sel ? sel.length : 0;
@@ -821,7 +829,7 @@ function actualizarSeleccionGestorObs_() {
       '<div class="gestor-seleccion-chips">' +
       seleccion.map(function (s, i) {
         return '<span class="gestor-seleccion-chip">' + escapeHtml(s.tienda + ' (' + s.agrupacion + ')') +
-          '<button type="button" data-quitar="' + i + '">×</button></span>';
+          (GESTOR_OBS.cambioEditar ? '' : '<button type="button" data-quitar="' + i + '">×</button>') + '</span>';
       }).join('') +
       '</div>';
     cont.querySelectorAll('button[data-quitar]').forEach(function (btn) {
@@ -1284,6 +1292,7 @@ function guardarDesdeGestorObs_() {
  *  sale, solo esa fecha, por la agrupación destino — o por las dos si es
  *  doble salida), llamando a guardarExcepcionTienda una vez por tienda. */
 function guardarCambioPuntualDesdeGestor_() {
+  if (GESTOR_OBS.cambioEditar) { guardarEdicionCambioPuntual_(); return; }
   const fecha = GESTOR_OBS.fecha;
   const dia = (GESTOR_OBS.datosDia && GESTOR_OBS.datosDia.dia) || '';
   const sel = GESTOR_OBS.seleccion || {};
@@ -2206,6 +2215,113 @@ function abrirEditarAgrupacionPuntual(fecha, agrupacion) {
   document.getElementById('modal-title').textContent = 'Modificar agrupación puntual';
   const pill = document.querySelector('.gestor-tipo-pill[data-tipo="agrpuntual"]');
   if (pill) { pill.disabled = false; pill.click(); }
+}
+
+/** Abre la ventana de "Cambio puntual" para modificar uno ya guardado
+ *  (lápiz de su tarjeta en Bloqueos y cambios), con la tienda, la
+ *  agrupación destino, el modo, las naves y el plazo ya puestos.
+ *  info: lo que monta datosCambioPuntualFestivos_ (festivos.js). */
+function abrirEditarCambioPuntual(info) {
+  abrirGestorObservaciones(info.fecha);
+  document.getElementById('modal-title').textContent = info.modo === 'doble' ? 'Modificar doble salida' : 'Modificar cambio puntual';
+  const pill = document.querySelector('.gestor-tipo-pill[data-tipo="cambio"]');
+  if (pill) pill.click();
+  GESTOR_OBS.cambioEditar = info;
+  GESTOR_OBS.seleccion = {
+    origenes: [{ agrupacion: info.origen, tienda: info.tienda, transito: info.transito }],
+    destino: info.destino,
+    transitoOverride: info.transitoOverride,
+    modo: info.modo,
+    campos: (info.campos || []).slice(),
+    compartidos: (info.compartidos || []).slice()
+  };
+  // Fecha y tipo fijos: se está modificando ese cambio, no creando otro.
+  const fechaEl = document.getElementById('gestor-fecha');
+  if (fechaEl) fechaEl.disabled = true;
+  const tipos = document.querySelector('.gestor-tipo-principal');
+  const campoTipos = tipos && tipos.closest('.gestor-campo');
+  if (campoTipos) campoTipos.style.display = 'none';
+  actualizarFormularioSegunTipo_();
+}
+
+/** Guarda la modificación de un cambio puntual: quita el de antes y guarda
+ *  el nuevo con los datos de la ventana. Si el nuevo no se puede guardar,
+ *  se vuelve a poner el de antes tal cual estaba. */
+function guardarEdicionCambioPuntual_() {
+  const info = GESTOR_OBS.cambioEditar;
+  const sel = GESTOR_OBS.seleccion || {};
+  const fecha = GESTOR_OBS.fecha;
+  const dia = (GESTOR_OBS.datosDia && GESTOR_OBS.datosDia.dia) || info.dia || '';
+  if (!sel.destino) { mostrarToast('Elige la agrupación destino', true); return; }
+  const esDoble = sel.modo === 'doble';
+  const ordenar = function (l) { return ['c60', 'pta', 'cart'].filter(function (c) { return (l || []).indexOf(c) !== -1; }); };
+  const camposDestino = ordenar(sel.campos);
+  const camposCompartidos = camposDestino.filter(function (c) { return (sel.compartidos || []).indexOf(c) !== -1; });
+  if (esDoble && !camposDestino.length) {
+    mostrarToast('Marca qué naves (60, PTA o CARTAMA) salen por ' + parsearNombreAgrupacion(sel.destino).titulo, true);
+    return;
+  }
+
+  // Sin cambios: se cierra sin tocar nada.
+  const transitoNuevo = sel.transitoOverride != null ? sel.transitoOverride : null;
+  const igual = sel.destino === info.destino && (esDoble ? 'doble' : 'mover') === info.modo &&
+    (!esDoble || (camposDestino.join() === ordenar(info.campos).join() && camposCompartidos.join() === ordenar(info.compartidos).join())) &&
+    transitoNuevo === (info.transitoOverride != null ? info.transitoOverride : null);
+  if (igual) { cerrarModal(); return; }
+
+  const datosCambio = function (destino, modo, campos, compartidos, transito) {
+    return {
+      fecha: fecha,
+      dia: dia,
+      agrupacionOrigen: info.origen,
+      tienda: info.tienda,
+      agrupacionDestino: destino,
+      transito: transito,
+      modo: modo,
+      camposDestino: modo === 'doble' ? campos : null,
+      camposCompartidos: modo === 'doble' ? compartidos : null
+    };
+  };
+  const nuevo = datosCambio(sel.destino, esDoble ? 'doble' : 'mover', camposDestino, camposCompartidos, transitoNuevo);
+  const anterior = datosCambio(info.destino, info.modo, ordenar(info.campos), ordenar(info.compartidos), info.transitoOverride != null ? info.transitoOverride : null);
+
+  const btnGuardar = document.getElementById('modal-confirm-btn');
+  GESTOR_OBS.guardando = true;
+  if (btnGuardar) { btnGuardar.disabled = true; btnGuardar.textContent = 'Guardando…'; }
+
+  function refrescar() {
+    if (document.getElementById('calendar-body')) cargarCalendario();
+    if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
+    if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') cargarFestivos();
+  }
+  function fallo(err) {
+    GESTOR_OBS.guardando = false;
+    if (btnGuardar) { btnGuardar.disabled = false; actualizarBotonGuardarGestor_(); }
+    mostrarErrorServidor(err);
+  }
+
+  llamarApi_('eliminarExcepcionTienda', [info.id])
+    .then(function () {
+      return llamarApi_('guardarExcepcionTienda', [nuevo])
+        .then(function () {
+          cerrarModal();
+          mostrarToast(esDoble ? 'Doble salida modificada' : 'Cambio puntual modificado');
+          refrescar();
+        })
+        .catch(function (errNuevo) {
+          // No se ha podido guardar el nuevo: se vuelve a poner el de antes.
+          return llamarApi_('guardarExcepcionTienda', [anterior])
+            .then(function () { refrescar(); fallo(errNuevo); })
+            .catch(function () {
+              refrescar();
+              cerrarModal();
+              mostrarErrorServidor(new Error('No se ha podido guardar el cambio y tampoco volver a poner el de antes: ' +
+                info.tienda + ' ya no tiene cambio puntual ese día. Vuelve a crearlo desde «Añadir observación». (' +
+                ((errNuevo && errNuevo.message) || errNuevo) + ')'));
+            });
+        });
+    })
+    .catch(fallo);
 }
 
 /** Crea la agrupación puntual con sus tiendas en una sola llamada (todo o nada). */

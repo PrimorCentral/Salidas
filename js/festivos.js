@@ -330,11 +330,78 @@ function aplanarDatosFestivos_(datosDias) {
         }
       });
       (seccion.excepcionesSalida || []).forEach(function (e) {
-        lista.push({ fecha: data.fecha, tag: parsearNombreAgrupacion(seccion.nombre).titulo, tipo: 'cambio', texto: e.texto, id: e.id });
+        lista.push({ fecha: data.fecha, tag: parsearNombreAgrupacion(seccion.nombre).titulo, tipo: 'cambio', texto: e.texto, id: e.id,
+          cambioEdit: datosCambioPuntualFestivos_(data, seccion.nombre, e.id) });
       });
     });
   });
   return lista;
+}
+
+/** Datos de un cambio puntual (o doble salida) para poder modificarlo con
+ *  el lápiz: tienda, agrupación de siempre (origen), agrupación destino,
+ *  modo y naves. Se sacan de las filas de getConteoDia: la fila que entra
+ *  en la agrupación destino (entraPorExcepcion, con su excepcionId) y la
+ *  de la agrupación de siempre. Si no se encuentran, devuelve null y la
+ *  tarjeta se queda sin lápiz (como antes). */
+function datosCambioPuntualFestivos_(data, origen, id) {
+  if (!data || !id) return null;
+  const secciones = data.secciones || [];
+  const NAVES = ['c60', 'pta', 'cart'];
+  let filaDestino = null, destino = null, filaOrigen = null;
+  secciones.forEach(function (s) {
+    (s.tiendas || []).forEach(function (t) {
+      if (filaDestino || t.tiendaPuntual) return;
+      if (t.excepcionId === id && t.entraPorExcepcion && s.nombre !== origen) { filaDestino = t; destino = s.nombre; }
+    });
+  });
+  const secOrigen = secciones.filter(function (s) { return s.nombre === origen; })[0];
+  if (secOrigen) {
+    filaOrigen = (secOrigen.tiendas || []).filter(function (t) {
+      return filaDestino ? t.nombre === filaDestino.nombre : t.excepcionId === id;
+    })[0] || null;
+  }
+  if (!filaDestino && filaOrigen) {
+    destino = filaOrigen.excepcionAgrupacionDestino || filaOrigen.dobleOtraAgrupacion || null;
+    const secDestino = secciones.filter(function (s) { return s.nombre === destino; })[0];
+    if (secDestino) {
+      filaDestino = (secDestino.tiendas || []).filter(function (t) { return t.nombre === filaOrigen.nombre && t.entraPorExcepcion; })[0] || null;
+    }
+  }
+  const fila = filaDestino || filaOrigen;
+  if (!fila || !destino) return null;
+  const doble = !!fila.dobleSalida;
+  const compartidos = (fila.camposCompartidos || []).filter(function (c) { return NAVES.indexOf(c) !== -1; });
+  let campos = [];
+  if (doble) {
+    if (filaDestino) {
+      // En la fila de la destino, camposFuera son las columnas que NO rellena.
+      const fuera = filaDestino.camposFuera || [];
+      campos = NAVES.filter(function (c) { return fuera.indexOf(c) === -1; });
+    } else {
+      // En la de siempre, camposFuera son las que rellena la destino (las
+      // compartidas las rellenan las dos, así que no salen como fuera).
+      const fueraO = filaOrigen.camposFuera || [];
+      campos = NAVES.filter(function (c) { return fueraO.indexOf(c) !== -1 || compartidos.indexOf(c) !== -1; });
+    }
+  }
+  // Plazo: si en la destino sale con otro plazo distinto del de la tienda,
+  // es que se puso un plazo solo para este envío.
+  const trO = filaOrigen && filaOrigen.transito != null ? Number(filaOrigen.transito) : null;
+  const trD = filaDestino && filaDestino.transito != null ? Number(filaDestino.transito) : null;
+  return {
+    id: id,
+    fecha: data.fecha,
+    dia: data.dia || '',
+    tienda: fila.nombre,
+    origen: origen,
+    destino: destino,
+    modo: doble ? 'doble' : 'mover',
+    campos: campos,
+    compartidos: compartidos.filter(function (c) { return campos.indexOf(c) !== -1; }),
+    transito: trO,
+    transitoOverride: (trO != null && trD != null && trO !== trD) ? trD : null
+  };
 }
 
 function aplicarFiltrosFestivos_() {
@@ -457,8 +524,15 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
               ' title="Modificar">' +
               '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
             : '';
-          // Lápiz para editar el texto: solo notas y bloqueos (los cambios
-          // puntuales se editan volviendo a crearlos, su texto es automático).
+          // Lápiz de un cambio puntual / doble salida: abre la ventana de
+          // Cambio puntual con todo ya puesto para cambiar destino, modo o naves.
+          const editCambioBtn = (it.cambioEdit && !it.puntual)
+            ? '<button type="button" class="festivos-edit festivos-edit-cambio" data-id="' + escapeAttr(it.id) + '" title="Modificar">' +
+              '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
+            : '';
+          if (editCambioBtn) FESTIVOS_CAMBIOS_EDIT_[it.id] = it.cambioEdit;
+          // Lápiz para editar el texto: solo notas y bloqueos (el texto de
+          // los cambios puntuales es automático).
           const editBtn = (it.id && it.tipo !== 'cambio')
             ? '<button type="button" class="festivos-edit" data-id="' + escapeAttr(it.id) + '" data-tipo="' + escapeAttr(it.tipo || '') + '" data-fecha="' + escapeAttr(it.fecha) + '" data-agrupacion="' + escapeAttr(it.agrupacion || '') + '" title="' + (it.tipo === 'cierre' ? 'Editar texto' : 'Editar nota') + '">' +
               '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
@@ -468,7 +542,7 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
             '<div class="festivos-item-body">' +
               '<span class="festivos-item-tag">' + escapeHtml(it.tag) + '</span>' +
               '<span class="festivos-item-texto">' + escapeHtml(it.texto) + '</span>' +
-            '</div>' + moverBtn + editPuntualBtn + editBtn + delBtn + '</div>';
+            '</div>' + moverBtn + editPuntualBtn + editCambioBtn + editBtn + delBtn + '</div>';
         }).join('')
       : '<div class="festivos-item-vacio">Sin ninguna anotación</div>';
     col.innerHTML =
@@ -520,7 +594,14 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
     };
   });
 
-  listaEl.querySelectorAll('.festivos-edit:not(.festivos-mover-agrp):not(.festivos-edit-puntual)').forEach(function (btn) {
+  listaEl.querySelectorAll('.festivos-edit-cambio').forEach(function (btn) {
+    btn.onclick = function () {
+      const info = FESTIVOS_CAMBIOS_EDIT_[btn.getAttribute('data-id')];
+      if (info) abrirEditarCambioPuntual(info);
+    };
+  });
+
+  listaEl.querySelectorAll('.festivos-edit:not(.festivos-mover-agrp):not(.festivos-edit-puntual):not(.festivos-edit-cambio)').forEach(function (btn) {
     btn.onclick = function () {
       const cont = btn.closest('.festivos-item');
       const actual = cont ? cont.querySelector('.festivos-item-texto').textContent : '';
@@ -548,6 +629,9 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
     };
   });
 }
+
+// Datos de cada cambio puntual con lápiz (por id), para abrir su edición.
+const FESTIVOS_CAMBIOS_EDIT_ = {};
 
 const ICONO_NOTA_ = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>';
 const ICONO_CIERRE_ = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="10" width="18" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>';
