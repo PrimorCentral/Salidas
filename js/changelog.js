@@ -8,6 +8,22 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.25',
+    fecha: '2026-12-03',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: en un conteo especial se puede añadir otra salida de una agrupación que ya está ese día (por ejemplo ACCIONA CANARIAS con unas tiendas en PTA y otras en GAITE), para cuando cargan en otra ubicación o a otra hora. Se elige en «Añadir ruta nueva», con otra ubicación u hora, y se marcan las tiendas que pasan a la nueva salida. Queda debajo de la otra y con sus mismas casillas' },
+      { tipo: 'nuevo',      texto: 'Doble salida: si la agrupación de siempre tiene casillas especiales (SOBRESTOCK, PESO, C.EXPRESS, VIERNES o DOMINGO), se elige quién pone cada una ese día: la agrupación destino, la de siempre o bloqueada. El sobrestock de cada nave va con su nave y solo se pregunta si la nave sale por las dos. En el conteo, la casilla bloqueada sale «NO»' },
+      { tipo: 'nuevo',      texto: 'Bloqueos y cambios: los cambios puntuales y las dobles salidas tienen lápiz para modificarlos (agrupación destino, por dónde sale, naves, casillas especiales y plazo) sin tener que borrarlos y volver a crearlos' },
+      { tipo: 'nuevo',      texto: 'Ventana de la carga: nueva columna «Límite» y recuadro «Máximo de ruta por límite de tiendas» con la suma de los límites de las tiendas, lo que se carga y cuánto cabe hasta el límite' },
+      { tipo: 'mejora',     texto: 'Emails a la agencia: si la agencia sale dos o más veces ese día, el asunto y el texto llevan la ubicación y la hora de cada salida, por ejemplo «ACCIONA CANARIAS (GAITE 12:00)». En los conteos especiales el asunto lleva solo la fecha, sin «ESPECIAL dd/mm/aaaa» repetido' },
+      { tipo: 'mejora',     texto: 'Ventana de doble salida: más compacta y sin scroll; el plazo de entrega pasa a la columna izquierda' },
+      { tipo: 'mejora',     texto: 'Rutas y tiendas: en un conteo especial se pueden hacer grupos de palets solo con tiendas que entran por un cambio puntual' },
+      { tipo: 'mejora',     texto: 'Conteo diario: «Facturar» se actualiza al momento al ajustar o desbloquear la carga, sin tener que recargar' },
+      { tipo: 'correccion', texto: 'Conteo diario: la barra naranja de los grupos de palets no se veía y la tienda que va justo debajo de un grupo parecía estar dentro de él' },
+      { tipo: 'correccion', texto: 'Rutas y tiendas: con dos rutas de la misma agencia el mismo día (por ejemplo RHENUS ITALIA el lunes), al añadir una tienda podía ir a la otra ruta' }
+    ]
+  },
+  {
     version: '2.1.24',
     fecha: '2026-11-26',
     cambios: [
