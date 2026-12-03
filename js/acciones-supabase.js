@@ -289,6 +289,11 @@ const SUPABASE_ACCIONES_ = {
     });
   },
   // Grupo de palets de la tienda puntual en la agrupación de destino (null = sin grupo).
+  // Doble salida (Rutas y tiendas, conteo especial): dónde va cada casilla
+  // especial. args: [ids de excepciones_tiendas_ruta, { clave: 'destino'|'bloqueado' }]
+  setExtrasDobleExcepciones: function (args) {
+    return llamarRpcSupabase_('set_extras_doble_excepciones', { p_ids: args[0] || [], p_campos_extra: args[1] || {} });
+  },
   asignarGrupoCambioPuntual: function (args) {
     return llamarRpcSupabase_('asignar_grupo_cambio_puntual', { p_id: args[0], p_grupo_id: args[1] || null });
   },

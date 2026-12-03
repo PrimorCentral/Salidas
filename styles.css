@@ -5797,3 +5797,15 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
    Rutas y tiendas (sin el tamaño grande ni las mayúsculas del gestor). */
 .modal-box.gestor-obs .gestor-gp .grupos2-card-cab input[type="text"] { font-size: 13px; padding: 6px 8px; border-radius: 7px; }
 .gestor-gp .grupos2-tipo { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 11.5px; margin: 0; color: var(--ink-soft); }
+
+/* ---------- Rutas y tiendas · casillas especiales de una doble salida ---------- */
+.plantilla-tienda-bloqueo.en-origen { background: #f0f2f6; border-color: #d5dae2; color: #6b7480; }
+.plantilla-tienda-bloqueo.en-origen:hover:not(:disabled) { background: #e4e8ee; }
+.plantilla-extras-doble { margin-left: 6px; }
+.plantilla-extras-ayuda { font-size: 12.5px; color: var(--ink-soft); margin: 0 0 4px; line-height: 1.4; }
+.plantilla-extras-modal { margin-top: 6px; }
+.plantilla-extras-modal .gestor-tipo-pill.gestor-extra-pill {
+  padding: 7px 6px; font-size: 12px; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
+}
+.plantilla-extras-todas { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 12.5px; color: var(--ink); cursor: pointer; }
+.plantilla-extras-todas input { width: 16px; height: 16px; flex-shrink: 0; }

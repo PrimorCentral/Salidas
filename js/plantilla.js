@@ -1091,7 +1091,7 @@ function pintarPlantilla_() {
                 botonBloqueoPlantillaHtml_(tOrigen, 'pta', 'PTA') +
                 botonBloqueoPlantillaHtml_(tOrigen, 'cart', 'CART.') +
               '</div>'
-            : '') +
+            : (p.modo === 'doble' ? extrasDoblePuntualPlantillaHtml_(p) : '')) +
           (puedeEditarPlantilla_()
             ? '<button type="button" class="plantilla-tienda-nota' + (p.grupoId ? ' con-dato' : '') + '" data-grupo-puntual="' + escapeAttr(p.id) + '" title="Grupo de palets de esta tienda este día"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 11 3.83A2 2 0 0 0 9.59 3.24L3 3v6.59a2 2 0 0 0 .59 1.41l9.58 9.58a2 2 0 0 0 2.83 0l4.59-4.59a2 2 0 0 0 0-2.83z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>'
             : '') +
@@ -1167,7 +1167,11 @@ function pintarPlantilla_() {
               'Orden retirada' + (s.ordenRetirada && s.ordenRetirada.length ? ' (' + s.ordenRetirada.length + ')' : '') +
             '</button>' +
             (function () {
-              const numGrupos = new Set(s.tiendas.filter(function (t) { return t.notaGrupoId; }).map(function (t) { return t.notaGrupoId; })).size;
+              // Cuenta también los grupos de las tiendas puntuales (en un
+              // conteo especial puede haber grupos con solo puntuales).
+              const idsGrupos = new Set(s.tiendas.filter(function (t) { return t.notaGrupoId; }).map(function (t) { return t.notaGrupoId; }));
+              puntualesEntran.forEach(function (p) { if (p.grupoId) idsGrupos.add(p.grupoId); });
+              const numGrupos = idsGrupos.size;
               return '<button type="button" class="plantilla-ruta-grupos' + (numGrupos ? ' activo' : '') + '" data-grupos-ruta="' + escapeAttr(s.nombre) + '" title="' + (numGrupos ? 'Editar los grupos de palets (' + numGrupos + ')' : 'Agrupar tiendas que comparten un límite de palets') + '">' +
                 '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>' +
                 'Grupos de palets' + (numGrupos ? ' (' + numGrupos + ')' : '') +
@@ -1226,6 +1230,9 @@ function pintarPlantilla_() {
   });
   listaEl.querySelectorAll('[data-borrar-tienda]').forEach(function (btn) {
     btn.onclick = function () { confirmarEliminarTiendaPlantilla_(btn.getAttribute('data-borrar-tienda')); };
+  });
+  listaEl.querySelectorAll('[data-extras-puntual]').forEach(function (btn) {
+    btn.onclick = function () { abrirModalExtrasDoblePlantilla_(btn.getAttribute('data-extras-puntual')); };
   });
   listaEl.querySelectorAll('[data-grupo-puntual]').forEach(function (btn) {
     btn.onclick = function () { abrirModalGrupoPuntualPlantilla_(btn.getAttribute('data-grupo-puntual')); };
@@ -3555,6 +3562,160 @@ function abrirModalGrupoPuntualPlantilla_(puntualId) {
         mostrarErrorServidor(err);
       });
   };
+}
+
+/* ---------- Doble salida (conteo especial): casillas especiales ----------
+ * En una tienda que entra por doble salida, sus casillas especiales
+ * (PESO, C.EXPRESS, VIERNES, DOMINGO, SOBRESTOCK 60/PTA/CART.) pueden ir
+ * en esta agrupación, en la de siempre o bloqueadas ese día. Mismo
+ * criterio que «Cambio puntual» de Bloqueos y cambios: el sobrestock de
+ * una nave sigue a su nave, y solo se elige si la nave sale por las dos. */
+const EXTRAS_DOBLE_PLANTILLA_ = [
+  { clave: 'viernes', etiqueta: 'VIERNES', corta: 'VIERNES', flag: 'tieneViernes' },
+  { clave: 'domingo', etiqueta: 'DOMINGO', corta: 'DOMINGO', flag: 'tieneCasillaDomingo' },
+  { clave: 'peso', etiqueta: 'PESO', corta: 'PESO', flag: 'tienePeso' },
+  { clave: 'cexpress', etiqueta: 'C.EXPRESS', corta: 'C.EXPRESS', flag: 'tieneCExpress' },
+  { clave: 'sobrestock_60', etiqueta: 'SOBRESTOCK 60', corta: 'SOBR. 60', flag: 'tieneSobrestock', nave: 'c60' },
+  { clave: 'sobrestock_pta', etiqueta: 'SOBRESTOCK PTA', corta: 'SOBR. PTA', flag: 'tieneSobrestock', nave: 'pta' },
+  { clave: 'sobrestock_cart', etiqueta: 'SOBRESTOCK CART.', corta: 'SOBR. CART.', flag: 'tieneSobrestock', nave: 'cart' }
+];
+
+/** Casillas especiales de la agrupación de siempre de una doble salida,
+ *  con dónde van: 'destino' | 'origen' | 'bloqueado' (fija = no se elige). */
+function extrasDoblePuntualPlantilla_(p, elegidos) {
+  const secOrigen = PLANTILLA_ESTADO.secciones.find(function (x) { return x.nombre === p.origen; });
+  if (!secOrigen) return [];
+  const campos = p.camposDestino || [];
+  const compartidos = p.camposCompartidos || [];
+  const guardados = elegidos || p.camposExtra || {};
+  return EXTRAS_DOBLE_PLANTILLA_.filter(function (x) { return !!secOrigen[x.flag]; }).map(function (x) {
+    let valor = guardados[x.clave] || 'origen';
+    let fija = false;
+    if (x.nave) {
+      if (campos.indexOf(x.nave) === -1) { valor = 'origen'; fija = true; }
+      else if (compartidos.indexOf(x.nave) === -1) { valor = 'destino'; fija = true; }
+    }
+    return { clave: x.clave, etiqueta: x.etiqueta, corta: x.corta, nave: x.nave, valor: valor, fija: fija };
+  });
+}
+
+/** Botones de la fila «DOBLE»: verde = se mete aquí; gris = en la de
+ *  siempre; rojo con candado = bloqueado ese día. Al pulsar se elige. */
+function extrasDoblePuntualPlantillaHtml_(p) {
+  const lista = extrasDoblePuntualPlantilla_(p);
+  if (!lista.length) return '';
+  const aqui = parsearNombreAgrupacion(p.destino).titulo;
+  const siempre = parsearNombreAgrupacion(p.origen).titulo;
+  const candado = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  return '<div class="plantilla-tienda-bloqueos plantilla-extras-doble">' +
+    lista.map(function (x) {
+      const clase = x.valor === 'destino' ? '' : (x.valor === 'bloqueado' ? ' activo' : ' en-origen');
+      const titulo = x.etiqueta + ': ' + (x.valor === 'destino'
+        ? 'se mete aquí, en ' + aqui
+        : x.valor === 'bloqueado' ? 'bloqueado este día (sale "NO" en las dos)' : 'se mete en ' + siempre + ' (aquí sale "NO")') +
+        (puedeEditarPlantilla_() ? '. Pulsa para cambiarlo' : '');
+      return '<button type="button" class="plantilla-tienda-bloqueo' + clase + '" data-extras-puntual="' + escapeAttr(p.id) + '" title="' + escapeAttr(titulo) + '"' + (puedeEditarPlantilla_() ? '' : ' disabled') + '>' +
+        (x.valor === 'bloqueado' ? candado : '') + escapeHtml(x.corta) + '</button>';
+    }).join('') +
+  '</div>';
+}
+
+function abrirModalExtrasDoblePlantilla_(puntualId) {
+  const p = (PLANTILLA_ESTADO.puntuales || []).find(function (x) { return x.id === puntualId; });
+  if (!p || !puedeEditarPlantilla_()) return;
+  const elegidos = Object.assign({}, p.camposExtra || {});
+  const aqui = parsearNombreAgrupacion(p.destino).titulo;
+  const siempre = parsearNombreAgrupacion(p.origen).titulo;
+  const bAqui = nombreCortoExtraPlantilla_(aqui, siempre);
+  const bSiempre = nombreCortoExtraPlantilla_(siempre, aqui);
+  // Otras dobles que vienen de la misma agrupación a esta misma ruta.
+  const hermanas = (PLANTILLA_ESTADO.puntuales || []).filter(function (x) {
+    return x.id !== p.id && x.modo === 'doble' && x.destino === p.destino && x.origen === p.origen;
+  });
+
+  const box = document.getElementById('modal-box');
+  ['ancho', 'medio', 'peligro', 'usuario-form', 'anadir-tienda-modal'].forEach(function (c) { box.classList.remove(c); });
+  document.getElementById('modal-title').style.display = '';
+  document.getElementById('modal-title').textContent = 'Casillas especiales — ' + p.tienda;
+  document.getElementById('modal-text').style.display = 'none';
+  document.getElementById('modal-textarea').style.display = 'none';
+  const custom = document.getElementById('modal-custom');
+  custom.style.display = 'block';
+
+  function pintar() {
+    const lista = extrasDoblePuntualPlantilla_(p, elegidos);
+    const elegibles = lista.filter(function (x) { return !x.fija; });
+    const fijas = lista.filter(function (x) { return x.fija; });
+    const textoFijas = function (valor, nombre) {
+      const l = fijas.filter(function (x) { return x.valor === valor; });
+      return l.length ? escapeHtml(l.map(function (x) { return x.corta.replace('SOBR. ', ''); }).join(', ')) + ' → <b>' + escapeHtml(nombre) + '</b>' : '';
+    };
+    const partesFijas = [textoFijas('destino', aqui), textoFijas('origen', siempre)].filter(Boolean);
+    const marcadoTodas = document.getElementById('modal-extras-todas');
+    const todas = marcadoTodas ? marcadoTodas.checked : hermanas.length > 0;
+    custom.innerHTML =
+      '<p class="plantilla-extras-ayuda">Solo este día. La tienda sale por <b>' + escapeHtml(aqui) + '</b> y por <b>' + escapeHtml(siempre) +
+        '</b>: elige en cuál se mete cada casilla (en la otra sale "NO").</p>' +
+      '<div class="gestor-extras plantilla-extras-modal">' +
+        (partesFijas.length
+          ? '<div class="gestor-extras-fijas" title="El sobrestock de cada nave va con la agrupación por la que sale esa nave"><span>SOBRESTOCK</span> ' + partesFijas.join(' · ') + '</div>'
+          : '') +
+        elegibles.map(function (x) {
+          const pill = function (valor, texto) {
+            return '<button type="button" class="gestor-tipo-pill gestor-extra-pill' + (valor === 'bloqueado' ? ' bloq' : '') +
+              (x.valor === valor ? ' activa' : '') + '" data-extra="' + x.clave + '" data-valor="' + valor + '">' + escapeHtml(texto) + '</button>';
+          };
+          return '<div class="gestor-extra-fila">' +
+            '<div class="gestor-extra-nombre" title="' + escapeAttr(x.etiqueta) + '">' + escapeHtml(x.corta) +
+              (x.nave ? '<small>nave en las dos</small>' : '') + '</div>' +
+            pill('destino', 'En ' + bAqui) + pill('origen', 'En ' + bSiempre) + pill('bloqueado', 'Bloqueado') +
+          '</div>';
+        }).join('') +
+      '</div>' +
+      (hermanas.length
+        ? '<label class="plantilla-extras-todas"><input type="checkbox" id="modal-extras-todas"' + (todas ? ' checked' : '') + '> ' +
+            'Aplicar también a las otras ' + hermanas.length + ' tienda' + (hermanas.length === 1 ? '' : 's') + ' que entran por doble salida desde <b>' + escapeHtml(siempre) + '</b></label>'
+        : '');
+    custom.querySelectorAll('[data-extra]').forEach(function (b) {
+      b.onclick = function () { elegidos[b.getAttribute('data-extra')] = b.getAttribute('data-valor'); pintar(); };
+    });
+  }
+  pintar();
+
+  const actions = document.getElementById('modal-actions');
+  actions.innerHTML =
+    '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
+    '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
+  document.getElementById('modal-overlay').style.display = 'flex';
+  document.getElementById('modal-cancel-btn').onclick = cerrarModal;
+  document.getElementById('modal-confirm-btn').onclick = function () {
+    const payload = {};
+    extrasDoblePuntualPlantilla_(p, elegidos).forEach(function (x) {
+      if (!x.fija && (x.valor === 'destino' || x.valor === 'bloqueado')) payload[x.clave] = x.valor;
+    });
+    const chk = document.getElementById('modal-extras-todas');
+    const ids = [p.id].concat(chk && chk.checked ? hermanas.map(function (x) { return x.id; }) : []);
+    const btn = document.getElementById('modal-confirm-btn');
+    btn.disabled = true; btn.textContent = 'Guardando…';
+    llamarApi_('setExtrasDobleExcepciones', [ids, payload])
+      .then(function () {
+        cerrarModal();
+        mostrarToast(ids.length > 1 ? 'Casillas especiales guardadas en ' + ids.length + ' tiendas' : 'Casillas especiales guardadas');
+        cargarPlantilla_({ silencioso: true });
+      })
+      .catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Guardar';
+        mostrarErrorServidor(err);
+      });
+  };
+}
+
+/** Nombre corto para los botones («En SEYLOTRANS»): la primera palabra,
+ *  salvo que las dos agrupaciones empiecen igual. */
+function nombreCortoExtraPlantilla_(nombre, otro) {
+  const a = String(nombre || '').split(' ')[0];
+  const b = String(otro || '').split(' ')[0];
+  return a && a !== b ? a : nombre;
 }
 
 /** Modal de confirmación pequeño que se abre centrado ENCIMA del modal que
