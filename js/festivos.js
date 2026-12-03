@@ -399,6 +399,9 @@ function datosCambioPuntualFestivos_(data, origen, id) {
     modo: doble ? 'doble' : 'mover',
     campos: campos,
     compartidos: compartidos.filter(function (c) { return campos.indexOf(c) !== -1; }),
+    // Casillas especiales de la doble salida ({ sobrestock_60: 'destino', ... });
+    // null si se guardó antes de existir esta opción.
+    extras: (doble && fila.camposExtra) ? Object.assign({}, fila.camposExtra) : null,
     transito: trO,
     transitoOverride: (trO != null && trD != null && trO !== trD) ? trD : null
   };

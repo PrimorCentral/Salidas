@@ -73,6 +73,27 @@ function celdaOtraAgrupacionHtml_(campo, otraAgrupacion) {
     'title="Doble salida: esta columna la rellena hoy ' + escapeAttr(nombreOtra) + '">';
 }
 
+/** Doble salida con una casilla especial bloqueada ese día (Bloqueos y
+ *  cambios → Modificar doble salida → «Bloqueado»): vacía, no editable,
+ *  con «NO» de fondo. Lleva data-campo (vacía) como celdaOtraAgrupacionHtml_. */
+function celdaBloqueadaDobleHtml_(campo) {
+  return '<input class="celda celda-otra-agencia celda-bloqueada-doble" data-campo="' + campo + '" type="text" value="" placeholder="NO" readonly tabindex="-1" ' +
+    'title="Doble salida: esta casilla está bloqueada este día">';
+}
+
+/** Casilla que esta agrupación solo tiene hoy porque la trae una doble
+ *  salida: el resto de tiendas de la agrupación no la pueden rellenar. */
+function celdaNoAplicaHtml_(campo) {
+  return '<input class="celda celda-otra-agencia celda-no-aplica" data-campo="' + campo + '" type="text" value="" placeholder="" readonly tabindex="-1" ' +
+    'title="Esta agrupación no tiene esta casilla: hoy solo la usa la tienda de la doble salida">';
+}
+
+/** Clave de la casilla especial en la doble salida (camposExtra) según su data-campo. */
+const CLAVE_EXTRA_DOBLE_ = {
+  peso: 'peso', cexpress: 'cexpress', viernes: 'viernes', casillaDomingo: 'domingo', pdte: 'pdte',
+  sobrestock60: 'sobrestock_60', sobrestockPta: 'sobrestock_pta', sobrestockCart: 'sobrestock_cart'
+};
+
 /** Columnas (60/PTA/CARTAMA) que le tocan a ESTA agrupación en una doble
  *  salida, como texto para el aviso de la fila: "60, CARTAMA". Las que
  *  salen por las dos agrupaciones (casilla compartida, cada una con su
@@ -173,11 +194,26 @@ function filaHtml(t, esPrimeraDeGrupo, esUltimaDeGrupo, tienePeso, tieneCExpress
   const claseExcepcionEntrada = t.entraPorExcepcion ? ' fila-entra-excepcion' : '';
   // "Doble salida": la tienda sale hoy por esta agrupación Y por otra; cada
   // una rellena solo sus columnas (t.camposFuera = las que NO son de aquí;
-  // 'extras' = PDTE, PESO, C.EXPRESS, SOBRESTOCK, VIERNES y DOMINGO, que se quedan
-  // siempre en la agrupación de origen).
+  // las casillas especiales pueden ir a una, a otra o quedar bloqueadas).
+  // Las casillas especiales van una a una (t.camposFuera trae su nombre,
+  // p.ej. 'peso' o 'sobrestock60'); en las dobles salidas guardadas antes
+  // de poder repartirlas sigue llegando 'extras' (todas en la de origen).
+  // t.camposNoAplica: casillas que esta agrupación solo tiene hoy porque
+  // las trae una doble salida (para esta tienda no se pueden rellenar).
   const esDoble = !!t.dobleSalida;
   const fuera = esDoble ? (t.camposFuera || []) : [];
   const esFuera = function (campo) { return fuera.indexOf(campo) !== -1; };
+  const noAplica = t.camposNoAplica || [];
+  const extraDoble = esDoble ? (t.camposExtra || null) : null;
+  // HTML de la casilla especial si NO se rellena aquí; null si se rellena.
+  const celdaExtraFuera = function (campo) {
+    if (esFuera('extras') || esFuera(campo)) {
+      if (extraDoble && extraDoble[CLAVE_EXTRA_DOBLE_[campo]] === 'bloqueado') return celdaBloqueadaDobleHtml_(campo);
+      return celdaOtraAgrupacionHtml_(campo, otra);
+    }
+    if (noAplica.indexOf(campo) !== -1) return celdaNoAplicaHtml_(campo);
+    return null;
+  };
   const otra = t.dobleOtraAgrupacion || '';
   const claseDoble = (esDoble && !t.entraPorExcepcion) ? ' fila-doble-salida' : '';
   // Etiqueta corta "⇄ DOBLE" al lado del nombre (para no estrechar la fila);
@@ -206,14 +242,15 @@ function filaHtml(t, esPrimeraDeGrupo, esUltimaDeGrupo, tienePeso, tieneCExpress
     return celdaConteoHtml(campo, t[campo], !!(t.forzados && t.forzados[campo] !== undefined));
   };
   const celdaExtra = function (campo, valor, step) {
-    if (esFuera('extras')) return celdaOtraAgrupacionHtml_(campo, otra);
+    const f = celdaExtraFuera(campo);
+    if (f) return f;
     return '<input class="celda" data-campo="' + campo + '" type="number"' + (step ? ' step="' + step + '"' : '') + ' value="' + (valor == null ? '' : valor) + '">';
   };
   return '<tr class="' + (claseGrupo.trim() + claseExcepcionEntrada + claseDoble).trim() + '" data-row="' + t.row + '" data-limite="' + escapeAttr(textoLimite_(t.limite)) + '" data-nombre="' + escapeAttr(t.nombre) + '"' + atrGrupo + tituloEntrada + '>' +
     '<td class="nombre">' + escapeHtml(nombreLimpio) + badgeHtml + avisoPuntualHtml + notaHtml + avisoDobleHtml + '</td>' +
     celdaLimiteHtml_(t) +
-    (tieneViernes ? (esFuera('extras') && !t.excluidaViernes ? '<td>' + celdaOtraAgrupacionHtml_('viernes', otra) + '</td>' : celdaViernesHtml_(t)) : '') +
-    (tieneDomingo ? (esFuera('extras') && !t.excluidaDomingo ? '<td>' + celdaOtraAgrupacionHtml_('casillaDomingo', otra) + '</td>' : celdaDomingoHtml_(t)) : '') +
+    (tieneViernes ? (celdaExtraFuera('viernes') && !t.excluidaViernes ? '<td>' + celdaExtraFuera('viernes') + '</td>' : celdaViernesHtml_(t)) : '') +
+    (tieneDomingo ? (celdaExtraFuera('casillaDomingo') && !t.excluidaDomingo ? '<td>' + celdaExtraFuera('casillaDomingo') + '</td>' : celdaDomingoHtml_(t)) : '') +
     '<td>' + celdaNave('c60') + '</td>' +
     '<td>' + celdaNave('pta') + '</td>' +
     '<td>' + celdaNave('cart') + '</td>' +
@@ -224,7 +261,8 @@ function filaHtml(t, esPrimeraDeGrupo, esUltimaDeGrupo, tienePeso, tieneCExpress
     // Bloqueado desde Rutas y tiendas: sale "NO" (se puede forzar con el
     // permiso "Forzar palets", igual que las naves).
     (tieneSobrestock ? CAMPOS_SOBRESTOCK_.map(function (s) {
-      if (esFuera('extras')) return '<td class="td-sobrestock">' + celdaOtraAgrupacionHtml_(s.campo, otra) + '</td>';
+      const f = celdaExtraFuera(s.campo);
+      if (f) return '<td class="td-sobrestock">' + f + '</td>';
       return '<td class="td-sobrestock">' + celdaConteoHtml(s.campo, t[s.campo] == null ? '' : t[s.campo], !!(t.forzados && t.forzados[s.campo] !== undefined)) + '</td>';
     }).join('') : '') +
     // PDTE y TOTAL, a la derecha del todo (TOTAL el último).

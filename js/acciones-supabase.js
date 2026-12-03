@@ -706,7 +706,11 @@ const SUPABASE_ACCIONES_ = {
       p_campos_destino: c.modo === 'doble' ? (c.camposDestino || []) : null,
       // Naves de p_campos_destino que TAMBIÉN rellena la agrupación de
       // origen (casilla en las dos agencias, cada una con su número).
-      p_campos_compartidos: c.modo === 'doble' ? (c.camposCompartidos || []) : null
+      p_campos_compartidos: c.modo === 'doble' ? (c.camposCompartidos || []) : null,
+      // Casillas especiales (PESO, C.EXPRESS, VIERNES, DOMINGO, SOBRESTOCK):
+      // { clave: 'destino' | 'bloqueado' }; lo que no va, se queda en la de
+      // siempre. null = como antes (todas en la de siempre).
+      p_campos_extra: c.modo === 'doble' ? (c.camposExtra || null) : null
     });
   },
   // Tienda puntual: una o varias tiendas que ese día no salen por ninguna

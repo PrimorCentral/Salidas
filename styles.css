@@ -3821,10 +3821,30 @@
      destino están fijas (salen siempre por aquí) y no se pueden quitar. */
   .gestor-tipo-pill.gestor-origen-pill.fija { cursor: default; opacity: .85; }
   .gestor-doble-resumen {
-    margin-top: 14px; border: 1px solid var(--line); background: #f9fafb; border-radius: 10px;
-    padding: 10px 12px; font-size: 13px; line-height: 1.6; color: var(--ink);
+    margin-top: 12px; border: 1px solid var(--line); background: #f9fafb; border-radius: 10px;
+    padding: 8px 12px; font-size: 13px; line-height: 1.5; color: var(--ink);
   }
   .gestor-doble-resumen-nota { font-size: 11.5px; color: var(--ink-soft); margin-top: 4px; }
+  .gestor-doble-resumen-bloq { color: var(--danger); }
+  /* Doble salida: casillas especiales (una línea por casilla, compacta para
+     que la ventana quepa sin scroll). */
+  .gestor-extras { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .gestor-extras .gestor-extras-titulo { margin-bottom: 0; }
+  .gestor-extras-fijas {
+    font-size: 12px; color: var(--ink); background: #f0f2f6; border-radius: 8px; padding: 6px 10px; line-height: 1.4;
+  }
+  .gestor-extras-fijas > span { font-weight: 700; color: var(--navy); margin-right: 2px; }
+  .gestor-extra-fila { display: grid; grid-template-columns: 84px repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .gestor-extra-nombre { font-size: 12px; font-weight: 700; color: var(--navy); line-height: 1.15; }
+  .gestor-extra-nombre small { display: block; font-size: 10.5px; font-weight: 500; color: var(--ink-soft); }
+  .modal-box.gestor-obs .gestor-tipo-pill.gestor-extra-pill {
+    padding: 6px 6px; font-size: 12px; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
+  }
+  .gestor-tipo-pill.gestor-extra-pill.bloq.activa { background: var(--danger); border-color: var(--danger); color: #fff; }
+  @media (max-width: 480px) { .gestor-extra-fila { grid-template-columns: 1fr 1fr 1fr; } .gestor-extra-nombre { grid-column: 1 / -1; } }
+  /* Conteo: casilla especial bloqueada en una doble salida / que la agrupación
+     solo tiene hoy por una doble salida. */
+  .celda.celda-bloqueada-doble::placeholder { color: var(--danger); font-weight: 700; opacity: .8; }
   @media (max-width: 480px) {
     .gestor-tipo-pills.gestor-pills-2 { grid-template-columns: 1fr !important; }
     .gestor-tipo-pills { grid-template-columns: 1fr; }

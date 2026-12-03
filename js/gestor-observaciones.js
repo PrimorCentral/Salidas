@@ -131,6 +131,17 @@ function crearFormularioGestorObs_() {
       '<select id="gestor-destino-select"></select>' +
       '<div class="gestor-campo-ayuda" id="gestor-destino-ayuda"></div>' +
     '</div>' +
+    // Plazo de entrega: en la columna izquierda (debajo de la agrupación
+    // destino) para que la derecha quepa sin scroll con las casillas especiales.
+    '<div class="gestor-campo" id="gestor-transito-campo" style="display:none;">' +
+      '<label>Plazo de entrega para este cambio</label>' +
+      '<div class="gestor-tipo-pills">' +
+        '<button type="button" class="gestor-tipo-pill gestor-transito-pill activa" data-opcion="actual">Mantener el plazo actual de la tienda</button>' +
+        '<button type="button" class="gestor-tipo-pill gestor-transito-pill" data-opcion="nuevo">Usar un plazo distinto solo para este cambio</button>' +
+      '</div>' +
+      '<select id="gestor-transito-select" style="display:none;margin-top:8px;"></select>' +
+      '<div class="gestor-campo-ayuda">Por si la agencia por la que sale hoy no sirve en el mismo plazo que la habitual. No cambia el plazo normal de la tienda, solo el de este envío puntual.</div>' +
+    '</div>' +
     // "Tienda puntual": una tienda que ese día no sale por ninguna
     // agrupación y se añade solo para esa fecha. Mismo listado que "Añadir
     // tienda" de un conteo especial (Rutas y tiendas).
@@ -258,18 +269,13 @@ function crearFormularioGestorObs_() {
           '<button type="button" class="gestor-tipo-pill gestor-origen-pill" data-campo="cart">CARTAMA</button>' +
         '</div>' +
         '<div class="gestor-campo-ayuda" id="gestor-doble-ayuda-origen"></div>' +
-        '<div class="gestor-doble-resumen" id="gestor-doble-resumen"></div>' +
+        // Casillas especiales (PESO, C.EXPRESS, VIERNES, DOMINGO, SOBRESTOCK)
+        // de la agrupación de siempre: quién las pone ese día.
+        '<div class="gestor-extras" id="gestor-extras" style="display:none;"></div>' +
+        '<div class="gestor-doble-resumen" id="gestor-doble-resumen" style="display:none;"></div>' +
+
         '<div class="gestor-campo-ayuda" id="gestor-doble-ayuda"></div>' +
       '</div>' +
-    '</div>' +
-    '<div class="gestor-campo" id="gestor-transito-campo" style="display:none;">' +
-      '<label>Plazo de entrega para este cambio</label>' +
-      '<div class="gestor-tipo-pills">' +
-        '<button type="button" class="gestor-tipo-pill gestor-transito-pill activa" data-opcion="actual">Mantener el plazo actual de la tienda</button>' +
-        '<button type="button" class="gestor-tipo-pill gestor-transito-pill" data-opcion="nuevo">Usar un plazo distinto solo para este cambio</button>' +
-      '</div>' +
-      '<select id="gestor-transito-select" style="display:none;margin-top:8px;"></select>' +
-      '<div class="gestor-campo-ayuda">Por si la agencia por la que sale hoy no sirve en el mismo plazo que la habitual. No cambia el plazo normal de la tienda, solo el de este envío puntual.</div>' +
     '</div>' +
     '</div>' +
     '<div class="gestor-loading-overlay" id="gestor-loading-overlay">' +
@@ -407,6 +413,17 @@ function crearFormularioGestorObs_() {
       GESTOR_OBS.seleccion = sel;
       actualizarSeccionModoGestorObs_();
     };
+  });
+
+  // Casillas especiales: «En <destino>» / «En <de siempre>» / «Bloqueado ese día».
+  wrap.querySelector('#gestor-extras').addEventListener('click', function (e) {
+    const btn = e.target.closest('.gestor-extra-pill');
+    if (!btn) return;
+    const sel = GESTOR_OBS.seleccion || nuevaSeleccionCambioGestorObs_();
+    sel.extras = sel.extras || {};
+    sel.extras[btn.getAttribute('data-extra')] = btn.getAttribute('data-valor');
+    GESTOR_OBS.seleccion = sel;
+    actualizarSeccionModoGestorObs_();
   });
 
   wrap.querySelector('#gestor-destino-select').addEventListener('change', function (e) {
@@ -634,12 +651,114 @@ function actualizarSeccionTransitoGestorObs_() {
  *  la agrupación destino) o 'doble' (sale por las dos); campos: columnas
  *  de nave (c60/pta/cart) que rellena la agrupación destino si es doble;
  *  compartidos: de esas, las que TAMBIÉN rellena la agrupación de siempre
- *  (la misma nave sale por las dos, cada una con su número). */
+ *  (la misma nave sale por las dos, cada una con su número); extras:
+ *  quién pone cada casilla especial ('destino' | 'origen' | 'bloqueado'). */
 function nuevaSeleccionCambioGestorObs_() {
-  return { origenes: [], destino: null, transitoOverride: null, modo: 'mover', campos: [], compartidos: [] };
+  return { origenes: [], destino: null, transitoOverride: null, modo: 'mover', campos: [], compartidos: [], extras: {} };
 }
 
 const ETIQUETAS_CAMPOS_DOBLE_ = { c60: '60', pta: 'PTA', cart: 'CARTAMA' };
+
+/** Casillas especiales que se pueden repartir en una doble salida, en el
+ *  orden del conteo. "nave": las de sobrestock siguen a su nave. */
+const EXTRAS_DOBLE_ = [
+  { clave: 'viernes', etiqueta: 'VIERNES', corta: 'VIERNES', flag: 'tieneViernes' },
+  { clave: 'domingo', etiqueta: 'DOMINGO', corta: 'DOMINGO', flag: 'tieneCasillaDomingo' },
+  { clave: 'peso', etiqueta: 'PESO', corta: 'PESO', flag: 'tienePeso' },
+  { clave: 'cexpress', etiqueta: 'C.EXPRESS', corta: 'C.EXPRESS', flag: 'tieneCExpress' },
+  { clave: 'sobrestock_60', etiqueta: 'SOBRESTOCK 60', corta: 'SOBR. 60', flag: 'tieneSobrestock', nave: 'c60' },
+  { clave: 'sobrestock_pta', etiqueta: 'SOBRESTOCK PTA', corta: 'SOBR. PTA', flag: 'tieneSobrestock', nave: 'pta' },
+  { clave: 'sobrestock_cart', etiqueta: 'SOBRESTOCK CART.', corta: 'SOBR. CART.', flag: 'tieneSobrestock', nave: 'cart' }
+];
+
+/** Casillas especiales de la(s) agrupación(es) de siempre de las tiendas
+ *  marcadas, con quién las pone: 'destino' | 'origen' | 'bloqueado'.
+ *  fija = true si no se elige (sobrestock de una nave que sale solo por
+ *  una de las dos: va con su nave). Mismo criterio que el servidor
+ *  (guardar_excepcion_tienda). */
+function extrasDobleGestorObs_(sel) {
+  const origenes = agrupacionesOrigenGestorObs_(sel);
+  const secciones = ((GESTOR_OBS.datosDia && GESTOR_OBS.datosDia.secciones) || [])
+    .filter(function (s) { return origenes.indexOf(s.nombre) !== -1; });
+  const campos = sel.campos || [];
+  const compartidos = sel.compartidos || [];
+  const elegidos = sel.extras || {};
+  return EXTRAS_DOBLE_.filter(function (x) {
+    return secciones.some(function (s) { return !!s[x.flag]; });
+  }).map(function (x) {
+    let valor = elegidos[x.clave] || 'origen';
+    let fija = false;
+    if (x.nave) {
+      if (campos.indexOf(x.nave) === -1) { valor = 'origen'; fija = true; }
+      else if (compartidos.indexOf(x.nave) === -1) { valor = 'destino'; fija = true; }
+    }
+    return { clave: x.clave, etiqueta: x.etiqueta, corta: x.corta, nave: x.nave, valor: valor, fija: fija };
+  });
+}
+
+/** Lo que se manda al servidor como p_campos_extra: solo las que no se
+ *  quedan en la de siempre ({ sobrestock_60: 'destino', peso: 'bloqueado' }). */
+function extrasPayloadGestorObs_(sel) {
+  const out = {};
+  extrasDobleGestorObs_(sel).forEach(function (x) {
+    if (x.valor === 'destino' || x.valor === 'bloqueado') out[x.clave] = x.valor;
+  });
+  return out;
+}
+
+/** Nombre corto de una agencia para los botones («En SEYLOTRANS»): la
+ *  primera palabra, salvo que las dos agrupaciones empiecen igual. */
+function nombreBotonExtraGestorObs_(nombre, otro) {
+  const a = String(nombre || '').split(' ')[0];
+  const b = String(otro || '').split(' ')[0];
+  return a && a !== b ? a : nombre;
+}
+
+/** Pinta el bloque de casillas especiales (una línea por casilla) y
+ *  devuelve la lista de extrasDobleGestorObs_ para el resumen. Las de
+ *  sobrestock que no se eligen (van con su nave) salen juntas en una sola
+ *  línea para no ocupar sitio. */
+function pintarExtrasDobleGestorObs_(sel, destinoCorto, origenCorto) {
+  const cont = document.getElementById('gestor-extras');
+  const lista = extrasDobleGestorObs_(sel);
+  if (!cont) return lista;
+  if (!lista.length || !(sel.campos && sel.campos.length)) {
+    cont.style.display = 'none';
+    cont.innerHTML = '';
+    return lista;
+  }
+  const bDest = nombreBotonExtraGestorObs_(destinoCorto, origenCorto);
+  const bOrig = nombreBotonExtraGestorObs_(origenCorto, destinoCorto);
+  const elegibles = lista.filter(function (x) { return !x.fija; });
+  const fijas = lista.filter(function (x) { return x.fija; });
+  const grupoFijas = function (valor, nombre) {
+    const l = fijas.filter(function (x) { return x.valor === valor; });
+    if (!l.length) return '';
+    return escapeHtml(l.map(function (x) { return x.corta.replace('SOBR. ', ''); }).join(', ')) + ' → <b>' + escapeHtml(nombre) + '</b>';
+  };
+  const partesFijas = [grupoFijas('destino', destinoCorto), grupoFijas('origen', origenCorto)].filter(Boolean);
+  cont.style.display = '';
+  cont.innerHTML =
+    '<label class="gestor-extras-titulo">Casillas especiales de ' + escapeHtml(origenCorto) + '</label>' +
+    (partesFijas.length
+      ? '<div class="gestor-extras-fijas" title="El sobrestock de cada nave va con la agrupación por la que sale esa nave">' +
+          '<span>SOBRESTOCK</span> ' + partesFijas.join(' · ') + '</div>'
+      : '') +
+    elegibles.map(function (x) {
+      const pill = function (valor, texto) {
+        return '<button type="button" class="gestor-tipo-pill gestor-extra-pill' + (valor === 'bloqueado' ? ' bloq' : '') +
+          (x.valor === valor ? ' activa' : '') + '" data-extra="' + x.clave + '" data-valor="' + valor + '" title="' +
+          escapeAttr(valor === 'destino' ? 'La pone ' + destinoCorto : valor === 'origen' ? 'La pone ' + origenCorto : 'Ese día no se puede meter nada en esta casilla') +
+          '">' + escapeHtml(texto) + '</button>';
+      };
+      return '<div class="gestor-extra-fila">' +
+        '<div class="gestor-extra-nombre" title="' + escapeAttr(x.etiqueta) + '">' + escapeHtml(x.corta) +
+          (x.nave ? '<small>nave en las dos</small>' : '') + '</div>' +
+        pill('destino', 'En ' + bDest) + pill('origen', 'En ' + bOrig) + pill('bloqueado', 'Bloqueado') +
+      '</div>';
+    }).join('');
+  return lista;
+}
 
 /** Paso "¿Por dónde sale ese día?" de "Cambio puntual": visible una vez
  *  elegidas tienda y agrupación destino. Si es doble salida, enseña las
@@ -648,6 +767,9 @@ const ETIQUETAS_CAMPOS_DOBLE_ = { c60: '60', pta: 'PTA', cart: 'CARTAMA' };
 function actualizarSeccionModoGestorObs_() {
   const campo = document.getElementById('gestor-modo-campo');
   if (!campo) return;
+  // El resumen solo se ve en doble salida (más abajo se vuelve a enseñar).
+  const resumenDoble = document.getElementById('gestor-doble-resumen');
+  if (resumenDoble) resumenDoble.style.display = 'none';
   const sel = GESTOR_OBS.seleccion || {};
   const listo = GESTOR_OBS.tipo === 'cambio' && sel.origenes && sel.origenes.length && sel.destino;
   const vacio = document.getElementById('gestor-der-vacio');
@@ -695,7 +817,7 @@ function actualizarSeccionModoGestorObs_() {
   const ayudaOrigen = document.getElementById('gestor-doble-ayuda-origen');
   if (ayudaOrigen) {
     ayudaOrigen.textContent = campos.length
-      ? 'Marca aquí también una nave de ' + destinoCorto + ' si sale por las dos agencias (cada una pone sus palets).'
+      ? 'Márcala también aquí si esa nave sale por las dos agencias (cada una pone sus palets).'
       : '';
   }
 
@@ -705,6 +827,17 @@ function actualizarSeccionModoGestorObs_() {
   const enDestino = ['c60', 'pta', 'cart'].filter(function (c) { return campos.indexOf(c) !== -1; }).map(etiqueta);
   const enOrigen = ['c60', 'pta', 'cart']
     .filter(function (c) { return campos.indexOf(c) === -1 || compartidos.indexOf(c) !== -1; }).map(etiqueta);
+
+  // Casillas especiales de la agrupación de siempre.
+  const extras = pintarExtrasDobleGestorObs_(sel, destinoCorto, origenCorto);
+  // Con las casillas especiales a la vista, la ayuda de la fila de naves se
+  // quita para que la ventana quepa sin scroll (los botones llevan su título).
+  if (ayudaOrigen && extras.length) ayudaOrigen.textContent = '';
+  const exDestino = extras.filter(function (x) { return x.valor === 'destino'; }).map(function (x) { return x.corta; });
+  const exOrigen = extras.filter(function (x) { return x.valor === 'origen'; }).map(function (x) { return x.corta; });
+  const exBloq = extras.filter(function (x) { return x.valor === 'bloqueado'; }).map(function (x) { return x.corta; });
+  const masExtras = function (l) { return l.length ? ' · ' + l.join(', ') : ''; };
+
   const resumen = document.getElementById('gestor-doble-resumen');
   if (resumen) {
     resumen.style.display = enDestino.length ? '' : 'none';
@@ -712,10 +845,11 @@ function actualizarSeccionModoGestorObs_() {
       ? (sel.origenes.length > 1
           ? '<div class="gestor-doble-resumen-nota" style="margin:0 0 4px;">' + escapeHtml(quien) + ', todas igual:</div>'
           : '') +
-        '<div><b>' + escapeHtml(destinoCorto) + ':</b> ' + escapeHtml(enDestino.join(', ')) + '</div>' +
-        '<div><b>' + escapeHtml(origenCorto) + ':</b> ' + escapeHtml(enOrigen.length ? enOrigen.join(', ') : 'ninguna nave') + '</div>' +
-        '<div class="gestor-doble-resumen-nota">PDTE, peso y el resto se quedan en ' + escapeHtml(origenCorto) + '.' +
-        (compartidos.length ? ' En las naves "en las dos", cada agencia pone su número y el total de la tienda es la suma.' : '') +
+        '<div><b>' + escapeHtml(destinoCorto) + ':</b> ' + escapeHtml(enDestino.join(', ') + masExtras(exDestino)) + '</div>' +
+        '<div><b>' + escapeHtml(origenCorto) + ':</b> ' + escapeHtml((enOrigen.length ? enOrigen.join(', ') : 'ninguna nave') + masExtras(exOrigen)) + '</div>' +
+        (exBloq.length ? '<div class="gestor-doble-resumen-bloq"><b>Bloqueado ese día:</b> ' + escapeHtml(exBloq.join(', ')) + '</div>' : '') +
+        '<div class="gestor-doble-resumen-nota">' + (extras.length ? 'PDTE se queda' : 'PDTE, peso y el resto se quedan') + ' en ' + escapeHtml(origenCorto) + '.' +
+        (compartidos.length ? ' En las naves «en las dos» cada agencia pone su número y la tienda suma los dos.' : '') +
         '</div>'
       : '';
   }
@@ -1306,6 +1440,7 @@ function guardarCambioPuntualDesdeGestor_() {
     mostrarToast('Marca qué naves (60, PTA o CARTAMA) salen por ' + parsearNombreAgrupacion(sel.destino).titulo, true);
     return;
   }
+  const camposExtra = esDoble ? extrasPayloadGestorObs_(sel) : null;
 
   const btnGuardar = document.getElementById('modal-confirm-btn');
   GESTOR_OBS.guardando = true;
@@ -1327,7 +1462,8 @@ function guardarCambioPuntualDesdeGestor_() {
         transito: (sel.transitoOverride != null ? sel.transitoOverride : null),
         modo: esDoble ? 'doble' : 'mover',
         camposDestino: esDoble ? camposDestino : null,
-        camposCompartidos: esDoble ? camposCompartidos : null
+        camposCompartidos: esDoble ? camposCompartidos : null,
+        camposExtra: esDoble ? camposExtra : null
       }]).then(function () { guardadosOk++; });
     });
   });
@@ -2233,7 +2369,8 @@ function abrirEditarCambioPuntual(info) {
     transitoOverride: info.transitoOverride,
     modo: info.modo,
     campos: (info.campos || []).slice(),
-    compartidos: (info.compartidos || []).slice()
+    compartidos: (info.compartidos || []).slice(),
+    extras: Object.assign({}, info.extras || {})
   };
   // Fecha y tipo fijos: se está modificando ese cambio, no creando otro.
   const fechaEl = document.getElementById('gestor-fecha');
@@ -2262,14 +2399,22 @@ function guardarEdicionCambioPuntual_() {
     return;
   }
 
-  // Sin cambios: se cierra sin tocar nada.
+  // Casillas especiales: mismo orden de claves para poder compararlas.
+  const textoExtras = function (o) {
+    return Object.keys(o || {}).sort().map(function (k) { return k + ':' + o[k]; }).join(',');
+  };
+  const camposExtra = esDoble ? extrasPayloadGestorObs_(sel) : null;
+
+  // Sin cambios: se cierra sin tocar nada. (Una doble salida guardada antes
+  // de las casillas especiales trae info.extras = null.)
   const transitoNuevo = sel.transitoOverride != null ? sel.transitoOverride : null;
   const igual = sel.destino === info.destino && (esDoble ? 'doble' : 'mover') === info.modo &&
-    (!esDoble || (camposDestino.join() === ordenar(info.campos).join() && camposCompartidos.join() === ordenar(info.compartidos).join())) &&
+    (!esDoble || (camposDestino.join() === ordenar(info.campos).join() && camposCompartidos.join() === ordenar(info.compartidos).join() &&
+      info.extras != null && textoExtras(camposExtra) === textoExtras(info.extras))) &&
     transitoNuevo === (info.transitoOverride != null ? info.transitoOverride : null);
   if (igual) { cerrarModal(); return; }
 
-  const datosCambio = function (destino, modo, campos, compartidos, transito) {
+  const datosCambio = function (destino, modo, campos, compartidos, transito, extras) {
     return {
       fecha: fecha,
       dia: dia,
@@ -2279,11 +2424,13 @@ function guardarEdicionCambioPuntual_() {
       transito: transito,
       modo: modo,
       camposDestino: modo === 'doble' ? campos : null,
-      camposCompartidos: modo === 'doble' ? compartidos : null
+      camposCompartidos: modo === 'doble' ? compartidos : null,
+      camposExtra: modo === 'doble' ? extras : null
     };
   };
-  const nuevo = datosCambio(sel.destino, esDoble ? 'doble' : 'mover', camposDestino, camposCompartidos, transitoNuevo);
-  const anterior = datosCambio(info.destino, info.modo, ordenar(info.campos), ordenar(info.compartidos), info.transitoOverride != null ? info.transitoOverride : null);
+  const nuevo = datosCambio(sel.destino, esDoble ? 'doble' : 'mover', camposDestino, camposCompartidos, transitoNuevo, camposExtra);
+  // El de antes se vuelve a poner tal cual (info.extras null = como se guardaba antes).
+  const anterior = datosCambio(info.destino, info.modo, ordenar(info.campos), ordenar(info.compartidos), info.transitoOverride != null ? info.transitoOverride : null, info.extras || null);
 
   const btnGuardar = document.getElementById('modal-confirm-btn');
   GESTOR_OBS.guardando = true;
