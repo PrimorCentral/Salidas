@@ -177,7 +177,7 @@ function crearFormularioGestorObs_() {
           // Grupo de palets nuevo solo para este día.
           '<div class="plantilla-anadir-colocar gestor-puntual-grupo-nuevo" id="gestor-puntual-grupo-nuevo" style="display:none;">' +
             '<div class="modal-campo">' +
-              '<label for="gestor-puntual-gn-texto">Nombre del grupo nuevo</label>' +
+              '<label for="gestor-puntual-gn-texto">Nombre del grupo nuevo (opcional)</label>' +
               '<input type="text" id="gestor-puntual-gn-texto" placeholder="Ej. 8P MAX. - CARGA EN GAITE" autocomplete="off">' +
             '</div>' +
             '<div class="modal-campo">' +
@@ -215,7 +215,7 @@ function crearFormularioGestorObs_() {
           '<select id="gestor-agrp-grupo"></select>' +
           '<div class="plantilla-anadir-colocar gestor-puntual-grupo-nuevo" id="gestor-agrp-grupo-nuevo" style="display:none;">' +
             '<div class="modal-campo">' +
-              '<label for="gestor-agrp-gn-texto">Nombre del grupo nuevo</label>' +
+              '<label for="gestor-agrp-gn-texto">Nombre del grupo nuevo (opcional)</label>' +
               '<input type="text" id="gestor-agrp-gn-texto" placeholder="Ej. 1 CAMIÓN 8 PALETS" autocomplete="off">' +
             '</div>' +
             '<div class="modal-campo">' +
@@ -878,9 +878,8 @@ function formularioGestorObsCompleto_() {
       if (v === '' || isNaN(Number(v)) || Number(v) < 0) return false;
     }
     if (((document.getElementById('gestor-puntual-grupo') || {}).value || '') === '__nuevo__') {
-      const t = ((document.getElementById('gestor-puntual-gn-texto') || {}).value || '').trim();
       const l = ((document.getElementById('gestor-puntual-gn-limite') || {}).value || '').trim();
-      if (!t || !/^\d+$/.test(l) || Number(l) < 1) return false;
+      if (!/^\d+$/.test(l) || Number(l) < 1) return false;
     }
     return true;
   }
@@ -1879,10 +1878,11 @@ function guardarTiendaPuntualDesdeGestor_() {
   const grupoSel = (document.getElementById('gestor-puntual-grupo') || {}).value || '';
   const grupoNuevo = grupoSel === '__nuevo__';
   const grupoValor = grupoNuevo ? '' : grupoSel;
-  const grupoNuevoTexto = grupoNuevo ? ((document.getElementById('gestor-puntual-gn-texto') || {}).value || '').trim() : '';
   const grupoNuevoLimite = grupoNuevo ? ((document.getElementById('gestor-puntual-gn-limite') || {}).value || '').trim() : '';
-  if (grupoNuevo && (!grupoNuevoTexto || !/^\d+$/.test(grupoNuevoLimite) || Number(grupoNuevoLimite) < 1)) {
-    mostrarToast('Pon el nombre y el límite de palets del grupo nuevo', true);
+  // El nombre del grupo es opcional: vacío → «GRUPO MÁX. n».
+  const grupoNuevoTexto = grupoNuevo ? (((document.getElementById('gestor-puntual-gn-texto') || {}).value || '').trim() || ('GRUPO MÁX. ' + grupoNuevoLimite)) : '';
+  if (grupoNuevo && (!/^\d+$/.test(grupoNuevoLimite) || Number(grupoNuevoLimite) < 1)) {
+    mostrarToast('Pon el límite de palets del grupo nuevo', true);
     return;
   }
   const posicion = (posValor === 'final' || posValor === 'inicio') ? posValor : 'debajo';
@@ -1990,9 +1990,8 @@ function agrpCompletoGestorObs_() {
   const enOtra = GESTOR_OBS.agrpEnOtra || {};
   if (!a.seleccionadas.every(function (k) { return !enOtra[k] || !!a.modos[k]; })) return false;
   if (((document.getElementById('gestor-agrp-grupo') || {}).value || '') === '__nuevo__') {
-    const t = ((document.getElementById('gestor-agrp-gn-texto') || {}).value || '').trim();
     const l = ((document.getElementById('gestor-agrp-gn-limite') || {}).value || '').trim();
-    if (!t || !/^\d+$/.test(l) || Number(l) < 1) return false;
+    if (!/^\d+$/.test(l) || Number(l) < 1) return false;
   }
   return true;
 }
@@ -2490,7 +2489,11 @@ function guardarAgrpDesdeGestor_() {
     // Al modificar se manda siempre ('' = al final); al crear, vacío = al final.
     debajo: a.editando ? ((document.getElementById('gestor-agrp-pos') || {}).value || '') : ((document.getElementById('gestor-agrp-pos') || {}).value || null),
     grupo: (document.getElementById('gestor-agrp-grupo') || {}).value || null,
-    grupoNuevoTexto: ((document.getElementById('gestor-agrp-gn-texto') || {}).value || '').trim() || null,
+    // Nombre del grupo nuevo opcional: vacío → «GRUPO MÁX. n».
+    grupoNuevoTexto: ((document.getElementById('gestor-agrp-grupo') || {}).value || '') === '__nuevo__'
+      ? (((document.getElementById('gestor-agrp-gn-texto') || {}).value || '').trim() ||
+         ('GRUPO MÁX. ' + ((document.getElementById('gestor-agrp-gn-limite') || {}).value || '').trim()))
+      : (((document.getElementById('gestor-agrp-gn-texto') || {}).value || '').trim() || null),
     grupoNuevoLimite: ((document.getElementById('gestor-agrp-gn-limite') || {}).value || '').trim() || null,
     tiendas: a.seleccionadas.map(function (k) { return { tienda: k, modo: enOtra[k] ? a.modos[k] : null }; })
   }])
@@ -2590,7 +2593,7 @@ function gpCompletoGestorObs_() {
   const gp = GESTOR_OBS.gp || {};
   if (!GESTOR_OBS.datosDia || !gp.datos || gp.cargando || gpBloqueoGestorObs_()) return false;
   return gp.grupos.every(function (g) {
-    return g.texto.trim() && (g.tiendas.length + g.excs.length) > 0 && (g.limite === '' || Number(g.limite) >= 1);
+    return (g.tiendas.length + g.excs.length) > 0 && (g.limite === '' || Number(g.limite) >= 1);
   });
 }
 
@@ -2696,7 +2699,7 @@ function pintarEditorGpGestorObs_() {
     return '<div class="grupos2-card' + (idx === gp.activo ? ' activo' : '') + '" data-gp-card="' + idx + '">' +
       '<div class="grupos2-card-cab">' +
         '<span class="grupos2-radio" title="Grupo al que se añaden las tiendas"></span>' +
-        '<input type="text" class="grupos2-texto" data-gp-texto="' + idx + '" value="' + escapeAttr(g.texto) + '" placeholder="Texto del grupo (ej: TOTAL LISBOA)">' +
+        '<input type="text" class="grupos2-texto" data-gp-texto="' + idx + '" value="' + escapeAttr(g.texto) + '" placeholder="Texto del grupo (opcional)">' +
         '<input type="text" class="grupos2-limite" inputmode="numeric" data-gp-limite="' + idx + '" value="' + escapeAttr(g.limite) + '" placeholder="Sin límite" title="Límite de palets del grupo">' +
         '<label class="grupos2-tipo" title="Solo suma y muestra el total, sin avisar aunque se pase">' +
           '<input type="checkbox" data-gp-tipo="' + idx + '"' + (g.tipo === 'total' ? ' checked' : '') + '>Solo informativo' +
@@ -2887,7 +2890,7 @@ function gpIgualQueSiempreGestorObs_() {
 function guardarGpDesdeGestor_() {
   const fecha = GESTOR_OBS.fecha;
   const gp = GESTOR_OBS.gp || {};
-  if (!gpCompletoGestorObs_()) { mostrarToast('Cada grupo necesita texto y al menos una tienda', true); return; }
+  if (!gpCompletoGestorObs_()) { mostrarToast('Cada grupo necesita al menos una tienda', true); return; }
   const btnGuardar = document.getElementById('modal-confirm-btn');
 
   // Sin cambios respecto a los de siempre: si ya tenía grupos puntuales se
@@ -2899,8 +2902,9 @@ function guardarGpDesdeGestor_() {
   if (btnGuardar) { btnGuardar.disabled = true; btnGuardar.textContent = 'Guardando…'; }
   const llamada = igual
     ? llamarApi_('quitarGruposPuntuales', [fecha, gp.agrupacion])
-    : llamarApi_('guardarGruposPuntuales', [fecha, gp.agrupacion, gp.grupos.map(function (g) {
-        return { id: g.id || null, texto: g.texto.trim(), limite: g.limite || '', tipo: g.tipo || '', tiendas: g.tiendas, excepciones: g.excs };
+    : llamarApi_('guardarGruposPuntuales', [fecha, gp.agrupacion, gp.grupos.map(function (g, i) {
+        // Texto opcional: vacío → «GRUPO n».
+        return { id: g.id || null, texto: g.texto.trim() || ('GRUPO ' + (i + 1)), limite: g.limite || '', tipo: g.tipo || '', tiendas: g.tiendas, excepciones: g.excs };
       })]);
   llamada
     .then(function () {

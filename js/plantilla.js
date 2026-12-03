@@ -2983,7 +2983,7 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
         '<div class="grupos2-card' + (idx === activo ? ' activo' : '') + '" data-grupo-card="' + idx + '">' +
           '<div class="grupos2-card-cab">' +
             '<span class="grupos2-radio" title="Grupo al que se añaden las tiendas"></span>' +
-            '<input type="text" class="grupos2-texto" data-grupo-texto="' + idx + '" value="' + escapeAttr(g.texto) + '" placeholder="Texto del grupo (ej: TOTAL LISBOA)">' +
+            '<input type="text" class="grupos2-texto" data-grupo-texto="' + idx + '" value="' + escapeAttr(g.texto) + '" placeholder="Texto del grupo (opcional)">' +
             '<input type="text" class="grupos2-limite" inputmode="numeric" data-grupo-limite="' + idx + '" value="' + escapeAttr(g.limite) + '" placeholder="Sin límite" title="Límite de palets del grupo">' +
             '<label class="grupos2-tipo" title="Solo suma y muestra el total, sin avisar aunque se pase">' +
               '<input type="checkbox" data-grupo-tipo="' + idx + '"' + (g.tipo === 'total' ? ' checked' : '') + '>Solo informativo' +
@@ -3122,20 +3122,16 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
-    for (let i = 0; i < grupos.length; i++) {
-      if ((grupos[i].rows.length > 0 || grupos[i].puntuales.length > 0) && !grupos[i].texto.trim()) {
-        mostrarToast('Ponle un texto al grupo ' + (i + 1) + ' antes de guardar', true);
-        return;
-      }
-    }
+    // El texto del grupo no es obligatorio: si se deja vacío se guarda
+    // como «GRUPO 1», «GRUPO 2»… (según su posición en la ventana).
     // Las tiendas puntuales (cambios puntuales del conteo especial) van
     // dentro de cada grupo ("excepciones") y el servidor las coloca en el
     // mismo momento, así que un grupo puede tener solo tiendas puntuales.
     const payload = grupos
       .filter(function (g) { return g.rows.length > 0 || g.puntuales.length > 0; })
-      .map(function (g) {
+      .map(function (g, i) {
         return {
-          texto: g.texto.trim(),
+          texto: textoGrupoPaletsOPorDefecto_(g.texto, i),
           limite: g.limite ? Number(g.limite) : null,
           tipo: g.tipo || null,
           rows: g.rows,
@@ -3749,6 +3745,13 @@ function abrirModalGrupoPuntualPlantilla_(puntualId) {
         mostrarErrorServidor(err);
       });
   };
+}
+
+/** Texto con el que se guarda un grupo de palets: el que se haya escrito
+ *  o, si se deja vacío, «GRUPO n» (n = su posición, empezando en 1). */
+function textoGrupoPaletsOPorDefecto_(texto, indice) {
+  const t = String(texto || '').trim();
+  return t || ('GRUPO ' + (indice + 1));
 }
 
 /* ---------- Doble salida (conteo especial): casillas especiales ----------
