@@ -8,6 +8,17 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.26',
+    fecha: '2026-12-03',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: nuevo botón «Reordenar por hora de carga». Enseña cómo quedarían las rutas del día ordenadas por su hora de carga, de menos a más (5:00, 8:00, 9:00…), y se confirma o se cancela. Las rutas sin hora van al final, en el orden en que estaban' },
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: el botón «Sobrestocks» abre una ventana con todas las agrupaciones de lunes a domingo y un check en cada una, para ver cuáles tienen la casilla SOBRESTOCK y cambiarlas. También se puede cambiar día por día. Al quitarla se borra el sobrestock contado de hoy en adelante' },
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: en un conteo especial, las tiendas que entran por doble salida enseñan sus casillas especiales (SOBRESTOCK, PESO, C.EXPRESS…): en verde si se meten en esa ruta, en gris si se meten en la de siempre y en rojo si están bloqueadas. Al pulsarlas se cambia, y se puede aplicar a la vez a todas las tiendas que vienen de la misma agrupación' },
+      { tipo: 'mejora',     texto: 'Grupos de palets: el texto del grupo ya no es obligatorio. Si se deja vacío se guarda como «GRUPO 1», «GRUPO 2»… (o «GRUPO MÁX. n» en un grupo nuevo de una tienda o agrupación puntual)' },
+      { tipo: 'correccion', texto: 'Rutas y tiendas: el botón «Grupos de palets» no enseñaba el número de grupos cuando estaban hechos solo con tiendas puntuales' }
+    ]
+  },
+  {
     version: '2.1.25',
     fecha: '2026-12-03',
     cambios: [
