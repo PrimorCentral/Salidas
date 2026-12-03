@@ -429,7 +429,7 @@ function abrirModalReordenarHora_() {
 
   const box = document.getElementById('modal-box');
   ['ancho', 'peligro', 'usuario-form', 'anadir-tienda-modal'].forEach(function (c) { box.classList.remove(c); });
-  box.classList.add('medio');
+  box.classList.remove('medio');
   document.getElementById('modal-title').style.display = '';
   document.getElementById('modal-title').textContent = 'Reordenar por hora de carga';
   document.getElementById('modal-text').style.display = 'none';
@@ -440,7 +440,8 @@ function abrirModalReordenarHora_() {
     '<p class="sob-rutas-ayuda">Así quedarían las rutas de <b>' + escapeHtml(PLANTILLA_ESTADO.dia) + '</b>, de menos a más hora. ' +
       'Cambian de sitio ' + cambian + ' de ' + filas.length + '.' +
       (sinHora ? ' Las ' + sinHora + ' sin hora van al final, en el orden de ahora.' : '') + '</p>' +
-    '<div class="modal-tabla-scroll reordenar-hora-lista">' +
+    // Sin scroll: en 2 columnas (3 si hay muchas rutas), rellenando por columnas.
+    '<div class="reordenar-hora-lista" style="--filas:' + Math.ceil(ordenadas.length / (ordenadas.length > 36 ? 3 : 2)) + ';--cols:' + (ordenadas.length > 36 ? 3 : 2) + '">' +
       ordenadas.map(function (f, i) {
         const movida = f.antes !== i + 1;
         return '<div class="reordenar-hora-fila' + (movida ? ' movida' : '') + (f.min == null ? ' sin-hora' : '') + '">' +
