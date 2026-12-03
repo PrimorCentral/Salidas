@@ -187,7 +187,7 @@ function pintarDiasPlantilla_() {
   const accionesHeader = document.getElementById('plantilla-header-acciones');
   if (accionesHeader) {
     accionesHeader.innerHTML = (puedeEditarPlantilla_() && PLANTILLA_ESTADO.dia)
-      ? botonSobrestockTodasHtml_() + botonAnadirRutaPlantillaHtml_() : '';
+      ? botonReordenarHoraHtml_() + botonSobrestockTodasHtml_() + botonAnadirRutaPlantillaHtml_() : '';
     if (puedeEditarPlantilla_() && PLANTILLA_ESTADO.dia) refrescarBotonSobrestockTodas_();
   }
   cont.querySelectorAll('.plantilla-dias button[data-dia]').forEach(function (btn) {
@@ -217,23 +217,18 @@ function pintarDiasPlantilla_() {
   const btnAnadirRuta = document.getElementById('btn-plantilla-anadir-ruta');
   if (btnAnadirRuta) btnAnadirRuta.onclick = anadirRutaPlantilla_;
   const btnSobTodas = document.getElementById('btn-plantilla-sobrestock-todas');
-  if (btnSobTodas) btnSobTodas.onclick = function () {
-    const e = SOBRESTOCK_TODAS_ESTADO_;
-    if (!e) return;
-    const todasActivas = e.rutas > 0 && e.conSobrestock >= e.rutas;
-    abrirModalSobrestockTodas_(todasActivas, e.rutas, e.conSobrestock);
-  };
+  if (btnSobTodas) btnSobTodas.onclick = abrirModalSobrestockRutas_;
+  const btnReordenar = document.getElementById('btn-plantilla-reordenar-hora');
+  if (btnReordenar) btnReordenar.onclick = abrirModalReordenarHora_;
   if (PLANTILLA_ESTADO.dia) inicializarBuscadoresPlantilla_();
   // La fila de días/buscador puede cambiar de alto: se recalcula el alto
   // de la caja con scroll de las agrupaciones.
   ajustarAlturaListaScrollable_('plantilla-lista');
 }
 
-/* ---------------- SOBRESTOCK EN TODAS LAS RUTAS ----------------
- * Botón junto a «Añadir ruta nueva»: activa o desactiva de una vez la
- * casilla SOBRESTOCK (60 / PTA / CART.) en todas las rutas de LUNES a
- * DOMINGO (los conteos especiales no se tocan). Si ya están todas
- * activadas dice «Desactivar todos los sobrestocks»; si no, «Activar...». */
+/* ---------------- BOTÓN «SOBRESTOCKS (n/total)» ----------------
+ * Junto a «Añadir ruta nueva»: dice cuántas rutas de lunes a domingo
+ * tienen la casilla SOBRESTOCK y abre la ventana para elegirlas. */
 let SOBRESTOCK_TODAS_ESTADO_ = null; // { rutas, conSobrestock }
 
 function botonSobrestockTodasHtml_() {
@@ -250,42 +245,233 @@ function refrescarBotonSobrestockTodas_() {
       if (!btn || !e) return;
       const todasActivas = e.rutas > 0 && e.conSobrestock >= e.rutas;
       btn.disabled = false;
-      btn.classList.toggle('desactivar', todasActivas);
-      btn.querySelector('.btn-sobrestock-todas-texto').textContent = todasActivas ? 'Desactivar todos los sobrestocks' : 'Activar todos los sobrestocks';
-      btn.title = e.conSobrestock + ' de ' + e.rutas + ' rutas (lunes a domingo) tienen la casilla SOBRESTOCK';
+      btn.querySelector('.btn-sobrestock-todas-texto').textContent = 'Sobrestocks (' + e.conSobrestock + '/' + e.rutas + ')';
+      btn.title = e.conSobrestock + ' de ' + e.rutas + ' rutas (lunes a domingo) tienen la casilla SOBRESTOCK. Pulsa para ver cuáles y cambiarlas';
     })
     .catch(function () { /* si falla, el botón se queda desactivado */ });
 }
 
-function abrirModalSobrestockTodas_(desactivar, rutas, conSobrestock) {
-  const alTerminar = function (msg) {
-    mostrarToast(msg);
-    refrescarBotonSobrestockTodas_();
-    if (PLANTILLA_ESTADO.dia) cargarPlantilla_();
-  };
-  if (desactivar) {
-    appConfirmDeslizando({
-      titulo: 'Desactivar todos los sobrestocks',
-      texto: 'Se quitará la casilla SOBRESTOCK (60 / PTA / CART.) de las ' + rutas + ' rutas de lunes a domingo, y se borrarán los sobrestocks ya contados de hoy en adelante. Lo contado en días pasados se conserva. Los conteos especiales no se tocan.',
-      textoBarra: 'Desliza para desactivar',
-      onConfirmar: function () {
-        llamarApi_('cambiarSobrestockTodas', [false])
-          .then(function (n) { alTerminar('Casilla SOBRESTOCK desactivada en ' + (n == null ? rutas : n) + ' rutas'); })
-          .catch(mostrarErrorServidor);
-      }
+/* ---------------- VENTANA «SOBRESTOCKS» ----------------
+ * Todas las agrupaciones de lunes a domingo con un check: marcada = tiene
+ * la casilla SOBRESTOCK. Al lado, los días en que sale esa ruta (verde =
+ * con sobrestock ese día; blanco = sin él), que se pueden tocar uno a uno.
+ * Nada se guarda hasta pulsar «Guardar». Al quitarla se borra el
+ * sobrestock contado de hoy en adelante (lo pasado se conserva). */
+const LETRAS_DIAS_SOB_ = { 1: 'L', 2: 'M', 3: 'X', 4: 'J', 5: 'V', 6: 'S', 7: 'D' };
+
+function abrirModalSobrestockRutas_() {
+  llamarApi_('getSobrestockRutas', [])
+    .then(function (lista) { pintarModalSobrestockRutas_(lista || []); })
+    .catch(mostrarErrorServidor);
+}
+
+function pintarModalSobrestockRutas_(lista) {
+  // Agrupar por nombre de ruta (la misma agrupación en varios días).
+  const grupos = [];
+  const porNombre = {};
+  lista.forEach(function (r) {
+    let g = porNombre[r.nombre];
+    if (!g) { g = porNombre[r.nombre] = { nombre: r.nombre, rutas: [] }; grupos.push(g); }
+    g.rutas.push(r);
+  });
+  grupos.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+  const original = {};
+  const actual = {};
+  lista.forEach(function (r) { original[r.id] = !!r.sobrestock; actual[r.id] = !!r.sobrestock; });
+
+  const box = document.getElementById('modal-box');
+  ['medio', 'peligro', 'usuario-form', 'anadir-tienda-modal'].forEach(function (c) { box.classList.remove(c); });
+  box.classList.add('ancho');
+  document.getElementById('modal-title').style.display = '';
+  document.getElementById('modal-title').textContent = 'Sobrestock por agrupación';
+  document.getElementById('modal-text').style.display = 'none';
+  document.getElementById('modal-textarea').style.display = 'none';
+  const custom = document.getElementById('modal-custom');
+  custom.style.display = 'block';
+  custom.innerHTML =
+    '<p class="sob-rutas-ayuda">Marcada = tiene la casilla SOBRESTOCK (60 / PTA / CART.). Los días de al lado se pueden tocar uno a uno. Solo lunes a domingo: los conteos especiales no se tocan.</p>' +
+    '<div class="sob-rutas-barra">' +
+      '<input type="text" id="sob-rutas-buscar" placeholder="Buscar agrupación…" autocomplete="off">' +
+      '<span class="sob-rutas-contador" id="sob-rutas-contador"></span>' +
+      '<button type="button" class="sob-rutas-todas" id="sob-rutas-marcar">Marcar todas</button>' +
+      '<button type="button" class="sob-rutas-todas" id="sob-rutas-quitar">Quitar todas</button>' +
+    '</div>' +
+    '<div class="modal-tabla-scroll sob-rutas-lista" id="sob-rutas-lista"></div>' +
+    '<div class="sob-rutas-aviso" id="sob-rutas-aviso" hidden></div>';
+
+  const listaEl = document.getElementById('sob-rutas-lista');
+  function pintarLista() {
+    const q = (document.getElementById('sob-rutas-buscar').value || '').trim().toLowerCase();
+    listaEl.innerHTML = grupos.filter(function (g) { return !q || g.nombre.toLowerCase().indexOf(q) !== -1; }).map(function (g) {
+      const con = g.rutas.filter(function (r) { return actual[r.id]; }).length;
+      const cambiada = g.rutas.some(function (r) { return actual[r.id] !== original[r.id]; });
+      return '<div class="sob-rutas-fila' + (cambiada ? ' cambiada' : '') + '">' +
+        '<label class="sob-rutas-check"><input type="checkbox" data-sob-grupo="' + escapeAttr(g.nombre) + '"' +
+          (con === g.rutas.length ? ' checked' : '') + (con > 0 && con < g.rutas.length ? ' data-indet="1"' : '') + '>' +
+          '<span>' + escapeHtml(g.nombre) + '</span></label>' +
+        '<div class="sob-rutas-dias">' +
+          [1, 2, 3, 4, 5, 6, 7].map(function (d) {
+            const r = g.rutas.find(function (x) { return Number(x.diaId) === d; });
+            if (!r) return '<span class="sob-dia vacio" title="No sale este día"></span>';
+            return '<button type="button" class="sob-dia' + (actual[r.id] ? ' activo' : '') + (actual[r.id] !== original[r.id] ? ' cambiado' : '') +
+              '" data-sob-ruta="' + escapeAttr(r.id) + '" title="' + escapeAttr(r.dia + ': ' + (actual[r.id] ? 'con sobrestock' : 'sin sobrestock') + '. Pulsa para cambiarlo') + '">' + LETRAS_DIAS_SOB_[d] + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+    }).join('') || '<div class="sob-rutas-vacio">Ninguna agrupación con ese nombre.</div>';
+    listaEl.querySelectorAll('[data-indet]').forEach(function (c) { c.indeterminate = true; });
+    listaEl.querySelectorAll('[data-sob-grupo]').forEach(function (c) {
+      c.onchange = function () {
+        const g = porNombre[c.getAttribute('data-sob-grupo')];
+        g.rutas.forEach(function (r) { actual[r.id] = c.checked; });
+        refrescar();
+      };
     });
-    return;
+    listaEl.querySelectorAll('[data-sob-ruta]').forEach(function (b) {
+      b.onclick = function () { const id = b.getAttribute('data-sob-ruta'); actual[id] = !actual[id]; refrescar(); };
+    });
   }
-  const faltan = rutas - conSobrestock;
-  appConfirm('Activar todos los sobrestocks',
-    'Se activará la casilla SOBRESTOCK (60 / PTA / CART.) en todas las rutas de lunes a domingo' +
-      (conSobrestock > 0 ? ' (ahora la tienen ' + conSobrestock + ' de ' + rutas + '; se activará en las ' + faltan + ' que faltan)' : ' (' + rutas + ' rutas)') +
-      '. Los conteos especiales no se tocan.',
-    function () {
-      llamarApi_('cambiarSobrestockTodas', [true])
-        .then(function (n) { alTerminar('Casilla SOBRESTOCK activada en ' + (n == null ? faltan : n) + ' rutas'); })
-        .catch(mostrarErrorServidor);
-    }, false, 'Activar en todas');
+  function refrescar() {
+    const scroll = listaEl.scrollTop;
+    pintarLista();
+    listaEl.scrollTop = scroll;
+    const total = lista.length;
+    const con = lista.filter(function (r) { return actual[r.id]; }).length;
+    document.getElementById('sob-rutas-contador').textContent = con + ' de ' + total + ' rutas con sobrestock';
+    const quitar = lista.filter(function (r) { return original[r.id] && !actual[r.id]; }).length;
+    const poner = lista.filter(function (r) { return !original[r.id] && actual[r.id]; }).length;
+    const aviso = document.getElementById('sob-rutas-aviso');
+    aviso.hidden = !quitar;
+    aviso.textContent = quitar ? 'Se quitará en ' + quitar + ' ruta' + (quitar === 1 ? '' : 's') + ' y se borrará su sobrestock ya contado de hoy en adelante (lo de días pasados se conserva).' : '';
+    const btn = document.getElementById('modal-confirm-btn');
+    if (btn) {
+      btn.disabled = !(quitar || poner);
+      btn.classList.toggle('peligro', !!quitar);
+      btn.textContent = (quitar || poner) ? 'Guardar (' + (poner ? '+' + poner : '') + (poner && quitar ? ' / ' : '') + (quitar ? '−' + quitar : '') + ')' : 'Guardar';
+    }
+  }
+  document.getElementById('sob-rutas-buscar').oninput = pintarLista;
+  document.getElementById('sob-rutas-marcar').onclick = function () { lista.forEach(function (r) { actual[r.id] = true; }); refrescar(); };
+  document.getElementById('sob-rutas-quitar').onclick = function () { lista.forEach(function (r) { actual[r.id] = false; }); refrescar(); };
+
+  const actions = document.getElementById('modal-actions');
+  actions.innerHTML =
+    '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
+    '<button class="modal-confirm" id="modal-confirm-btn" disabled>Guardar</button>';
+  document.getElementById('modal-overlay').style.display = 'flex';
+  document.getElementById('modal-cancel-btn').onclick = cerrarModal;
+  document.getElementById('modal-confirm-btn').onclick = function () {
+    const activar = lista.filter(function (r) { return !original[r.id] && actual[r.id]; }).map(function (r) { return r.id; });
+    const desactivar = lista.filter(function (r) { return original[r.id] && !actual[r.id]; }).map(function (r) { return r.id; });
+    if (!activar.length && !desactivar.length) { cerrarModal(); return; }
+    const btn = document.getElementById('modal-confirm-btn');
+    btn.disabled = true; btn.textContent = 'Guardando…';
+    llamarApi_('setSobrestockRutas', [activar, desactivar])
+      .then(function (res) {
+        cerrarModal();
+        const on = res && res.activadas != null ? res.activadas : activar.length;
+        const off = res && res.desactivadas != null ? res.desactivadas : desactivar.length;
+        mostrarToast('Sobrestock: ' + [on ? 'activado en ' + on : '', off ? 'quitado en ' + off : ''].filter(Boolean).join(' · ') + ' ruta' + ((on + off) === 1 ? '' : 's'));
+        refrescarBotonSobrestockTodas_();
+        if (PLANTILLA_ESTADO.dia) cargarPlantilla_({ silencioso: true });
+      })
+      .catch(function (err) {
+        btn.disabled = false;
+        refrescar();
+        mostrarErrorServidor(err);
+      });
+  };
+  refrescar();
+  setTimeout(function () { const i = document.getElementById('sob-rutas-buscar'); if (i) i.focus(); }, 30);
+}
+
+/* ---------------- REORDENAR POR HORA DE CARGA ----------------
+ * Ordena las rutas del día que se está viendo por la hora de carga de su
+ * nombre, de menos a más («(GAITE 5:00)» antes que «(PTA 8:00)»). Con
+ * franja («12:00 - 14:00») cuenta la primera hora. Las que no tienen hora
+ * («(PTA -)», «(GAITE NOCHE)», «(AMBAS NAVES)») van al final, en el orden
+ * en que estaban. Antes de guardar se enseña cómo quedaría. */
+function botonReordenarHoraHtml_() {
+  return '<button type="button" class="btn-sobrestock-todas" id="btn-plantilla-reordenar-hora" title="Ordenar las rutas de este día por hora de carga (de menos a más)">' +
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' +
+    'Reordenar por hora de carga</button>';
+}
+
+/** Minutos desde las 00:00 de la hora de carga de una ruta, o null. */
+function minutosHoraCargaRuta_(nombre) {
+  const m = String(nombre || '').match(/\(([^)]*)\)\s*$/);
+  if (!m) return null;
+  const h = m[1].match(/(\d{1,2}):(\d{2})/);
+  if (!h) return null;
+  const hh = Number(h[1]), mm = Number(h[2]);
+  if (hh > 23 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+function textoHoraCarga_(min) {
+  if (min == null) return 'sin hora';
+  return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0');
+}
+
+function abrirModalReordenarHora_() {
+  const secciones = PLANTILLA_ESTADO.secciones || [];
+  if (secciones.length < 2) { mostrarToast('No hay rutas que ordenar en este día'); return; }
+  const filas = secciones.map(function (s, i) { return { nombre: s.nombre, antes: i + 1, min: minutosHoraCargaRuta_(s.nombre) }; });
+  const ordenadas = filas.slice().sort(function (a, b) {
+    if (a.min == null && b.min == null) return a.antes - b.antes;
+    if (a.min == null) return 1;
+    if (b.min == null) return -1;
+    return a.min - b.min || a.antes - b.antes;
+  });
+  const cambian = ordenadas.filter(function (f, i) { return f.antes !== i + 1; }).length;
+  if (!cambian) { mostrarToast('Las rutas de ' + PLANTILLA_ESTADO.dia + ' ya están ordenadas por hora de carga'); return; }
+  const sinHora = ordenadas.filter(function (f) { return f.min == null; }).length;
+
+  const box = document.getElementById('modal-box');
+  ['ancho', 'peligro', 'usuario-form', 'anadir-tienda-modal'].forEach(function (c) { box.classList.remove(c); });
+  box.classList.add('medio');
+  document.getElementById('modal-title').style.display = '';
+  document.getElementById('modal-title').textContent = 'Reordenar por hora de carga';
+  document.getElementById('modal-text').style.display = 'none';
+  document.getElementById('modal-textarea').style.display = 'none';
+  const custom = document.getElementById('modal-custom');
+  custom.style.display = 'block';
+  custom.innerHTML =
+    '<p class="sob-rutas-ayuda">Así quedarían las rutas de <b>' + escapeHtml(PLANTILLA_ESTADO.dia) + '</b>, de menos a más hora. ' +
+      'Cambian de sitio ' + cambian + ' de ' + filas.length + '.' +
+      (sinHora ? ' Las ' + sinHora + ' sin hora van al final, en el orden de ahora.' : '') + '</p>' +
+    '<div class="modal-tabla-scroll reordenar-hora-lista">' +
+      ordenadas.map(function (f, i) {
+        const movida = f.antes !== i + 1;
+        return '<div class="reordenar-hora-fila' + (movida ? ' movida' : '') + (f.min == null ? ' sin-hora' : '') + '">' +
+          '<span class="reordenar-hora-pos">' + (i + 1) + '</span>' +
+          '<span class="reordenar-hora-hora">' + escapeHtml(textoHoraCarga_(f.min)) + '</span>' +
+          '<span class="reordenar-hora-nombre">' + escapeHtml(f.nombre) + '</span>' +
+          '<span class="reordenar-hora-antes">' + (movida ? 'antes ' + f.antes + 'º' : '') + '</span>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+
+  const actions = document.getElementById('modal-actions');
+  actions.innerHTML =
+    '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
+    '<button class="modal-confirm" id="modal-confirm-btn">Confirmar</button>';
+  document.getElementById('modal-overlay').style.display = 'flex';
+  document.getElementById('modal-cancel-btn').onclick = cerrarModal;
+  document.getElementById('modal-confirm-btn').onclick = function () {
+    const btn = document.getElementById('modal-confirm-btn');
+    btn.disabled = true; btn.textContent = 'Ordenando…';
+    llamarApi_('ordenarRutasPlantilla', [PLANTILLA_ESTADO.dia, ordenadas.map(function (f) { return f.nombre; })])
+      .then(function () {
+        cerrarModal();
+        mostrarToast('Rutas ordenadas por hora de carga');
+        cargarPlantilla_({ silencioso: true });
+      })
+      .catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Confirmar';
+        mostrarErrorServidor(err);
+      });
+  };
 }
 
 /* ---------------- DESPLEGABLE "PASADOS (n)" ----------------

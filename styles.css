@@ -5809,3 +5809,37 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 }
 .plantilla-extras-todas { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 12.5px; color: var(--ink); cursor: pointer; }
 .plantilla-extras-todas input { width: 16px; height: 16px; flex-shrink: 0; }
+
+/* ---------- Rutas y tiendas · ventana «Sobrestock por agrupación» ---------- */
+.sob-rutas-ayuda { font-size: 12.5px; color: var(--ink-soft); margin: 0 0 10px; line-height: 1.4; }
+.sob-rutas-barra { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.sob-rutas-barra input { flex: 1 1 180px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-family: inherit; }
+.sob-rutas-contador { font-size: 12px; font-weight: 700; color: var(--navy); white-space: nowrap; }
+.sob-rutas-todas { background: #fff; border: 1px solid #d9dee7; border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 700; color: var(--navy); cursor: pointer; font-family: inherit; white-space: nowrap; }
+.sob-rutas-todas:hover { background: #f6f7f8; }
+#modal-custom > .modal-tabla-scroll.sob-rutas-lista { max-height: 52vh; padding: 4px 0; }
+.sob-rutas-fila { display: flex; align-items: center; gap: 10px; padding: 5px 12px; border-bottom: 1px solid #f0f2f5; }
+.sob-rutas-fila:last-child { border-bottom: none; }
+.sob-rutas-fila.cambiada { background: #fff8e8; }
+.sob-rutas-check { display: flex; align-items: center; gap: 9px; flex: 1 1 auto; min-width: 0; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.sob-rutas-check input { width: 16px; height: 16px; flex-shrink: 0; margin: 0; }
+.sob-rutas-check span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sob-rutas-dias { display: flex; gap: 3px; flex-shrink: 0; }
+.sob-dia { width: 22px; height: 22px; border-radius: 5px; border: 1px solid #d5dae2; background: #fff; color: #8a929d; font-size: 10.5px; font-weight: 800; padding: 0; cursor: pointer; font-family: inherit; }
+.sob-dia.activo { background: #e6f4ee; border-color: #a9d6c3; color: var(--ok); }
+.sob-dia.cambiado { box-shadow: 0 0 0 2px #f0b94a; }
+.sob-dia.vacio { border: 1px dashed #e7eaee; background: transparent; cursor: default; display: inline-block; }
+.sob-rutas-vacio { padding: 18px; text-align: center; color: var(--ink-soft); font-size: 13px; }
+.sob-rutas-aviso { margin-top: 10px; font-size: 12.5px; color: var(--danger); background: #fdf2f2; border: 1px solid #f0c7c7; border-radius: 8px; padding: 8px 10px; }
+.modal-confirm.peligro { background: var(--danger); border-color: var(--danger); }
+
+/* ---------- Rutas y tiendas · «Reordenar por hora de carga» ---------- */
+#modal-custom > .modal-tabla-scroll.reordenar-hora-lista { max-height: 56vh; padding: 4px 0; }
+.reordenar-hora-fila { display: grid; grid-template-columns: 26px 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 12px; border-bottom: 1px solid #f0f2f5; font-size: 12.5px; }
+.reordenar-hora-fila:last-child { border-bottom: none; }
+.reordenar-hora-pos { font-weight: 800; color: var(--ink-soft); text-align: right; }
+.reordenar-hora-hora { font-weight: 800; color: var(--navy); }
+.reordenar-hora-fila.sin-hora .reordenar-hora-hora { color: #a0a7b1; font-weight: 600; font-style: italic; }
+.reordenar-hora-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.reordenar-hora-antes { font-size: 11px; color: #8a5a12; white-space: nowrap; }
+.reordenar-hora-fila.movida { background: #fff8e8; }

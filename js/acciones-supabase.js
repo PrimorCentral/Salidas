@@ -490,6 +490,13 @@ const SUPABASE_ACCIONES_ = {
   cambiarSobrestockTodas: function (args) {
     return llamarRpcSupabase_('cambiar_sobrestock_todas', { p_activar: !!args[0] });
   },
+  // Ventana «Sobrestocks»: rutas de lunes a domingo y cambiar las elegidas.
+  getSobrestockRutas: function () {
+    return llamarRpcSupabase_('get_sobrestock_rutas', {});
+  },
+  setSobrestockRutas: function (args) {
+    return llamarRpcSupabase_('set_sobrestock_rutas', { p_activar: args[0] || [], p_desactivar: args[1] || [] });
+  },
   desactivarSobrestockRuta: function (args) {
     const dia = args[0], nombreRuta = args[1];
     return llamarRpcSupabase_('desactivar_sobrestock_ruta', { p_dia: dia, p_nombre_ruta: nombreRuta });
@@ -589,6 +596,10 @@ const SUPABASE_ACCIONES_ = {
   colocarRutaPlantilla: function (args) {
     const dia = args[0], nombreRuta = args[1], donde = args[2], debajoDe = args[3];
     return llamarRpcSupabase_('colocar_ruta_plantilla', { p_dia: dia, p_nombre_ruta: nombreRuta, p_donde: donde, p_debajo_de: debajoDe || null });
+  },
+  // «Reordenar por hora de carga»: todas las rutas del día en ese orden.
+  ordenarRutasPlantilla: function (args) {
+    return llamarRpcSupabase_('ordenar_rutas_plantilla', { p_dia: args[0], p_nombres: args[1] || [] });
   },
   editarNombreRutaPlantilla: function (args) {
     const dia = args[0], nombreActual = args[1], nombreNuevo = args[2];
