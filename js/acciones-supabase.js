@@ -815,7 +815,9 @@ const SUPABASE_ACCIONES_ = {
   },
   añadirRutaPlantilla: function (args) {
     const dia = args[0], nombreRuta = args[1];
-    return llamarRpcSupabase_('anadir_ruta_plantilla', { p_dia: dia, p_nombre_ruta: nombreRuta });
+    // args[2]: tiendas que pasan a la nueva salida (conteo especial, otra
+    // salida de una agrupación que ya está ese día).
+    return llamarRpcSupabase_('anadir_salida_plantilla', { p_dia: dia, p_nombre_ruta: nombreRuta, p_tiendas: args[2] || [] });
   },
   editarTiendaPlantilla: function (args) {
     const dia = args[0], row = args[1], nombre = args[2], limite = args[3];

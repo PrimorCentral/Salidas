@@ -3929,7 +3929,12 @@ function claveAgrupacionJs_(nombre) {
   return s;
 }
 
-/** "Añadir ruta nueva" ya NO deja escribir el nombre de la ruta a mano:
+/** En un conteo especial también se puede elegir una agrupación que ya
+ *  sale ese día: se crea otra salida de la misma agencia (otra ubicación u
+ *  hora, justo debajo y con sus mismas casillas) y se le pueden pasar
+ *  tiendas de la que ya hay (anadir_salida_plantilla en Supabase).
+ *
+ *  "Añadir ruta nueva" ya NO deja escribir el nombre de la ruta a mano:
  *  solo se puede elegir entre las agrupaciones ya dadas de alta en
  *  "Configuración agencias" (Config_Agrupaciones) que todavía no se estén
  *  usando como ruta en este día -- igual que renombrar/crear una tienda
@@ -3966,12 +3971,17 @@ function anadirRutaPlantilla_() {
       // Puede que el modal se haya cerrado mientras llegaba la respuesta.
       if (document.getElementById('modal-overlay').style.display === 'none') return;
 
-      const clavesUsadasHoy = {};
+      // Agrupaciones que ya salen este día (clave -> sus salidas). En un
+      // conteo especial también se ofrecen: se crea OTRA salida de la misma
+      // agencia (otra ubicación u hora) y se le pueden pasar tiendas.
+      const esEspecial = !!especialPlantilla_(PLANTILLA_ESTADO.dia);
+      const salidasHoy = {};
       PLANTILLA_ESTADO.secciones.forEach(function (s) {
-        clavesUsadasHoy[claveAgrupacionJs_(s.nombre)] = true;
+        const k = claveAgrupacionJs_(s.nombre);
+        (salidasHoy[k] = salidasHoy[k] || []).push(s);
       });
       const disponibles = (todas || [])
-        .filter(function (it) { return !clavesUsadasHoy[claveAgrupacionJs_(it.agrupacion)]; })
+        .filter(function (it) { return esEspecial || !salidasHoy[claveAgrupacionJs_(it.agrupacion)]; })
         .sort(function (a, b) { return a.agrupacion.localeCompare(b.agrupacion, 'es'); });
 
       if (!disponibles.length) {
@@ -3981,6 +3991,10 @@ function anadirRutaPlantilla_() {
         return;
       }
 
+      const ubicacionesDe = function (lista) {
+        return lista.map(function (s) { return parsearNombreAgrupacion(s.nombre).ubicacion || 'sin ubicación'; }).join(', ');
+      };
+
       custom.innerHTML =
         '<div class="modal-dia-aviso">Se creará en <strong>' + escapeHtml(PLANTILLA_ESTADO.dia || '') + '</strong></div>' +
         '<div class="modal-campo">' +
@@ -3988,51 +4002,138 @@ function anadirRutaPlantilla_() {
           '<select id="modal-ruta-agrupacion">' +
             '<option value="">Selecciona…</option>' +
             disponibles.map(function (it) {
-              return '<option value="' + escapeAttr(it.agrupacion) + '">' + escapeHtml(it.agrupacion) + '</option>';
+              const ya = salidasHoy[claveAgrupacionJs_(it.agrupacion)];
+              return '<option value="' + escapeAttr(it.agrupacion) + '">' + escapeHtml(it.agrupacion) +
+                (ya ? ' — ya está este día (' + escapeHtml(ubicacionesDe(ya)) + ')' : '') + '</option>';
             }).join('') +
           '</select>' +
           '<span class="modal-campo-ayuda">¿No está en la lista? Créala primero en "Configuración agencias" (botón "Nueva agencia").</span>' +
         '</div>' +
-        '<div class="modal-campo">' +
-          '<label for="modal-ruta-ubicacion">Ubicación de carga</label>' +
-          '<select id="modal-ruta-ubicacion">' +
-            '<option value="">Selecciona…</option>' +
-            // Mismas naves que el lápiz de la agrupación (UBICACIONES_CARGA_).
-            UBICACIONES_CARGA_.map(function (n) {
-              return '<option value="' + escapeAttr(n) + '">' + escapeHtml(n) + '</option>';
-            }).join('') +
-          '</select>' +
+        '<div class="modal-otra-salida-aviso" id="modal-otra-salida-aviso" style="display:none;"></div>' +
+        '<div class="modal-ruta-ubic-hora">' +
+          '<div class="modal-campo">' +
+            '<label for="modal-ruta-ubicacion">Ubicación de carga</label>' +
+            '<select id="modal-ruta-ubicacion">' +
+              '<option value="">Selecciona…</option>' +
+              // Mismas naves que el lápiz de la agrupación (UBICACIONES_CARGA_).
+              UBICACIONES_CARGA_.map(function (n) {
+                return '<option value="' + escapeAttr(n) + '">' + escapeHtml(n) + '</option>';
+              }).join('') +
+            '</select>' +
+          '</div>' +
+          '<div class="modal-campo">' +
+            '<label for="modal-ruta-hora">Hora de carga</label>' +
+            '<input type="time" id="modal-ruta-hora">' +
+          '</div>' +
         '</div>' +
-        '<div class="modal-campo">' +
-          '<label for="modal-ruta-hora">Hora de carga</label>' +
-          '<input type="time" id="modal-ruta-hora">' +
-        '</div>';
+        '<div class="modal-campo" id="modal-otra-salida-tiendas-campo" style="display:none;">' +
+          '<label id="modal-otra-salida-tiendas-label">Tiendas que pasan a la nueva salida</label>' +
+          '<div class="modal-plantilla-lista-tiendas modal-otra-salida-lista" id="modal-otra-salida-tiendas"></div>' +
+          '<span class="modal-campo-ayuda">También puedes crearla vacía y luego pasar las tiendas con «Mover» o arrastrándolas.</span>' +
+        '</div>' +
+        '<div class="modal-otra-salida-resumen" id="modal-otra-salida-resumen" style="display:none;"></div>';
 
+      const selectAgrupacion = document.getElementById('modal-ruta-agrupacion');
+      const inputUbicacion = document.getElementById('modal-ruta-ubicacion');
+      const inputHora = document.getElementById('modal-ruta-hora');
       const btnConfirmar = document.getElementById('modal-confirm-btn');
+      let tiendasSel = [];
+
+      // El campo de hora da "08:00"; se guarda como "8:00", igual que el
+      // resto de rutas ya existentes (p.ej. "GAITE 8:00").
+      const nombreCompletoActual = function () {
+        const hora = inputHora.value.trim().replace(/^0(\d:)/, '$1');
+        if (!selectAgrupacion.value || !inputUbicacion.value.trim() || !hora) return '';
+        return selectAgrupacion.value + ' (' + inputUbicacion.value.trim() + ' ' + hora + ')';
+      };
+
+      // Pinta el aviso, la lista de tiendas y el resumen de "otra salida".
+      function pintarOtraSalida() {
+        const ya = salidasHoy[claveAgrupacionJs_(selectAgrupacion.value)] || null;
+        const aviso = document.getElementById('modal-otra-salida-aviso');
+        const campoTiendas = document.getElementById('modal-otra-salida-tiendas-campo');
+        const resumen = document.getElementById('modal-otra-salida-resumen');
+        document.getElementById('modal-box').classList.toggle('medio', !!ya);
+        btnConfirmar.textContent = ya ? 'Crear salida' : 'Guardar';
+        if (!ya) {
+          aviso.style.display = 'none';
+          campoTiendas.style.display = 'none';
+          resumen.style.display = 'none';
+          tiendasSel = [];
+          return;
+        }
+        const nombresYa = ya.map(function (s) { return s.nombre; });
+        aviso.style.display = '';
+        aviso.innerHTML = 'Ese día ya sale <b>' + escapeHtml(nombresYa.join(' y ')) + '</b>. Se creará <b>otra salida</b> de la misma agencia, solo para este conteo especial: tiene que cargar en <b>otra ubicación o a otra hora</b>.';
+
+        // Tiendas de las salidas que ya hay (si hay varias, con su ubicación al lado).
+        const tiendas = [];
+        ya.forEach(function (s) {
+          (s.tiendas || []).forEach(function (t) { tiendas.push({ nombre: t.nombre, de: s.nombre }); });
+        });
+        tiendasSel = tiendasSel.filter(function (n) { return tiendas.some(function (t) { return t.nombre === n; }); });
+        campoTiendas.style.display = tiendas.length ? '' : 'none';
+        document.getElementById('modal-otra-salida-tiendas-label').innerHTML = 'Tiendas que pasan a la nueva salida ' +
+          '<span class="modal-otra-salida-de">(salen de ' + escapeHtml(nombresYa.join(' / ')) + ')</span>';
+        const lista = document.getElementById('modal-otra-salida-tiendas');
+        lista.innerHTML = tiendas.map(function (t) {
+          const marcada = tiendasSel.indexOf(t.nombre) !== -1;
+          return '<button type="button" class="modal-plantilla-tienda-item' + (marcada ? ' activa' : '') + '" data-tienda="' + escapeAttr(t.nombre) + '">' +
+            '<span class="modal-plantilla-tienda-check">' + (marcada ? '✓' : '') + '</span>' +
+            '<span>' + escapeHtml(t.nombre) + '</span>' +
+            (ya.length > 1 ? '<span class="modal-plantilla-tienda-badge en-otra">' + escapeHtml(parsearNombreAgrupacion(t.de).ubicacion || '') + '</span>' : '') +
+          '</button>';
+        }).join('');
+        lista.querySelectorAll('[data-tienda]').forEach(function (btn) {
+          btn.onclick = function () {
+            const n = btn.getAttribute('data-tienda');
+            const i = tiendasSel.indexOf(n);
+            if (i === -1) tiendasSel.push(n); else tiendasSel.splice(i, 1);
+            pintarOtraSalida();
+          };
+        });
+
+        // Resumen: cuántas tiendas le quedan a cada salida.
+        const nuevo = nombreCompletoActual() || (selectAgrupacion.value + ' (nueva salida)');
+        resumen.style.display = '';
+        resumen.innerHTML = 'Quedará: ' + ya.map(function (s) {
+          const quedan = (s.tiendas || []).filter(function (t) { return tiendasSel.indexOf(t.nombre) === -1; }).length;
+          return '<b>' + escapeHtml(s.nombre) + '</b> · ' + quedan + (quedan === 1 ? ' tienda' : ' tiendas');
+        }).join(' &nbsp;|&nbsp; ') + ' &nbsp;|&nbsp; <b>' + escapeHtml(nuevo) + '</b> · ' + tiendasSel.length + (tiendasSel.length === 1 ? ' tienda' : ' tiendas');
+      }
+
+      selectAgrupacion.onchange = pintarOtraSalida;
+      inputUbicacion.onchange = pintarOtraSalida;
+      inputHora.oninput = pintarOtraSalida;
+
       btnConfirmar.disabled = false;
       btnConfirmar.onclick = function () {
-        const selectAgrupacion = document.getElementById('modal-ruta-agrupacion');
-        const inputUbicacion = document.getElementById('modal-ruta-ubicacion');
-        const inputHora = document.getElementById('modal-ruta-hora');
         const nombre = selectAgrupacion.value;
-        const ubicacion = inputUbicacion.value.trim();
-        // El campo de hora da "08:00"; se guarda como "8:00", igual que el
-        // resto de rutas ya existentes (p.ej. "GAITE 8:00").
-        const hora = inputHora.value.trim().replace(/^0(\d:)/, '$1');
         if (!nombre) { selectAgrupacion.focus(); return; }
-        if (!ubicacion) { inputUbicacion.focus(); return; }
-        if (!hora) { inputHora.focus(); return; }
-
-        const nombreCompleto = nombre + ' (' + ubicacion + ' ' + hora + ')';
+        if (!inputUbicacion.value.trim()) { inputUbicacion.focus(); return; }
+        if (!inputHora.value.trim()) { inputHora.focus(); return; }
+        const nombreCompleto = nombreCompletoActual();
+        const ya = salidasHoy[claveAgrupacionJs_(nombre)] || null;
+        if (ya && ya.some(function (s) { return s.nombre === nombreCompleto; })) {
+          mostrarToast('Ya hay una «' + nombreCompleto + '» este día: cambia la ubicación o la hora de carga', true);
+          inputHora.focus();
+          return;
+        }
+        const pasar = ya ? tiendasSel.slice() : [];
         cerrarModal();
         // Inserta un bloque de filas nuevo -- el backend decide dónde queda,
         // así que hace falta volver a pedir la plantilla; modo "silencioso"
         // (sin loader ni salto de scroll).
-        llamarApi_('añadirRutaPlantilla', [PLANTILLA_ESTADO.dia, nombreCompleto])
-          .then(function () { mostrarToast('Ruta añadida'); cargarPlantilla_({ silencioso: true }); })
+        llamarApi_('añadirRutaPlantilla', [PLANTILLA_ESTADO.dia, nombreCompleto, pasar])
+          .then(function () {
+            mostrarToast(ya
+              ? 'Salida añadida' + (pasar.length ? ' con ' + pasar.length + (pasar.length === 1 ? ' tienda' : ' tiendas') : '')
+              : 'Ruta añadida');
+            cargarPlantilla_({ silencioso: true });
+          })
           .catch(mostrarErrorServidor);
       };
-      setTimeout(function () { document.getElementById('modal-ruta-agrupacion').focus(); }, 50);
+      setTimeout(function () { selectAgrupacion.focus(); }, 50);
     })
     .catch(function (err) {
       if (document.getElementById('modal-overlay').style.display === 'none') return;
