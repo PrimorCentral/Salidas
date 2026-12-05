@@ -4124,11 +4124,30 @@ function abrirModalEditarRutaPlantilla_(nombreActual) {
   setTimeout(function () { document.getElementById('modal-ruta-ubicacion').focus(); }, 50);
 }
 
+/* Casillas de una ruta que se pueden activar/quitar desde «Rutas detalladas».
+ * borra: al quitarla se borran los valores ya guardados de esa casilla. */
+const CASILLAS_RUTA_EDITAR_ = [
+  { flag: 'tienePeso', txt: 'PESO', on: 'activarPesoRuta', off: 'desactivarPesoRuta', borra: true },
+  { flag: 'tieneCExpress', txt: 'C.EXPRESS', on: 'activarCExpressRuta', off: 'desactivarCExpressRuta', borra: true },
+  { flag: 'tieneSobrestock', txt: 'SOBRESTOCK', on: 'activarSobrestockRuta', off: 'desactivarSobrestockRuta', borra: true },
+  { flag: 'tieneViernes', txt: 'VIERNES', on: 'activarViernesRuta', off: 'desactivarViernesRuta', borra: true, clase: 'chip-viernes' },
+  { flag: 'tieneCasillaDomingo', txt: 'DOMINGO', on: 'activarDomingoRuta', off: 'desactivarDomingoRuta', borra: true, clase: 'chip-domingo' },
+  { flag: 'tienePdfEspecial', txt: 'PDF ESPECIAL', on: 'activarPdfEspecial', off: 'desactivarPdfEspecial' },
+  { flag: 'tieneFacturar', txt: 'FACTURAR', on: 'activarFacturarRuta', off: 'desactivarFacturarRuta' }
+];
+
 /** La misma ventana, pero ENCIMA de otra que se queda abierta y
- *  desenfocada detrás (se usa desde «Rutas detalladas»).
- *  alGuardar: se llama tras guardar (o si el servidor lo rechaza). */
+ *  desenfocada detrás (se usa desde «Rutas detalladas»), y además con las
+ *  casillas de la ruta (PESO, C.EXPRESS, SOBRESTOCK…) para activarlas o
+ *  quitarlas. Todo se aplica al pulsar Guardar.
+ *  alGuardar: se llama al terminar de guardar (bien o mal). */
 function abrirEditarRutaEncima_(nombreActual, alGuardar) {
   const partes = dividirNombreRutaPlantilla_(nombreActual);
+  const sec = (PLANTILLA_ESTADO.secciones || []).find(function (x) { return x.nombre === nombreActual; }) || {};
+  const marcadas = {};
+  CASILLAS_RUTA_EDITAR_.forEach(function (c) { marcadas[c.flag] = !!sec[c.flag]; });
+  const check = '<svg class="chk" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
   const previa = document.getElementById('modal-encima');
   if (previa) previa.remove();
   const capa = document.createElement('div');
@@ -4139,9 +4158,15 @@ function abrirEditarRutaEncima_(nombreActual, alGuardar) {
       '<button type="button" class="modal-cerrar-x modal-encima-x" title="Cerrar" aria-label="Cerrar">' +
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
       '</button>' +
-      '<h3>Modificación ubicación y hora carga' +
+      '<h3>Modificar ruta' +
         '<span class="modal-titulo-sub">' + escapeHtml(partes.nombre) + '</span></h3>' +
-      '<div class="modal-encima-cuerpo">' + formEditarRutaHtml_(partes) + '</div>' +
+      '<div class="modal-encima-cuerpo">' + formEditarRutaHtml_(partes) +
+        '<div class="modal-campo">' +
+          '<label>Casillas de esta ruta</label>' +
+          '<div class="rd-chips" id="rd-chips"></div>' +
+          '<div class="rd-chips-aviso" id="rd-chips-aviso" hidden></div>' +
+        '</div>' +
+      '</div>' +
       '<div class="modal-actions">' +
         '<button class="modal-cancel" data-encima="cancelar">Cancelar</button>' +
         '<button class="modal-confirm" data-encima="guardar">Guardar</button>' +
@@ -4149,6 +4174,26 @@ function abrirEditarRutaEncima_(nombreActual, alGuardar) {
     '</div>';
   document.body.appendChild(capa);
   document.body.classList.add('modal-encima-abierto');
+
+  function pintarChips() {
+    capa.querySelector('#rd-chips').innerHTML = CASILLAS_RUTA_EDITAR_.map(function (c) {
+      const on = marcadas[c.flag];
+      return '<button type="button" class="plantilla-chip ' + (c.clase || 'chip-azul') + (on ? ' activo' : '') + '" data-rd-chip="' + c.flag + '">' +
+        (on ? check : '') + c.txt + '</button>';
+    }).join('');
+    capa.querySelectorAll('[data-rd-chip]').forEach(function (b) {
+      b.onclick = function () { const f = b.getAttribute('data-rd-chip'); marcadas[f] = !marcadas[f]; pintarChips(); };
+    });
+    const quitadas = CASILLAS_RUTA_EDITAR_.filter(function (c) { return c.borra && sec[c.flag] && !marcadas[c.flag]; });
+    const aviso = capa.querySelector('#rd-chips-aviso');
+    aviso.hidden = !quitadas.length;
+    aviso.textContent = quitadas.length
+      ? 'Al quitar ' + quitadas.map(function (c) { return c.txt; }).join(', ') + ' se borrarán los valores ya guardados de ' +
+        (quitadas.length === 1 ? 'esa casilla' : 'esas casillas') + ' en esta ruta.'
+      : '';
+  }
+  pintarChips();
+
   function cerrar() {
     capa.remove();
     document.body.classList.remove('modal-encima-abierto');
@@ -4164,10 +4209,37 @@ function abrirEditarRutaEncima_(nombreActual, alGuardar) {
   capa.querySelector('[data-encima="guardar"]').onclick = function () {
     const nombreCompleto = leerFormEditarRuta_(partes);
     if (!nombreCompleto) return;
-    cerrar();
-    if (nombreCompleto === nombreActual) return;
-    guardarNombreRutaPlantilla_(nombreActual, nombreCompleto, alGuardar);
-    if (alGuardar) alGuardar();
+    const cambiosCasillas = CASILLAS_RUTA_EDITAR_.filter(function (c) { return !!sec[c.flag] !== marcadas[c.flag]; });
+    const cambiaNombre = nombreCompleto !== nombreActual;
+    if (!cambiaNombre && !cambiosCasillas.length) { cerrar(); return; }
+    const btn = capa.querySelector('[data-encima="guardar"]');
+    btn.disabled = true;
+    btn.textContent = 'Guardando…';
+    const dia = PLANTILLA_ESTADO.dia;
+    // Primero las casillas (con el nombre de ahora) y después la ubicación /
+    // hora, una detrás de otra para que el servidor siempre encuentre la ruta.
+    let cadena = Promise.resolve();
+    cambiosCasillas.forEach(function (c) {
+      cadena = cadena.then(function () { return llamarApi_(marcadas[c.flag] ? c.on : c.off, [dia, nombreActual]); });
+    });
+    if (cambiaNombre) cadena = cadena.then(function () { return llamarApi_('editarNombreRutaPlantilla', [dia, nombreActual, nombreCompleto]); });
+    cadena
+      .then(function () {
+        cerrar();
+        mostrarToast('Ruta actualizada');
+        CASILLAS_RUTA_EDITAR_.forEach(function (c) { sec[c.flag] = marcadas[c.flag]; });
+        if (cambiaNombre) sec.nombre = nombreCompleto;
+        pintarPlantilla_();
+        if (alGuardar) alGuardar();
+        cargarPlantilla_({ silencioso: true });
+      })
+      .catch(function (err) {
+        cerrar();
+        mostrarErrorServidor(err);
+        // Lo que sí se guardara antes del fallo, que se vea bien.
+        cargarPlantilla_({ silencioso: true });
+        setTimeout(function () { if (alGuardar) alGuardar(); }, 800);
+      });
   };
   setTimeout(function () { const u = document.getElementById('modal-ruta-ubicacion'); if (u) u.focus(); }, 50);
 }

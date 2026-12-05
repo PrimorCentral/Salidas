@@ -6013,3 +6013,7 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
 }
 .modal-encima-box { position: relative; width: 100%; max-width: 420px !important; animation: none; }
+.rd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rd-chips-aviso { margin-top: 8px; background: #fceded; color: #a33; border-radius: 7px; padding: 7px 10px; font-size: 12px; font-weight: 600; }
+.rd-chips-aviso[hidden] { display: none; }
+.modal-encima-box { max-width: 480px !important; }
