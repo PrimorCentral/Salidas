@@ -8,6 +8,21 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.27',
+    fecha: '2026-12-05',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: cada día se edita de uno en uno. Al entrar se ve en modo consulta y con «Editar» se coge el día; «Terminar edición» lo suelta. Arriba sale «Editando LUNES desde las 08:05h» o, si lo tiene otra persona, «Usuario 123 editando LUNES desde las 07:50h» y un candado en ese día. Otro usuario puede editar a la vez otro día' },
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: mientras otra persona edita el día que se está viendo, la lista se actualiza sola con sus cambios y, cuando termina, se avisa y ya se puede editar. Con 3 minutos sin hacer nada el día se libera solo. Solo un administrador puede quitar el bloqueo a otro, y a esa persona le sale un aviso' },
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: si se está editando un día y se cambia de día, de menú o se sale de la app, se pregunta antes («Seguir editando» o «Terminar y salir»)' },
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: nuevo botón «Rutas detalladas» con todas las rutas del día (ubicación, hora de carga, tiendas y casillas) y un lápiz en cada una para cambiar la ubicación y la hora. Al terminar, si las rutas no están en orden de hora, se pregunta si ordenarlas' },
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: en un conteo especial, cada tienda tiene un botón para que salga también por otra agrupación ese día (doble salida), eligiendo qué naves van por cada una' },
+      { tipo: 'mejora',     texto: 'Rutas y tiendas: el botón «Reordenar por hora de carga» se pone en naranja cuando las rutas del día no están en orden de hora' },
+      { tipo: 'mejora',     texto: 'Bloqueos y cambios: los cambios puntuales, dobles salidas, tiendas y agrupaciones puntuales y grupos de palets se juntan por tipo cuando hay 2 o más el mismo día («Dobles salidas 11»). Al desplegarlos sale una línea por tienda, ordenadas por la agencia a la que van. Las notas y los bloqueos siguen saliendo sueltos' },
+      { tipo: 'mejora',     texto: 'Añadir observación: en un conteo especial, Bloquear conteo, Cambio puntual, Tienda puntual, Agrupación puntual y Grupos de palets salen con candado y avisan de que se hacen directamente en Rutas y tiendas' },
+      { tipo: 'mejora',     texto: 'Actualizaciones: además de «Actualizar ahora» se puede elegir «Actualizar dentro de 10 segundos», con una cuenta atrás arriba para dar tiempo a guardar lo que se esté haciendo' }
+    ]
+  },
+  {
     version: '2.1.26',
     fecha: '2026-12-03',
     cambios: [
