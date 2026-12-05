@@ -6004,3 +6004,12 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
   border-radius: 8px; padding: 8px 12px; cursor: pointer; white-space: nowrap;
 }
 .act-cuenta-atras button:hover { filter: brightness(1.1); }
+
+/* ---------- Ventana encima de otra (p. ej. lápiz desde «Rutas detalladas») ----------
+   La de detrás se queda abierta y desenfocada. */
+.modal-encima-overlay {
+  position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: rgba(20, 26, 36, .35);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.modal-encima-box { position: relative; width: 100%; max-width: 420px !important; animation: none; }

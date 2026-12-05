@@ -4021,26 +4021,11 @@ function dividirNombreRutaPlantilla_(nombreCompleto) {
  *  lápiz de la agrupación (Ubicación y hora de carga). */
 const UBICACIONES_CARGA_ = ['GAITE', 'PTA', 'CARTAMA', 'AMBAS NAVES', 'NAVE RIO', 'ALBINONI'];
 
-/** alTerminar (opcional): se llama al cerrar la ventana, se guarde o no
- *  (p. ej. para volver a «Rutas detalladas»). */
-function abrirModalEditarRutaPlantilla_(nombreActual, alTerminar) {
-  const partes = dividirNombreRutaPlantilla_(nombreActual);
-
-  document.getElementById('modal-box').classList.remove('ancho');
-  document.getElementById('modal-box').classList.remove('medio');
-  document.getElementById('modal-box').classList.remove('peligro');
-  document.getElementById('modal-box').classList.remove('usuario-form');
-  document.getElementById('modal-title').style.display = '';
-  // Título en dos líneas: qué se modifica y, debajo, la agrupación.
-  document.getElementById('modal-title').innerHTML =
-    'Modificación ubicación y hora carga' +
-    '<span class="modal-titulo-sub">' + escapeHtml(partes.nombre) + '</span>';
-  document.getElementById('modal-text').style.display = 'none';
-  document.getElementById('modal-textarea').style.display = 'none';
-
+/** Campos de la ventana de ubicación y hora de carga de una ruta. */
+function formEditarRutaHtml_(partes) {
   // Ubicación: desplegable con las naves de carga. Si la ruta tiene ahora
-  // otra cosa (p. ej. "AMBAS NAVES" o "GAITE Y PTA MADRUGADA"), sale
-  // también, marcada como "(actual)", para no perderla al guardar.
+  // otra cosa (p. ej. "GAITE Y PTA MADRUGADA"), sale también, marcada como
+  // "(actual)", para no perderla al guardar.
   const ubicActual = String(partes.ubicacion || '').trim().toUpperCase();
   const naves = UBICACIONES_CARGA_.slice();
   const opcionesUbic = (ubicActual && naves.indexOf(ubicActual) === -1
@@ -4049,22 +4034,16 @@ function abrirModalEditarRutaPlantilla_(nombreActual, alTerminar) {
     naves.map(function (n) {
       return '<option value="' + escapeAttr(n) + '"' + (n === ubicActual ? ' selected' : '') + '>' + escapeHtml(n) + '</option>';
     }).join('');
-
-  // Hora: selector de hora. Con una franja ("14:00 - 19:00") se rellena
-  // también el "hasta". Si ahora pone algo que no es una hora (NOCHE,
-  // "-"...), los selectores salen vacíos y, si no se elige ninguna hora,
-  // se deja lo que había.
+  // Hora: con una franja ("14:00 - 19:00") se rellena también el "hasta".
+  // Si ahora pone algo que no es una hora (NOCHE, "-"...), los selectores
+  // salen vacíos y, si no se elige ninguna hora, se deja lo que había.
   const horaTxt = String(partes.hora || '').trim();
   const mRango = horaTxt.match(/^(\d{1,2}:\d{2})(?:\s*-\s*(\d{1,2}:\d{2}))?$/);
   const pad = function (h) { return h ? (h.length === 4 ? '0' + h : h) : ''; };
   const desde = mRango ? pad(mRango[1]) : '';
   const hasta = mRango && mRango[2] ? pad(mRango[2]) : '';
   const horaNoEsHora = horaTxt && horaTxt !== '-' && !mRango;
-
-  const custom = document.getElementById('modal-custom');
-  custom.style.display = 'block';
-  custom.innerHTML =
-    '<div class="modal-campo">' +
+  return '<div class="modal-campo">' +
       '<label for="modal-ruta-ubicacion">Ubicación de carga</label>' +
       '<select id="modal-ruta-ubicacion">' +
         (ubicActual ? '' : '<option value="" selected>Selecciona…</option>') +
@@ -4082,47 +4061,115 @@ function abrirModalEditarRutaPlantilla_(nombreActual, alTerminar) {
         (horaNoEsHora ? ' Ahora pone «' + escapeHtml(horaTxt) + '»: si no eliges hora, se deja así.' : '') +
       '</span>' +
     '</div>';
+}
 
+/** Lee la ventana y devuelve el nombre completo "NOMBRE (UBICACION HORA)",
+ *  o null si falta algo (y pone el foco en ese campo). El nombre de la
+ *  agrupación se reenvía siempre igual (partes.nombre). */
+function leerFormEditarRuta_(partes) {
+  const inputUbicacion = document.getElementById('modal-ruta-ubicacion');
+  const inputHora = document.getElementById('modal-ruta-hora');
+  const inputHasta = document.getElementById('modal-ruta-hora-hasta');
+  const ubicacion = inputUbicacion.value.trim();
+  if (!ubicacion) { inputUbicacion.focus(); return null; }
+  // El selector da "08:00"; se guarda como "8:00", igual que el resto.
+  const sinCero = function (h) { return String(h || '').trim().replace(/^0(\d:)/, '$1'); };
+  const h1 = sinCero(inputHora.value);
+  const h2 = sinCero(inputHasta.value);
+  if (h2 && !h1) { inputHora.focus(); return null; }
+  const horaTxt = String(partes.hora || '').trim();
+  const horaNoEsHora = horaTxt && horaTxt !== '-' && !/^(\d{1,2}:\d{2})(?:\s*-\s*(\d{1,2}:\d{2}))?$/.test(horaTxt);
+  let hora = h1 ? (h2 ? h1 + ' - ' + h2 : h1) : '';
+  if (!hora && horaNoEsHora) hora = horaTxt;
+  // Mismo formato que "Añadir ruta nueva"; sin hora: "NOMBRE (UBICACION)".
+  return partes.nombre + ' (' + ubicacion + (hora ? ' ' + hora : '') + ')';
+}
+
+/** Guarda el nuevo nombre completo de la ruta (ubicación / hora). */
+function guardarNombreRutaPlantilla_(nombreActual, nombreCompleto, onError) {
+  if (nombreCompleto === nombreActual) return;
+  const mutar = function () {
+    const s = PLANTILLA_ESTADO.secciones.find(function (s) { return s.nombre === nombreActual; });
+    if (s) s.nombre = nombreCompleto;
+  };
+  guardarPlantillaOptimista_(mutar, 'editarNombreRutaPlantilla', [PLANTILLA_ESTADO.dia, nombreActual, nombreCompleto], 'Ruta actualizada',
+    null, function () { if (onError) onError(); return false; });
+}
+
+function abrirModalEditarRutaPlantilla_(nombreActual) {
+  const partes = dividirNombreRutaPlantilla_(nombreActual);
+  ['ancho', 'medio', 'peligro', 'usuario-form'].forEach(function (c) { document.getElementById('modal-box').classList.remove(c); });
+  document.getElementById('modal-title').style.display = '';
+  // Título en dos líneas: qué se modifica y, debajo, la agrupación.
+  document.getElementById('modal-title').innerHTML =
+    'Modificación ubicación y hora carga' +
+    '<span class="modal-titulo-sub">' + escapeHtml(partes.nombre) + '</span>';
+  document.getElementById('modal-text').style.display = 'none';
+  document.getElementById('modal-textarea').style.display = 'none';
+  const custom = document.getElementById('modal-custom');
+  custom.style.display = 'block';
+  custom.innerHTML = formEditarRutaHtml_(partes);
   const actions = document.getElementById('modal-actions');
   actions.innerHTML =
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
-  document.getElementById('modal-cancel-btn').onclick = function () {
-    cerrarModal();
-    if (alTerminar) alTerminar();
-  };
+  document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
-    const inputUbicacion = document.getElementById('modal-ruta-ubicacion');
-    const inputHora = document.getElementById('modal-ruta-hora');
-    const inputHasta = document.getElementById('modal-ruta-hora-hasta');
-    const ubicacion = inputUbicacion.value.trim();
-    if (!ubicacion) { inputUbicacion.focus(); return; }
-    // El selector da "08:00"; se guarda como "8:00", igual que el resto
-    // de rutas (p. ej. "GAITE 8:00").
-    const sinCero = function (h) { return String(h || '').trim().replace(/^0(\d:)/, '$1'); };
-    const h1 = sinCero(inputHora.value);
-    const h2 = sinCero(inputHasta.value);
-    if (h2 && !h1) { inputHora.focus(); return; }
-    let hora = h1 ? (h2 ? h1 + ' - ' + h2 : h1) : '';
-    if (!hora && horaNoEsHora) hora = horaTxt;
-
-    // Mismo formato que "Añadir ruta nueva": "NOMBRE (UBICACION HORA)",
-    // o "NOMBRE (UBICACION)" si no hay hora (hay rutas reales sin una hora
-    // fija, p.ej. "CBL MALAGA (AMBAS NAVES)"). El nombre de la agrupación
-    // se reenvía siempre igual (partes.nombre).
-    const nombreCompleto = partes.nombre + ' (' + ubicacion + (hora ? ' ' + hora : '') + ')';
+    const nombreCompleto = leerFormEditarRuta_(partes);
+    if (!nombreCompleto) return;
     cerrarModal();
-    if (nombreCompleto === nombreActual) { if (alTerminar) alTerminar(); return; }
-    const mutar = function () {
-      const s = PLANTILLA_ESTADO.secciones.find(function (s) { return s.nombre === nombreActual; });
-      if (s) s.nombre = nombreCompleto;
-    };
-    guardarPlantillaOptimista_(mutar, 'editarNombreRutaPlantilla', [PLANTILLA_ESTADO.dia, nombreActual, nombreCompleto], 'Ruta actualizada',
-      null, function () { if (alTerminar && document.querySelector('#modal-custom .rd-tabla')) alTerminar(); return false; });
-    if (alTerminar) alTerminar();
+    guardarNombreRutaPlantilla_(nombreActual, nombreCompleto);
   };
   setTimeout(function () { document.getElementById('modal-ruta-ubicacion').focus(); }, 50);
+}
+
+/** La misma ventana, pero ENCIMA de otra que se queda abierta y
+ *  desenfocada detrás (se usa desde «Rutas detalladas»).
+ *  alGuardar: se llama tras guardar (o si el servidor lo rechaza). */
+function abrirEditarRutaEncima_(nombreActual, alGuardar) {
+  const partes = dividirNombreRutaPlantilla_(nombreActual);
+  const previa = document.getElementById('modal-encima');
+  if (previa) previa.remove();
+  const capa = document.createElement('div');
+  capa.id = 'modal-encima';
+  capa.className = 'modal-encima-overlay';
+  capa.innerHTML =
+    '<div class="modal-box modal-encima-box" role="dialog" aria-modal="true">' +
+      '<button type="button" class="modal-cerrar-x modal-encima-x" title="Cerrar" aria-label="Cerrar">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+      '</button>' +
+      '<h3>Modificación ubicación y hora carga' +
+        '<span class="modal-titulo-sub">' + escapeHtml(partes.nombre) + '</span></h3>' +
+      '<div class="modal-encima-cuerpo">' + formEditarRutaHtml_(partes) + '</div>' +
+      '<div class="modal-actions">' +
+        '<button class="modal-cancel" data-encima="cancelar">Cancelar</button>' +
+        '<button class="modal-confirm" data-encima="guardar">Guardar</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(capa);
+  document.body.classList.add('modal-encima-abierto');
+  function cerrar() {
+    capa.remove();
+    document.body.classList.remove('modal-encima-abierto');
+    document.removeEventListener('keydown', alTeclado, true);
+  }
+  function alTeclado(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(); }
+  }
+  document.addEventListener('keydown', alTeclado, true);
+  capa.addEventListener('mousedown', function (e) { if (e.target === capa) cerrar(); });
+  capa.querySelector('.modal-encima-x').onclick = cerrar;
+  capa.querySelector('[data-encima="cancelar"]').onclick = cerrar;
+  capa.querySelector('[data-encima="guardar"]').onclick = function () {
+    const nombreCompleto = leerFormEditarRuta_(partes);
+    if (!nombreCompleto) return;
+    cerrar();
+    if (nombreCompleto === nombreActual) return;
+    guardarNombreRutaPlantilla_(nombreActual, nombreCompleto, alGuardar);
+    if (alGuardar) alGuardar();
+  };
+  setTimeout(function () { const u = document.getElementById('modal-ruta-ubicacion'); if (u) u.focus(); }, 50);
 }
 
 function confirmarEliminarRutaPlantilla_(nombreRuta) {
@@ -5205,8 +5252,13 @@ function abrirModalRutasDetalladas_() {
   document.getElementById('modal-overlay').style.display = 'flex';
   custom.querySelectorAll('[data-rd-ruta]').forEach(function (b) {
     b.onclick = function () {
-      abrirModalEditarRutaPlantilla_(b.getAttribute('data-rd-ruta'), function () {
-        if (puedeEditarPlantilla_()) abrirModalRutasDetalladas_();
+      abrirEditarRutaEncima_(b.getAttribute('data-rd-ruta'), function () {
+        // Se repinta la lista (sigue abierta detrás) manteniendo el scroll.
+        if (!document.querySelector('#modal-custom .rd-tabla') || !puedeEditarPlantilla_()) return;
+        const y = document.querySelector('#modal-custom .rd-tabla').scrollTop;
+        abrirModalRutasDetalladas_();
+        const t = document.querySelector('#modal-custom .rd-tabla');
+        if (t) t.scrollTop = y;
       });
     };
   });
