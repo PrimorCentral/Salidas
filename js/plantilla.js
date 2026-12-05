@@ -5316,8 +5316,7 @@ function abrirModalRutasDetalladas_() {
           '</button>' +
         '</div>';
       }).join('') +
-    '</div>' +
-    '<p class="rd-nota">El nombre de la ruta no se cambia aquí: es el de Configuración agencias (de ahí salen sus emails).</p>';
+    '</div>';
 
   const actions = document.getElementById('modal-actions');
   actions.innerHTML = '<button class="modal-confirm" id="modal-confirm-btn">Terminar</button>';

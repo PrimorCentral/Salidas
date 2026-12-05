@@ -5960,10 +5960,11 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 .fg-fila-txt small { display: block; color: var(--ink-soft); font-size: 10.5px; margin-top: 1px; }
 
 /* ---------- Rutas y tiendas · «Rutas detalladas» ---------- */
-.modal-box:has(> #modal-custom .rd-tabla) { max-width: 1240px !important; width: calc(100vw - 48px) !important; }
+.modal-box:has(> #modal-custom .rd-tabla) { max-width: 1240px !important; width: calc(100vw - 48px) !important; max-height: calc(100vh - 16px) !important; padding-top: 16px; padding-bottom: 14px; }
+.modal-box:has(> #modal-custom .rd-tabla) > .modal-actions { margin-top: 12px; }
 .rd-aviso { background: #fff4e6; border: 1px solid #f6d39a; color: #8a5208; border-radius: 8px; padding: 8px 11px; font-size: 12.5px; font-weight: 600; margin-bottom: 10px; }
-.rd-tabla { max-height: 66vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
-.rd-fila { display: grid; grid-template-columns: 34px minmax(0, 2fr) minmax(0, 1fr) 130px 70px minmax(0, 1.4fr) 34px; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #f0f2f5; font-size: 12.5px; }
+.rd-tabla { max-height: calc(100vh - 160px); overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.rd-fila { display: grid; grid-template-columns: 34px minmax(0, 2fr) minmax(0, 1fr) 130px 70px minmax(0, 1.4fr) 34px; gap: 8px; align-items: center; padding: 1px 10px; min-height: 26px; border-bottom: 1px solid #f0f2f5; font-size: 12.5px; }
 .rd-fila:last-child { border-bottom: none; }
 .rd-fila:not(.rd-cab):hover { background: #f8f9fb; }
 .rd-cab { position: sticky; top: 0; background: #f4f6fa; font-size: 10.5px; font-weight: 800; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .03em; z-index: 1; }
@@ -5974,7 +5975,7 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 .rd-casillas { display: flex; flex-wrap: wrap; gap: 3px; }
 .rd-casillas em { font-style: normal; font-size: 10px; font-weight: 700; background: #e8eefb; color: #2f5fb3; border-radius: 5px; padding: 1px 5px; }
 .rd-casillas i { color: var(--ink-soft); font-style: normal; }
-.rd-editar { background: none; border: none; color: var(--ink-soft); border-radius: 6px; padding: 6px; cursor: pointer; }
+.rd-editar { background: none; border: none; color: var(--ink-soft); border-radius: 6px; padding: 3px; cursor: pointer; }
 .rd-editar:hover { background: #eef1f7; color: var(--navy); }
 .rd-nota { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-soft); }
 @media (max-width: 700px) {
