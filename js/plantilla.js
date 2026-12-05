@@ -4158,7 +4158,7 @@ function abrirEditarRutaEncima_(nombreActual, alGuardar) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(); }
   }
   document.addEventListener('keydown', alTeclado, true);
-  capa.addEventListener('mousedown', function (e) { if (e.target === capa) cerrar(); });
+  // Pulsar fuera no la cierra (para no perder lo escrito sin querer).
   capa.querySelector('.modal-encima-x').onclick = cerrar;
   capa.querySelector('[data-encima="cancelar"]').onclick = cerrar;
   capa.querySelector('[data-encima="guardar"]').onclick = function () {
