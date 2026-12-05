@@ -323,6 +323,12 @@ function crearFormularioGestorObs_() {
   wrap.querySelectorAll('.gestor-tipo-pill[data-tipo]').forEach(function (btn) {
     btn.onclick = function () {
       if (btn.disabled) return;
+      // Conteo especial: estos tipos se hacen directamente en Rutas y
+      // tiendas del conteo especial; se avisa encima y no se cambia de tipo.
+      if (btn.classList.contains('bloq-especial')) {
+        mostrarAvisoEspecialGestorObs_(btn.getAttribute('data-tipo'));
+        return;
+      }
       wrap.querySelectorAll('.gestor-tipo-pill[data-tipo]').forEach(function (b) { b.classList.remove('activa'); });
       btn.classList.add('activa');
       GESTOR_OBS.tipo = btn.getAttribute('data-tipo');
@@ -1062,6 +1068,23 @@ function cargarDatosDiaGestorObs_(fecha) {
       if (pillGp) pillGp.disabled = sinDia;
       if (aviso) aviso.style.display = sinDia ? 'block' : 'none';
 
+      // Conteo especial: Bloquear conteo, Cambio puntual, Tienda puntual,
+      // Agrupación puntual y Grupos de palets se quedan en gris con candado;
+      // al pulsarlos sale el aviso de hacerlo en Rutas y tiendas. Si se está
+      // modificando algo ya guardado, no se bloquea.
+      const editando = !!(GESTOR_OBS.cambioEditar || GESTOR_OBS.agrpEditar || GESTOR_OBS.gpEditar);
+      const bloqEsp = !sinDia && !editando && esDiaEspecialGestorObs_();
+      document.querySelectorAll('.gestor-tipo-pill[data-tipo]').forEach(function (b) {
+        const t = b.getAttribute('data-tipo');
+        b.classList.toggle('bloq-especial', bloqEsp && TIPOS_BLOQ_ESPECIAL_GESTOR_.indexOf(t) !== -1);
+      });
+      if (bloqEsp && TIPOS_BLOQ_ESPECIAL_GESTOR_.indexOf(GESTOR_OBS.tipo) !== -1) {
+        GESTOR_OBS.tipo = 'general';
+        document.querySelectorAll('.gestor-tipo-pill[data-tipo]').forEach(function (b) {
+          b.classList.toggle('activa', b.getAttribute('data-tipo') === 'general');
+        });
+      }
+
       if (sinDia && GESTOR_OBS.tipo && GESTOR_OBS.tipo !== 'general') {
         GESTOR_OBS.tipo = 'general';
         document.querySelectorAll('.gestor-tipo-pill[data-tipo]').forEach(function (b) {
@@ -1514,6 +1537,50 @@ function nuevoEstadoPuntualGestorObs_() {
 function esDiaEspecialGestorObs_() {
   const d = GESTOR_OBS.datosDia || {};
   return !!d.diaEspecial || /^ESPECIAL/i.test(String(d.dia || ''));
+}
+
+/** Tipos de «Añadir observación» que no se pueden usar en un conteo
+ *  especial (se hacen directamente en Rutas y tiendas del conteo). */
+const TIPOS_BLOQ_ESPECIAL_GESTOR_ = ['cierre', 'cambio', 'puntual', 'agrpuntual', 'grupos'];
+
+/** Aviso encima de la ventana al pulsar un tipo bloqueado en conteo especial. */
+function mostrarAvisoEspecialGestorObs_(tipo) {
+  const nombres = {
+    cierre: 'Bloquear conteo', cambio: 'Cambio puntual', puntual: 'Tienda puntual',
+    agrpuntual: 'Agrupación puntual', grupos: 'Grupos de palets'
+  };
+  const comoHacerlo = {
+    cierre: 'Bloquea las casillas (60 / PTA / CART.) de la tienda directamente en su fila.',
+    cambio: 'Usa el botón de mover (flechas) de la tienda o, si tiene que salir por dos agrupaciones, el botón nuevo de doble salida (copiar).',
+    puntual: 'Usa «Añadir tienda» en la ruta por la que tiene que salir.',
+    agrpuntual: 'Añade la ruta directamente en el conteo especial.',
+    grupos: 'Usa «Grupos de palets» de la ruta: en un conteo especial solo afecta a ese día.'
+  };
+  const previo = document.getElementById('gestor-aviso-especial');
+  if (previo) previo.remove();
+  const capa = document.createElement('div');
+  capa.id = 'gestor-aviso-especial';
+  capa.className = 'gestor-aviso-especial';
+  capa.innerHTML =
+    '<div class="gestor-aviso-especial-caja" role="alertdialog" aria-modal="true">' +
+      '<div class="gestor-aviso-especial-icono">' +
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' +
+      '</div>' +
+      '<div class="gestor-aviso-especial-titulo">' + escapeHtml(nombres[tipo] || 'Esta opción') + ' no está disponible en un conteo especial</div>' +
+      '<p>Un conteo especial tiene su propia plantilla solo para ese día, así que los cambios se hacen directamente en <b>Diseño › Rutas y tiendas</b>, en el conteo especial de esa fecha.</p>' +
+      '<p class="gestor-aviso-especial-como">' + escapeHtml(comoHacerlo[tipo] || '') + '</p>' +
+      '<div class="gestor-aviso-especial-acciones"><button type="button" class="modal-confirm" id="gestor-aviso-especial-ok">Entendido</button></div>' +
+    '</div>';
+  document.body.appendChild(capa);
+  function cerrar() { capa.remove(); document.removeEventListener('keydown', alTeclado, true); }
+  function alTeclado(e) {
+    if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); cerrar(); }
+  }
+  document.addEventListener('keydown', alTeclado, true);
+  capa.addEventListener('click', function (e) { if (e.target === capa) cerrar(); });
+  const ok = document.getElementById('gestor-aviso-especial-ok');
+  ok.onclick = cerrar;
+  ok.focus();
 }
 
 /** Tiendas de Configuración tiendas (se piden una vez por apertura). */

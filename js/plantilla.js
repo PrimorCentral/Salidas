@@ -1233,6 +1233,13 @@ function pintarPlantilla_() {
           (puedeEditarPlantilla_() ? (
             '<button type="button" class="plantilla-tienda-mover" data-mover-tienda="' + t.row + '" title="Mover a otra agrupación">' +
               '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg></button>' +
+            // Conteo especial: copiar la tienda a otra agrupación ese día
+            // (doble salida). Si ya tiene un cambio puntual o una doble
+            // salida ese día, no se ofrece (solo puede tener uno).
+            ((especialPlantilla_(PLANTILLA_ESTADO.dia) && !puntualSale)
+              ? '<button type="button" class="plantilla-tienda-doble" data-doble-tienda="' + t.row + '" title="Doble salida: que esta tienda salga también por otra agrupación este día">' +
+                  '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>'
+              : '') +
             '<button type="button" class="plantilla-tienda-editar" data-editar-tienda="' + t.row + '" title="Límite de palets de esta tienda">' +
               '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>' +
             '<button type="button" class="plantilla-tienda-borrar" data-borrar-tienda="' + t.row + '" title="Eliminar tienda">' +
@@ -1444,6 +1451,9 @@ function pintarPlantilla_() {
   });
   listaEl.querySelectorAll('[data-mover-tienda]').forEach(function (btn) {
     btn.onclick = function () { confirmarMoverTiendaPlantilla_(btn.getAttribute('data-mover-tienda')); };
+  });
+  listaEl.querySelectorAll('[data-doble-tienda]').forEach(function (btn) {
+    btn.onclick = function () { abrirModalDobleSalidaPlantilla_(btn.getAttribute('data-doble-tienda')); };
   });
   activarArrastreTiendasPlantilla_(listaEl);
   listaEl.querySelectorAll('[data-subir-ruta]').forEach(function (btn) {
@@ -4548,4 +4558,154 @@ function renderShellPrincipal() {
     '</div>' +
     '<div class="subbarra-buscar-resultados" id="subbarra-buscar-resultados" role="listbox" hidden></div>';
   engancharBuscadorSubbarra_();
+}
+
+
+/* ---------- Doble salida desde Rutas y tiendas (conteo especial) ----------
+ * Botón de copiar en cada tienda: la tienda sigue en su agrupación y,
+ * además, sale ese día por otra (doble salida). Se eligen la agrupación y
+ * qué naves (60 / PTA / CARTAMA) van por cada una. Es el mismo cambio que
+ * la doble salida de «Cambio puntual» (guardarExcepcionTienda, modo
+ * 'doble'); las casillas especiales se reparten luego desde la fila
+ * «DOBLE» (botones verde/gris), como en las demás dobles. */
+function abrirModalDobleSalidaPlantilla_(row) {
+  if (!puedeEditarPlantilla_()) return;
+  const esp = especialPlantilla_(PLANTILLA_ESTADO.dia);
+  if (!esp) return;
+  const info = buscarTiendaPlantilla_(Number(row));
+  if (!info) return;
+  const origen = info.seccion.nombre;
+  const tienda = info.tienda.nombre;
+  const destinos = PLANTILLA_ESTADO.secciones
+    .map(function (s) { return s.nombre; })
+    .filter(function (n) { return n !== origen; });
+  if (!destinos.length) {
+    mostrarToast('No hay otra agrupación en este conteo especial por la que sacarla', true);
+    return;
+  }
+  const NAVES = [{ c: 'c60', e: '60' }, { c: 'pta', e: 'PTA' }, { c: 'cart', e: 'CARTAMA' }];
+  // Por defecto: todas las naves salen por las dos (cada agencia con su número).
+  const enDestino = new Set(['c60', 'pta', 'cart']);
+  const enLasDos = new Set(['c60', 'pta', 'cart']);
+  const origenCorto = parsearNombreAgrupacion(origen).titulo;
+
+  const box = document.getElementById('modal-box');
+  ['ancho', 'medio', 'peligro', 'usuario-form', 'anadir-tienda-modal'].forEach(function (c) { box.classList.remove(c); });
+  document.getElementById('modal-title').style.display = '';
+  document.getElementById('modal-title').textContent = 'Doble salida — solo este día';
+  document.getElementById('modal-text').style.display = 'none';
+  document.getElementById('modal-textarea').style.display = 'none';
+
+  const custom = document.getElementById('modal-custom');
+  custom.style.display = 'block';
+  custom.innerHTML =
+    '<p class="modal-campo-ayuda" style="margin:0 0 12px;font-size:13.5px;"><b>' + escapeHtml(tienda) + '</b> sigue saliendo por <b>' + escapeHtml(origenCorto) +
+      '</b> y, además, sale el ' + escapeHtml(formatearFechaLarga(esp.fecha)) + ' por la agrupación que elijas.</p>' +
+    '<div class="modal-campo">' +
+      '<label for="modal-doble-destino">También sale por</label>' +
+      '<select id="modal-doble-destino">' +
+        '<option value="">Elige la agrupación…</option>' +
+        destinos.map(function (d) { return '<option value="' + escapeAttr(d) + '">' + escapeHtml(d) + '</option>'; }).join('') +
+      '</select>' +
+    '</div>' +
+    '<div class="modal-campo" id="modal-doble-naves" style="display:none;">' +
+      '<label id="modal-doble-label-dest">Naves en la nueva</label>' +
+      '<div class="plantilla-doble-pills" data-fila="destino">' +
+        NAVES.map(function (n) { return '<button type="button" class="plantilla-doble-pill" data-nave="' + n.c + '">' + n.e + '</button>'; }).join('') +
+      '</div>' +
+      '<label style="margin-top:10px;">Naves en ' + escapeHtml(origenCorto) + '</label>' +
+      '<div class="plantilla-doble-pills" data-fila="origen">' +
+        NAVES.map(function (n) { return '<button type="button" class="plantilla-doble-pill" data-nave="' + n.c + '">' + n.e + '</button>'; }).join('') +
+      '</div>' +
+      '<div class="plantilla-doble-resumen" id="modal-doble-resumen"></div>' +
+    '</div>' +
+    '<div class="modal-campo-ayuda" id="modal-doble-error" style="display:none;color:var(--danger);margin-top:8px;"></div>';
+
+  const actions = document.getElementById('modal-actions');
+  actions.innerHTML =
+    '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
+    '<button class="modal-confirm" id="modal-confirm-btn" disabled>Guardar doble salida</button>';
+  document.getElementById('modal-overlay').style.display = 'flex';
+  document.getElementById('modal-cancel-btn').onclick = cerrarModal;
+
+  const sel = document.getElementById('modal-doble-destino');
+  const btnOk = document.getElementById('modal-confirm-btn');
+  const errorEl = document.getElementById('modal-doble-error');
+
+  function pintar() {
+    const destino = sel.value;
+    document.getElementById('modal-doble-naves').style.display = destino ? '' : 'none';
+    const destCorto = destino ? parsearNombreAgrupacion(destino).titulo : '';
+    document.getElementById('modal-doble-label-dest').textContent = 'Naves en ' + destCorto;
+    custom.querySelectorAll('[data-fila="destino"] .plantilla-doble-pill').forEach(function (b) {
+      b.classList.toggle('activa', enDestino.has(b.getAttribute('data-nave')));
+    });
+    custom.querySelectorAll('[data-fila="origen"] .plantilla-doble-pill').forEach(function (b) {
+      const c = b.getAttribute('data-nave');
+      // Si esa nave no va por la nueva, se queda sí o sí en la de siempre.
+      const fija = !enDestino.has(c);
+      b.classList.toggle('activa', fija || enLasDos.has(c));
+      b.classList.toggle('fija', fija);
+      b.title = fija ? 'No sale por la nueva, así que sale aquí' : 'Márcala si esta nave sale también por aquí (cada agencia con su número)';
+    });
+    const etq = function (c) { return NAVES.filter(function (n) { return n.c === c; })[0].e; };
+    const lDest = NAVES.filter(function (n) { return enDestino.has(n.c); }).map(function (n) { return n.c; });
+    const lOrig = NAVES.filter(function (n) { return !enDestino.has(n.c) || enLasDos.has(n.c); }).map(function (n) { return n.c; });
+    const res = document.getElementById('modal-doble-resumen');
+    res.innerHTML = (destino && lDest.length)
+      ? '<div><b>' + escapeHtml(destCorto) + ':</b> ' + escapeHtml(lDest.map(etq).join(', ')) + '</div>' +
+        '<div><b>' + escapeHtml(origenCorto) + ':</b> ' + escapeHtml(lOrig.length ? lOrig.map(etq).join(', ') : 'ninguna nave') + '</div>' +
+        '<div class="nota">Las casillas especiales (sobrestock, peso…) se reparten después desde la fila «DOBLE».</div>'
+      : (destino ? '<div class="nota">Marca al menos una nave para ' + escapeHtml(destCorto) + '.</div>' : '');
+    btnOk.disabled = !destino || !lDest.length;
+  }
+
+  sel.onchange = pintar;
+  custom.querySelectorAll('.plantilla-doble-pill').forEach(function (b) {
+    b.onclick = function () {
+      const c = b.getAttribute('data-nave');
+      const fila = b.parentNode.getAttribute('data-fila');
+      if (fila === 'destino') {
+        if (enDestino.has(c)) enDestino.delete(c); else enDestino.add(c);
+      } else {
+        if (!enDestino.has(c)) return; // fija
+        if (enLasDos.has(c)) enLasDos.delete(c); else enLasDos.add(c);
+      }
+      pintar();
+    };
+  });
+  pintar();
+
+  btnOk.onclick = function () {
+    const destino = sel.value;
+    const campos = ['c60', 'pta', 'cart'].filter(function (c) { return enDestino.has(c); });
+    if (!destino || !campos.length) return;
+    const compartidos = campos.filter(function (c) { return enLasDos.has(c); });
+    btnOk.disabled = true;
+    btnOk.textContent = 'Guardando…';
+    errorEl.style.display = 'none';
+    llamarApi_('guardarExcepcionTienda', [{
+      fecha: esp.fecha,
+      dia: PLANTILLA_ESTADO.dia,
+      agrupacionOrigen: origen,
+      tienda: tienda,
+      agrupacionDestino: destino,
+      transito: null,
+      modo: 'doble',
+      camposDestino: campos,
+      camposCompartidos: compartidos,
+      camposExtra: null
+    }])
+      .then(function () {
+        cerrarModal();
+        mostrarToast(tienda + ' también sale por ' + parsearNombreAgrupacion(destino).titulo);
+        cargarPlantilla_({ silencioso: true });
+      })
+      .catch(function (err) {
+        btnOk.disabled = false;
+        btnOk.textContent = 'Guardar doble salida';
+        errorEl.textContent = (err && err.message) ? err.message : 'No se ha podido guardar la doble salida.';
+        errorEl.style.display = '';
+      });
+  };
 }
