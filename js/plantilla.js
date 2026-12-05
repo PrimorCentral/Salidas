@@ -455,7 +455,7 @@ function abrirModalReordenarHora_() {
   custom.style.display = 'block';
   custom.innerHTML =
     '<p class="sob-rutas-ayuda">Así quedarían las rutas de <b>' + escapeHtml(PLANTILLA_ESTADO.dia) + '</b>, de menos a más hora. ' +
-      'Cambian de sitio ' + cambian + ' de ' + filas.length + '.' +
+      'Cambian de sitio ' + cambian + ' de ' + ordenadas.length + '.' +
       (sinHora ? ' Las ' + sinHora + ' sin hora van al final, en el orden de ahora.' : '') + '</p>' +
     // Sin scroll: en 2 columnas (3 si hay muchas rutas), rellenando por columnas.
     '<div class="reordenar-hora-lista" style="--filas:' + Math.ceil(ordenadas.length / (ordenadas.length > 36 ? 3 : 2)) + ';--cols:' + (ordenadas.length > 36 ? 3 : 2) + '">' +
@@ -4021,7 +4021,9 @@ function dividirNombreRutaPlantilla_(nombreCompleto) {
  *  lápiz de la agrupación (Ubicación y hora de carga). */
 const UBICACIONES_CARGA_ = ['GAITE', 'PTA', 'CARTAMA', 'AMBAS NAVES', 'NAVE RIO', 'ALBINONI'];
 
-function abrirModalEditarRutaPlantilla_(nombreActual) {
+/** alTerminar (opcional): se llama al cerrar la ventana, se guarde o no
+ *  (p. ej. para volver a «Rutas detalladas»). */
+function abrirModalEditarRutaPlantilla_(nombreActual, alTerminar) {
   const partes = dividirNombreRutaPlantilla_(nombreActual);
 
   document.getElementById('modal-box').classList.remove('ancho');
@@ -4086,7 +4088,10 @@ function abrirModalEditarRutaPlantilla_(nombreActual) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
-  document.getElementById('modal-cancel-btn').onclick = cerrarModal;
+  document.getElementById('modal-cancel-btn').onclick = function () {
+    cerrarModal();
+    if (alTerminar) alTerminar();
+  };
   document.getElementById('modal-confirm-btn').onclick = function () {
     const inputUbicacion = document.getElementById('modal-ruta-ubicacion');
     const inputHora = document.getElementById('modal-ruta-hora');
@@ -4108,12 +4113,14 @@ function abrirModalEditarRutaPlantilla_(nombreActual) {
     // se reenvía siempre igual (partes.nombre).
     const nombreCompleto = partes.nombre + ' (' + ubicacion + (hora ? ' ' + hora : '') + ')';
     cerrarModal();
-    if (nombreCompleto === nombreActual) return;
+    if (nombreCompleto === nombreActual) { if (alTerminar) alTerminar(); return; }
     const mutar = function () {
       const s = PLANTILLA_ESTADO.secciones.find(function (s) { return s.nombre === nombreActual; });
       if (s) s.nombre = nombreCompleto;
     };
-    guardarPlantillaOptimista_(mutar, 'editarNombreRutaPlantilla', [PLANTILLA_ESTADO.dia, nombreActual, nombreCompleto], 'Ruta actualizada');
+    guardarPlantillaOptimista_(mutar, 'editarNombreRutaPlantilla', [PLANTILLA_ESTADO.dia, nombreActual, nombreCompleto], 'Ruta actualizada',
+      null, function () { if (alTerminar && document.querySelector('#modal-custom .rd-tabla')) alTerminar(); return false; });
+    if (alTerminar) alTerminar();
   };
   setTimeout(function () { document.getElementById('modal-ruta-ubicacion').focus(); }, 50);
 }
@@ -4844,7 +4851,7 @@ function plPintarCabecera_() {
   const dia = PLANTILLA_ESTADO.dia;
   if (!dia || !puedeEditarBasePlantilla_()) { acc.innerHTML = ''; return; }
   if (puedeEditarPlantilla_()) {
-    acc.innerHTML = botonReordenarHoraHtml_() + botonSobrestockTodasHtml_() + botonAnadirRutaPlantillaHtml_() +
+    acc.innerHTML = botonRutasDetalladasHtml_() + botonReordenarHoraHtml_() + botonSobrestockTodasHtml_() + botonAnadirRutaPlantillaHtml_() +
       '<button type="button" class="pl-bloq-btn terminar" id="pl-btn-terminar">' + PL_ICO_CHECK_ + 'Terminar edición</button>';
     refrescarBotonSobrestockTodas_();
     refrescarBotonReordenarHora_();
@@ -4854,6 +4861,8 @@ function plPintarCabecera_() {
     if (bS) bS.onclick = abrirModalSobrestockRutas_;
     const bO = document.getElementById('btn-plantilla-reordenar-hora');
     if (bO) bO.onclick = abrirModalReordenarHora_;
+    const bD = document.getElementById('btn-plantilla-rutas-detalladas');
+    if (bD) bD.onclick = abrirModalRutasDetalladas_;
     document.getElementById('pl-btn-terminar').onclick = function () { plSoltar_(); };
     return;
   }
@@ -5128,3 +5137,88 @@ window.addEventListener('pagehide', function () {
     });
   } catch (e) { /* caduca solo */ }
 });
+
+
+/* ---------------- RUTAS DETALLADAS ----------------
+ * Botón de la cabecera (solo editando): todas las rutas del día en una
+ * tabla, con su ubicación y hora de carga, nº de tiendas y casillas
+ * activas, y un lápiz en cada una para cambiar ubicación y hora (la misma
+ * ventana que el lápiz de la ruta). Al pulsar «Terminar», si las rutas ya
+ * no están en orden de hora de carga, se pregunta si ordenarlas y se abre
+ * la ventana de «Reordenar por hora de carga». */
+function botonRutasDetalladasHtml_() {
+  return '<button type="button" class="btn-sobrestock-todas" id="btn-plantilla-rutas-detalladas" title="Ver todas las rutas de este día con su ubicación y hora de carga">' +
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>' +
+    'Rutas detalladas</button>';
+}
+
+const CASILLAS_RUTA_DETALLE_ = [
+  { flag: 'tienePeso', txt: 'PESO' }, { flag: 'tieneCExpress', txt: 'C.EXPRESS' }, { flag: 'tieneSobrestock', txt: 'SOBR.' },
+  { flag: 'tieneViernes', txt: 'VIE' }, { flag: 'tieneCasillaDomingo', txt: 'DOM' }, { flag: 'tienePdfEspecial', txt: 'PDF' },
+  { flag: 'tieneFacturar', txt: 'FACT.' }
+];
+
+function abrirModalRutasDetalladas_() {
+  if (!puedeEditarPlantilla_()) return;
+  const secciones = PLANTILLA_ESTADO.secciones || [];
+  if (!secciones.length) { mostrarToast('No hay rutas en este día'); return; }
+  const desordenado = rutasOrdenadasPorHora_(secciones).some(function (f, i) { return f.antes !== i + 1; });
+
+  const box = document.getElementById('modal-box');
+  ['medio', 'peligro', 'usuario-form', 'anadir-tienda-modal'].forEach(function (c) { box.classList.remove(c); });
+  box.classList.add('ancho');
+  document.getElementById('modal-title').style.display = '';
+  document.getElementById('modal-title').innerHTML = 'Rutas detalladas' +
+    '<span class="modal-titulo-sub">' + escapeHtml(plNombreDia_(PLANTILLA_ESTADO.dia)) + ' · ' + secciones.length + ' rutas</span>';
+  document.getElementById('modal-text').style.display = 'none';
+  document.getElementById('modal-textarea').style.display = 'none';
+
+  const custom = document.getElementById('modal-custom');
+  custom.style.display = 'block';
+  custom.innerHTML =
+    (desordenado
+      ? '<div class="rd-aviso">Las rutas no están en orden de hora de carga. Al terminar podrás ordenarlas.</div>'
+      : '') +
+    '<div class="rd-tabla">' +
+      '<div class="rd-fila rd-cab"><span>Nº</span><span>Ruta</span><span>Ubicación</span><span>Hora</span><span>Tiendas</span><span>Casillas</span><span></span></div>' +
+      secciones.map(function (s, i) {
+        const p = dividirNombreRutaPlantilla_(s.nombre);
+        const casillas = CASILLAS_RUTA_DETALLE_.filter(function (c) { return !!s[c.flag]; })
+          .map(function (c) { return '<em>' + c.txt + '</em>'; }).join('');
+        return '<div class="rd-fila">' +
+          '<span class="rd-pos">' + (i + 1) + '</span>' +
+          '<span class="rd-nombre">' + escapeHtml(p.nombre) + '</span>' +
+          '<span>' + escapeHtml(p.ubicacion || '—') + '</span>' +
+          '<span class="rd-hora">' + escapeHtml(p.hora || '—') + '</span>' +
+          '<span class="rd-num">' + (s.tiendas || []).length + '</span>' +
+          '<span class="rd-casillas">' + (casillas || '<i>—</i>') + '</span>' +
+          '<button type="button" class="rd-editar" data-rd-ruta="' + escapeAttr(s.nombre) + '" title="Cambiar ubicación y hora de carga">' +
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>' +
+          '</button>' +
+        '</div>';
+      }).join('') +
+    '</div>' +
+    '<p class="rd-nota">El nombre de la ruta no se cambia aquí: es el de Configuración agencias (de ahí salen sus emails).</p>';
+
+  const actions = document.getElementById('modal-actions');
+  actions.innerHTML = '<button class="modal-confirm" id="modal-confirm-btn">Terminar</button>';
+  document.getElementById('modal-overlay').style.display = 'flex';
+  custom.querySelectorAll('[data-rd-ruta]').forEach(function (b) {
+    b.onclick = function () {
+      abrirModalEditarRutaPlantilla_(b.getAttribute('data-rd-ruta'), function () {
+        if (puedeEditarPlantilla_()) abrirModalRutasDetalladas_();
+      });
+    };
+  });
+  document.getElementById('modal-confirm-btn').onclick = function () {
+    cerrarModal();
+    const sec = PLANTILLA_ESTADO.secciones || [];
+    if (!rutasOrdenadasPorHora_(sec).some(function (f, i) { return f.antes !== i + 1; })) return;
+    plModal_('¿Ordenar por hora de carga?',
+      'Las rutas de <b>' + escapeHtml(plNombreDia_(PLANTILLA_ESTADO.dia)) + '</b> no están en orden de hora de carga. ¿Quieres ordenarlas?',
+      [
+        { texto: 'Dejar así', clase: 'modal-cancel' },
+        { texto: 'Ordenar', clase: 'modal-confirm', fn: abrirModalReordenarHora_ }
+      ]);
+  };
+}
