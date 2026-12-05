@@ -87,6 +87,60 @@ function mostrarModalActualizacion(versionNueva) {
   document.body.classList.add('modal-propio-abierto');
   const btn = document.getElementById('btnActualizarAhora');
   btn.addEventListener('click', aplicarActualizacion, { once: true });
+  const btnLuego = document.getElementById('btnActualizarLuego');
+  if (btnLuego) btnLuego.addEventListener('click', actualizarDentroDe_, { once: true });
+}
+
+/* ---------- «Actualizar dentro de 10 segundos» ----------
+ * Se cierra la ventana para que dé tiempo a guardar lo que se esté haciendo
+ * y arriba sale una franja con la cuenta atrás (y «Actualizar ya»). Al
+ * llegar a 0 se vuelve a abrir la ventana en modo «Actualizando…» y se
+ * actualiza como con «Actualizar ahora». */
+const SEGUNDOS_ESPERA_ACTUALIZAR_ = 10;
+
+function actualizarDentroDe_() {
+  const overlay = document.getElementById('actualizacionModalOverlay');
+  if (overlay) overlay.classList.remove('show');
+  document.body.classList.remove('modal-propio-abierto');
+
+  let quedan = SEGUNDOS_ESPERA_ACTUALIZAR_;
+  let franja = document.getElementById('act-cuenta-atras');
+  if (franja) franja.remove();
+  franja = document.createElement('div');
+  franja.id = 'act-cuenta-atras';
+  franja.className = 'act-cuenta-atras';
+  franja.setAttribute('role', 'status');
+  franja.innerHTML =
+    '<span class="act-cuenta-num" id="act-cuenta-num">' + quedan + '</span>' +
+    '<span class="act-cuenta-txt"><b>La app se actualiza en <span id="act-cuenta-seg">' + quedan + ' segundos</span></b>' +
+      '<small>Guarda lo que estés haciendo</small></span>' +
+    '<button type="button" id="act-cuenta-ya">Actualizar ya</button>';
+  document.body.appendChild(franja);
+
+  let hecho = false;
+  const lanzar = function () {
+    if (hecho) return;
+    hecho = true;
+    clearInterval(reloj);
+    franja.remove();
+    // Se vuelve a abrir la ventana, ya en «Actualizando…».
+    if (overlay) overlay.classList.add('show');
+    document.body.classList.add('modal-propio-abierto');
+    const btnLuego = document.getElementById('btnActualizarLuego');
+    if (btnLuego) btnLuego.style.display = 'none';
+    const btn = document.getElementById('btnActualizarAhora');
+    if (btn) btn.replaceWith(btn.cloneNode(true)); // quita el «una vez» pendiente
+    aplicarActualizacion();
+  };
+  const reloj = setInterval(function () {
+    quedan--;
+    if (quedan <= 0) { lanzar(); return; }
+    const n = document.getElementById('act-cuenta-num');
+    const t = document.getElementById('act-cuenta-seg');
+    if (n) n.textContent = quedan;
+    if (t) t.textContent = quedan + (quedan === 1 ? ' segundo' : ' segundos');
+  }, 1000);
+  document.getElementById('act-cuenta-ya').onclick = lanzar;
 }
 
 /** Botón "Actualizar ahora": el perro echa a correr y la app se deja limpia y se recarga. */

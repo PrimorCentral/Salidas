@@ -5980,3 +5980,26 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
   .rd-fila { grid-template-columns: 26px minmax(0, 1fr) 70px 30px; }
   .rd-fila > span:nth-child(3), .rd-fila > span:nth-child(5), .rd-fila > span:nth-child(6) { display: none; }
 }
+
+/* ---------- Actualización: «dentro de 10 segundos» ---------- */
+.act-pie { display: flex; flex-direction: column; gap: 8px; }
+.act-boton.act-boton-luego { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.act-boton.act-boton-luego:hover { background: var(--bg); }
+.act-cuenta-atras {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%);
+  z-index: 10040; display: flex; align-items: center; gap: 12px;
+  background: #fff4e6; border: 1px solid #f0c27a; color: #8a5208; border-radius: 12px;
+  padding: 8px 10px 8px 8px; box-shadow: 0 10px 30px rgba(0,0,0,.18); max-width: calc(100vw - 20px);
+}
+.act-cuenta-num {
+  width: 38px; height: 38px; border-radius: 50%; background: #f59e0b; color: #fff; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums;
+}
+.act-cuenta-txt { font-size: 13.5px; line-height: 1.3; }
+.act-cuenta-txt b { font-weight: 800; }
+.act-cuenta-txt small { display: block; font-size: 12px; opacity: .85; }
+.act-cuenta-atras button {
+  border: none; background: #b45309; color: #fff; font-weight: 800; font-size: 12.5px; font-family: inherit;
+  border-radius: 8px; padding: 8px 12px; cursor: pointer; white-space: nowrap;
+}
+.act-cuenta-atras button:hover { filter: brightness(1.1); }
