@@ -507,46 +507,7 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
     const col = document.createElement('div');
     col.className = 'festivos-dia-col' + (esHoy ? ' es-hoy' : '') + (g.items.length ? '' : ' vacio');
     const itemsHtml = g.items.length
-      ? g.items.map(function (it) {
-          const clase = it.tipo === 'cierre' ? 'festivos-item cierre' : (it.tipo === 'cambio' ? 'festivos-item cambio' + (it.puntual ? ' puntual' : '') : 'festivos-item');
-          const icono = it.gruposPuntuales ? ICONO_GRUPOS_ : (it.tipo === 'cierre' ? ICONO_CIERRE_ : (it.tipo === 'cambio' ? (it.puntual ? ICONO_PUNTUAL_ : ICONO_CAMBIO_) : ICONO_NOTA_));
-          const delBtn = it.id
-            ? '<button type="button" class="festivos-del" data-id="' + escapeAttr(it.id) + '" data-tipo="' + escapeAttr(it.tipo) + '"' + (it.puntual ? ' data-puntual="1"' : '') + (it.agrPuntual ? ' data-agrp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + (it.gruposPuntuales ? ' data-gp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + ' title="' + (it.gruposPuntuales ? 'Volver a los grupos de siempre' : 'Eliminar') + '">' +
-              '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg></button>'
-            : '';
-          // Agrupación puntual: botón para cambiarla de sitio en el conteo.
-          const moverBtn = it.agrPuntual
-            ? '<button type="button" class="festivos-edit festivos-mover-agrp" data-agrp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '" title="Cambiar de sitio en el conteo">' +
-              '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>'
-            : '';
-          // Lápiz para modificar una tienda puntual o una agrupación puntual.
-          const editPuntualBtn = (it.agrPuntual || it.tiendaPuntual || it.gruposPuntuales)
-            ? '<button type="button" class="festivos-edit festivos-edit-puntual" data-id="' + escapeAttr(it.id || '') + '" data-fecha="' + escapeAttr(it.fecha) + '"' +
-              ' data-agrupacion="' + escapeAttr(it.agrupacion || '') + '" data-tipo-puntual="' + (it.agrPuntual ? 'agrupacion' : (it.gruposPuntuales ? 'grupos' : 'tienda')) + '"' +
-              (it.tiendaPuntual ? ' data-tienda="' + escapeAttr(it.tienda || '') + '" data-limite="' + escapeAttr(it.limite != null ? it.limite : '') + '" data-grupo="' + escapeAttr(it.grupoId || '') + '"' : '') +
-              ' title="Modificar">' +
-              '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
-            : '';
-          // Lápiz de un cambio puntual / doble salida: abre la ventana de
-          // Cambio puntual con todo ya puesto para cambiar destino, modo o naves.
-          const editCambioBtn = (it.cambioEdit && !it.puntual)
-            ? '<button type="button" class="festivos-edit festivos-edit-cambio" data-id="' + escapeAttr(it.id) + '" title="Modificar">' +
-              '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
-            : '';
-          if (editCambioBtn) FESTIVOS_CAMBIOS_EDIT_[it.id] = it.cambioEdit;
-          // Lápiz para editar el texto: solo notas y bloqueos (el texto de
-          // los cambios puntuales es automático).
-          const editBtn = (it.id && it.tipo !== 'cambio')
-            ? '<button type="button" class="festivos-edit" data-id="' + escapeAttr(it.id) + '" data-tipo="' + escapeAttr(it.tipo || '') + '" data-fecha="' + escapeAttr(it.fecha) + '" data-agrupacion="' + escapeAttr(it.agrupacion || '') + '" title="' + (it.tipo === 'cierre' ? 'Editar texto' : 'Editar nota') + '">' +
-              '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
-            : '';
-          return '<div class="' + clase + '">' +
-            '<span class="festivos-item-icon">' + icono + '</span>' +
-            '<div class="festivos-item-body">' +
-              '<span class="festivos-item-tag">' + escapeHtml(it.tag) + '</span>' +
-              '<span class="festivos-item-texto">' + escapeHtml(it.texto) + '</span>' +
-            '</div>' + moverBtn + editPuntualBtn + editCambioBtn + editBtn + delBtn + '</div>';
-        }).join('')
+      ? itemsDiaFestivosHtml_(g)
       : '<div class="festivos-item-vacio">Sin ninguna anotación</div>';
     col.innerHTML =
       '<div class="festivos-dia-col-header">' +
@@ -566,6 +527,17 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
   listaEl.innerHTML = '';
   listaEl.appendChild(semana);
   if (typeof ajustarAlturaListaScrollable_ === 'function') ajustarAlturaListaScrollable_('festivos-lista');
+
+  listaEl.querySelectorAll('.fg-grupo > .fg-cab').forEach(function (cab) {
+    cab.onclick = function () {
+      const grupo = cab.parentNode;
+      const id = grupo.getAttribute('data-grupo');
+      const abrir = !grupo.classList.contains('abierto');
+      grupo.classList.toggle('abierto', abrir);
+      cab.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+      if (abrir) FESTIVOS_GRUPOS_ABIERTOS_[id] = true; else delete FESTIVOS_GRUPOS_ABIERTOS_[id];
+    };
+  });
 
   listaEl.querySelectorAll('.festivos-dia-col-add').forEach(function (btn) {
     btn.onclick = function (e) {
@@ -631,6 +603,168 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
       eliminarObservacionDesdeFestivos_(btn.getAttribute('data-id'), btn.getAttribute('data-tipo'), btn.getAttribute('data-puntual') === '1');
     };
   });
+}
+
+/* Botones (mover, lápiz, papelera) de una anotación de Bloqueos y cambios:
+ * los mismos en la tarjeta normal y en la fila compacta de un grupo. */
+function botonesItemFestivos_(it) {
+  const delBtn = it.id
+    ? '<button type="button" class="festivos-del" data-id="' + escapeAttr(it.id) + '" data-tipo="' + escapeAttr(it.tipo) + '"' + (it.puntual ? ' data-puntual="1"' : '') + (it.agrPuntual ? ' data-agrp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + (it.gruposPuntuales ? ' data-gp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + ' title="' + (it.gruposPuntuales ? 'Volver a los grupos de siempre' : 'Eliminar') + '">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg></button>'
+    : '';
+  // Agrupación puntual: botón para cambiarla de sitio en el conteo.
+  const moverBtn = it.agrPuntual
+    ? '<button type="button" class="festivos-edit festivos-mover-agrp" data-agrp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '" title="Cambiar de sitio en el conteo">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>'
+    : '';
+  // Lápiz para modificar una tienda puntual o una agrupación puntual.
+  const editPuntualBtn = (it.agrPuntual || it.tiendaPuntual || it.gruposPuntuales)
+    ? '<button type="button" class="festivos-edit festivos-edit-puntual" data-id="' + escapeAttr(it.id || '') + '" data-fecha="' + escapeAttr(it.fecha) + '"' +
+      ' data-agrupacion="' + escapeAttr(it.agrupacion || '') + '" data-tipo-puntual="' + (it.agrPuntual ? 'agrupacion' : (it.gruposPuntuales ? 'grupos' : 'tienda')) + '"' +
+      (it.tiendaPuntual ? ' data-tienda="' + escapeAttr(it.tienda || '') + '" data-limite="' + escapeAttr(it.limite != null ? it.limite : '') + '" data-grupo="' + escapeAttr(it.grupoId || '') + '"' : '') +
+      ' title="Modificar">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
+    : '';
+  // Lápiz de un cambio puntual / doble salida: abre la ventana de
+  // Cambio puntual con todo ya puesto para cambiar destino, modo o naves.
+  const editCambioBtn = (it.cambioEdit && !it.puntual)
+    ? '<button type="button" class="festivos-edit festivos-edit-cambio" data-id="' + escapeAttr(it.id) + '" title="Modificar">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
+    : '';
+  if (editCambioBtn) FESTIVOS_CAMBIOS_EDIT_[it.id] = it.cambioEdit;
+  // Lápiz para editar el texto: solo notas y bloqueos (el texto de
+  // los cambios puntuales es automático).
+  const editBtn = (it.id && it.tipo !== 'cambio')
+    ? '<button type="button" class="festivos-edit" data-id="' + escapeAttr(it.id) + '" data-tipo="' + escapeAttr(it.tipo || '') + '" data-fecha="' + escapeAttr(it.fecha) + '" data-agrupacion="' + escapeAttr(it.agrupacion || '') + '" title="' + (it.tipo === 'cierre' ? 'Editar texto' : 'Editar nota') + '">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
+    : '';
+  return moverBtn + editPuntualBtn + editCambioBtn + editBtn + delBtn;
+}
+
+/** Tarjeta normal de una anotación. */
+function tarjetaFestivosHtml_(it) {
+  const clase = it.tipo === 'cierre' ? 'festivos-item cierre' : (it.tipo === 'cambio' ? 'festivos-item cambio' + (it.puntual ? ' puntual' : '') : 'festivos-item');
+  const icono = it.gruposPuntuales ? ICONO_GRUPOS_ : (it.tipo === 'cierre' ? ICONO_CIERRE_ : (it.tipo === 'cambio' ? (it.puntual ? ICONO_PUNTUAL_ : ICONO_CAMBIO_) : ICONO_NOTA_));
+  return '<div class="' + clase + '">' +
+    '<span class="festivos-item-icon">' + icono + '</span>' +
+    '<div class="festivos-item-body">' +
+      '<span class="festivos-item-tag">' + escapeHtml(it.tag) + '</span>' +
+      '<span class="festivos-item-texto">' + escapeHtml(it.texto) + '</span>' +
+    '</div>' + botonesItemFestivos_(it) + '</div>';
+}
+
+/* ---------- Agrupar por tipo (opción B) ----------
+ * Con 2 o más del mismo tipo en un día (cambios puntuales, dobles salidas,
+ * tiendas puntuales, agrupaciones puntuales, grupos de palets) se juntan en
+ * una tarjeta plegable «Dobles salidas 11» con las agencias a las que van.
+ * Al desplegarla, una línea corta por tienda, ordenadas por agencia de
+ * destino, con su lápiz y su papelera. Las notas y los bloqueos salen
+ * siempre sueltos. Al entrar sale todo plegado. */
+const FESTIVOS_TIPOS_GRUPO_ = {
+  agrp: { nombre: 'Agrupaciones puntuales', puntual: true },
+  tpunt: { nombre: 'Tiendas puntuales', puntual: true },
+  cambio: { nombre: 'Cambios puntuales', puntual: false },
+  doble: { nombre: 'Dobles salidas', puntual: false },
+  gp: { nombre: 'Grupos de palets', puntual: true }
+};
+const FESTIVOS_ORDEN_TIPOS_ = ['cierre', 'nota', 'agrp', 'tpunt', 'cambio', 'doble', 'gp'];
+// Grupos desplegados ("fecha|tipo"): se recuerdan al repintar (p.ej. tras borrar).
+const FESTIVOS_GRUPOS_ABIERTOS_ = {};
+
+function tipoItemFestivos_(it) {
+  if (it.tipo === 'cierre') return 'cierre';
+  if (it.tipo !== 'cambio') return 'nota';
+  if (it.agrPuntual) return 'agrp';
+  if (it.tiendaPuntual) return 'tpunt';
+  if (it.gruposPuntuales) return 'gp';
+  return (it.cambioEdit && it.cambioEdit.modo === 'doble') ? 'doble' : 'cambio';
+}
+
+/** Subgrupo (agencia de destino) y textos de la fila compacta. */
+function filaGrupoFestivos_(it, tipo) {
+  const ce = it.cambioEdit;
+  if (tipo === 'doble' || tipo === 'cambio') {
+    const destino = ce ? ce.destino : '';
+    const tienda = ce ? ce.tienda : it.texto.split(/ (también )?sale por /)[0];
+    let detalle = '';
+    if (ce && it.texto.indexOf(destino) !== -1) {
+      detalle = it.texto.slice(it.texto.indexOf(destino) + destino.length).trim();
+    }
+    if (tipo === 'doble') {
+      // "(60) · en destino: SOBR. 60" -> "60 · en destino: SOBR. 60"
+      detalle = detalle.replace(/^\(([^)]*)\)/, '$1');
+    } else {
+      detalle = detalle.replace(/^por excepción\s*/, '');
+    }
+    detalle = detalle.replace(/CARTAMA/g, 'CART.').trim();
+    // "60, PTA, CART. · 60, PTA, CART. en las dos" -> "60, PTA, CART. en las dos"
+    const partes = detalle.split(' · ');
+    if (partes.length > 1 && partes[1] === partes[0] + ' en las dos') partes.shift();
+    detalle = partes.join(' · ');
+    return {
+      clave: destino ? parsearNombreAgrupacion(destino).titulo : (it.tag || ''),
+      titulo: tienda,
+      sub: 'de ' + (ce ? parsearNombreAgrupacion(ce.origen).titulo : it.tag) + (detalle ? ' · ' + detalle : '')
+    };
+  }
+  if (tipo === 'tpunt') {
+    return { clave: parsearNombreAgrupacion(it.agrupacion).titulo, titulo: it.tienda || it.texto, sub: 'solo este día' };
+  }
+  if (tipo === 'gp') {
+    return { clave: '', titulo: parsearNombreAgrupacion(it.agrupacion).titulo, sub: it.texto };
+  }
+  return { clave: '', titulo: parsearNombreAgrupacion(it.agrupacion).titulo, sub: it.texto.replace(/^.*? sale solo este día /, 'solo este día ') };
+}
+
+const ICONO_CHEV_GRUPO_ = '<svg class="fg-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+
+/** Contenido de la columna de un día: notas y bloqueos sueltos; el resto,
+ *  agrupado por tipo cuando hay 2 o más. */
+function itemsDiaFestivosHtml_(g) {
+  const porTipo = {};
+  g.items.forEach(function (it) {
+    const t = tipoItemFestivos_(it);
+    (porTipo[t] = porTipo[t] || []).push(it);
+  });
+  return FESTIVOS_ORDEN_TIPOS_.map(function (t) {
+    const lista = porTipo[t];
+    if (!lista) return '';
+    if (!FESTIVOS_TIPOS_GRUPO_[t] || lista.length < 2) return lista.map(tarjetaFestivosHtml_).join('');
+    const info = FESTIVOS_TIPOS_GRUPO_[t];
+    // Subgrupos por agencia de destino, en el orden en que aparecen.
+    const claves = [];
+    const filas = {};
+    lista.forEach(function (it) {
+      const f = filaGrupoFestivos_(it, t);
+      if (!filas[f.clave]) { filas[f.clave] = []; claves.push(f.clave); }
+      filas[f.clave].push({ it: it, f: f });
+    });
+    const conSub = claves.some(function (c) { return c; });
+    const resumen = conSub
+      ? claves.map(function (c) { return '→ ' + escapeHtml(c) + ' (' + filas[c].length + ')'; }).join('<br>')
+      : lista.map(function (it) { return escapeHtml(parsearNombreAgrupacion(it.agrupacion || '').titulo); }).join(' · ');
+    const idGrupo = g.fecha + '|' + t;
+    const abierto = !!FESTIVOS_GRUPOS_ABIERTOS_[idGrupo];
+    const icono = t === 'gp' ? ICONO_GRUPOS_ : (info.puntual ? ICONO_PUNTUAL_ : ICONO_CAMBIO_);
+    const cuerpo = claves.map(function (c) {
+      return (conSub ? '<div class="fg-sub">→ ' + escapeHtml(c) + ' <span>' + filas[c].length + '</span></div>' : '') +
+        filas[c].map(function (x) {
+          return '<div class="fg-fila">' +
+            '<div class="fg-fila-txt"><b>' + escapeHtml(x.f.titulo) + '</b>' +
+              (x.f.sub ? '<small>' + escapeHtml(x.f.sub) + '</small>' : '') + '</div>' +
+            botonesItemFestivos_(x.it) +
+          '</div>';
+        }).join('');
+    }).join('');
+    return '<div class="fg-grupo' + (info.puntual ? ' puntual' : '') + (abierto ? ' abierto' : '') + '" data-grupo="' + escapeAttr(idGrupo) + '">' +
+      '<button type="button" class="fg-cab" aria-expanded="' + (abierto ? 'true' : 'false') + '">' +
+        '<span class="fg-ic">' + icono + '</span>' +
+        '<span class="fg-tit">' + info.nombre + '<small>' + resumen + '</small></span>' +
+        '<span class="fg-num">' + lista.length + '</span>' + ICONO_CHEV_GRUPO_ +
+      '</button>' +
+      '<div class="fg-cuerpo">' + cuerpo + '</div>' +
+    '</div>';
+  }).join('');
 }
 
 // Datos de cada cambio puntual con lápiz (por id), para abrir su edición.
