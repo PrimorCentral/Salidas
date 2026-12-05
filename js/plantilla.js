@@ -1206,11 +1206,19 @@ function pintarPlantilla_() {
       const idSeguro = 'pt' + si + '_' + ti;
       const tieneNota = !!t.nota;
 
-      const partesNombre = dividirNombreTiendaPlantilla_(t.nombre);
-      const camposNombreHtml = partesNombre
+      // Tienda repetida en esta misma ruta (conteo especial): se enseña sin
+      // la marca " (2ª)" y con la etiqueta morada «Repetida · 2ª».
+      const vueltaRep = vueltaTiendaRepetida(t.nombre);
+      const nombreSinRep = quitarMarcaRepetida(t.nombre);
+      const partesNombre = dividirNombreTiendaPlantilla_(nombreSinRep);
+      const repetidaHtml = vueltaRep
+        ? '<span class="plantilla-tienda-repetida-badge" title="Esta tienda ya sale antes en esta misma ruta">' + svgTiendaRepetida_(11) + 'Repetida · ' + vueltaRep + 'ª</span>' +
+          '<span class="plantilla-tienda-repetida-txt">Solo este día · ya sale antes en esta ruta</span>'
+        : '';
+      const camposNombreHtml = (partesNombre
         ? '<span class="numero" title="Número de tienda">' + escapeHtml(partesNombre.numero) + '</span>' +
           '<span class="nombre" title="Nombre de la tienda">' + escapeHtml(partesNombre.resto) + '</span>'
-        : '<span class="nombre" title="Nombre de la tienda">' + escapeHtml(t.nombre) + '</span>';
+        : '<span class="nombre" title="Nombre de la tienda">' + escapeHtml(nombreSinRep) + '</span>') + repetidaHtml;
 
       const notaLineaHtml = tieneNota
         ? '<div class="plantilla-tienda-notatxt" title="' + (t.notaGrupoId ? 'Grupo de palets' : 'Comentario de la tienda') + '">' +
@@ -1236,7 +1244,7 @@ function pintarPlantilla_() {
         : '';
 
       piezasTiendas.push(
-        '<div class="plantilla-tienda' + (ti === 0 ? ' primera' : '') + (tieneNota ? ' con-nota' : '') + (puntualSale ? (puntualSale.modo === 'doble' ? ' sale-puntual doble' : ' sale-puntual') : '') + '" data-tienda-row="' + t.row + '">' +
+        '<div class="plantilla-tienda' + (ti === 0 ? ' primera' : '') + (tieneNota ? ' con-nota' : '') + (puntualSale ? (puntualSale.modo === 'doble' ? ' sale-puntual doble' : ' sale-puntual') : '') + (vueltaRep ? ' repetida' : '') + '" data-tienda-row="' + t.row + '">' +
           // Asa para arrastrar la tienda dentro de su ruta (sustituye a las
           // antiguas flechas subir/bajar). Solo con permiso de plantilla.
           (puedeEditarPlantilla_() && (s.tiendas.length + puntualesEntran.length) > 1
@@ -1268,6 +1276,12 @@ function pintarPlantilla_() {
             ((especialPlantilla_(PLANTILLA_ESTADO.dia) && !puntualSale)
               ? '<button type="button" class="plantilla-tienda-doble" data-doble-tienda="' + t.row + '" title="Doble salida: que esta tienda salga también por otra agrupación este día">' +
                   '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>'
+              : '') +
+            // Conteo especial: repetir la tienda en esta MISMA ruta (otra
+            // vuelta). Se añade al final y se coloca arrastrándola.
+            (especialPlantilla_(PLANTILLA_ESTADO.dia)
+              ? '<button type="button" class="plantilla-tienda-repetir" data-repetir-tienda="' + t.row + '" data-repetir-nombre="' + escapeAttr(nombreSinRep) + '" title="Repetir esta tienda en esta misma ruta (otra vuelta, solo este día)">' +
+                  svgTiendaRepetida_(13).replace('stroke-width="2.6"', 'stroke-width="2"') + '</button>'
               : '') +
             '<button type="button" class="plantilla-tienda-editar" data-editar-tienda="' + t.row + '" title="Límite de palets de esta tienda">' +
               '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>' +
@@ -1380,6 +1394,10 @@ function pintarPlantilla_() {
                 '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>'
             : '') +
           '<span class="plantilla-ruta-contador">' + s.tiendas.length + (s.tiendas.length === 1 ? ' tienda' : ' tiendas') + '</span>' +
+          (function () {
+            const nRep = s.tiendas.filter(function (t) { return vueltaTiendaRepetida(t.nombre); }).length;
+            return nRep ? '<span class="plantilla-ruta-contador repetidas">' + nRep + (nRep === 1 ? ' repetida' : ' repetidas') + '</span>' : '';
+          })() +
           (puntualesEntran.length ? '<span class="plantilla-ruta-contador puntual">+' + puntualesEntran.length + ' puntual' + (puntualesEntran.length === 1 ? '' : 'es') + '</span>' : '') +
           '<div class="plantilla-ruta-spacer"></div>' +
           (puedeEditarPlantilla_() ? (
@@ -1480,6 +1498,9 @@ function pintarPlantilla_() {
   });
   listaEl.querySelectorAll('[data-mover-tienda]').forEach(function (btn) {
     btn.onclick = function () { confirmarMoverTiendaPlantilla_(btn.getAttribute('data-mover-tienda')); };
+  });
+  listaEl.querySelectorAll('[data-repetir-tienda]').forEach(function (btn) {
+    btn.onclick = function () { repetirTiendaPlantilla_(Number(btn.getAttribute('data-repetir-tienda')), btn.getAttribute('data-repetir-nombre')); };
   });
   listaEl.querySelectorAll('[data-doble-tienda]').forEach(function (btn) {
     btn.onclick = function () { abrirModalDobleSalidaPlantilla_(btn.getAttribute('data-doble-tienda')); };
@@ -1865,6 +1886,26 @@ function abrirModalEditarTiendaPlantilla_(row) {
     guardarPlantillaOptimista_(mutar, 'editarTiendaPlantilla', [PLANTILLA_ESTADO.dia, row, nombre, limite], 'Guardado');
   };
   setTimeout(function () { if (usaLimitePropio) inputLim.focus(); }, 50);
+}
+
+/** Conteo especial: repetir una tienda en su MISMA ruta (otra vuelta del
+ *  camión). Se crea otra fila de la tienda al final de la ruta, con sus
+ *  propias casillas; sale marcada como «Repetida» y se coloca arrastrándola. */
+function repetirTiendaPlantilla_(row, nombre) {
+  abrirConfirmPuntualPlantilla_(
+    'Repetir tienda en esta ruta',
+    '<p><b>' + escapeHtml(nombre || '') + '</b> saldrá otra vez en esta misma ruta, solo este día.</p>' +
+    '<p>Se añade al final de la ruta, con sus propias casillas. Luego puedes arrastrarla a su sitio.</p>',
+    'Repetir',
+    function () {
+      llamarApi_('repetirTiendaPlantilla', [PLANTILLA_ESTADO.dia, row])
+        .then(function (res) {
+          mostrarToast((nombre || 'Tienda') + ' repetida (' + ((res && res.vuelta) || 2) + 'ª vez en esta ruta)');
+          cargarPlantilla_({ silencioso: true });
+        })
+        .catch(mostrarErrorServidor);
+    }
+  );
 }
 
 function confirmarEliminarTiendaPlantilla_(row) {

@@ -99,6 +99,36 @@ function quitarMarcadorNombre(nombre) {
   return String(nombre || '').replace(/\s*[*^]\s*$/, '');
 }
 
+/* -- Tienda repetida en la misma agrupación (solo conteos especiales) --
+ * La fila repetida se guarda con el nombre de la tienda y la marca
+ * " (2ª)", " (3ª)"... al final (ver repetir_tienda_plantilla). Al
+ * enseñarla se quita la marca y se pone el icono de repetida. */
+const RE_TIENDA_REPETIDA_ = /\s*\((\d+)ª\)\s*$/;
+
+/** Nº de vuelta de una tienda repetida (2, 3...) o 0 si no es repetida. */
+function vueltaTiendaRepetida(nombre) {
+  const m = String(nombre || '').match(RE_TIENDA_REPETIDA_);
+  return m ? Number(m[1]) : 0;
+}
+
+/** Nombre sin la marca de repetida. */
+function quitarMarcaRepetida(nombre) {
+  return String(nombre || '').replace(RE_TIENDA_REPETIDA_, '');
+}
+
+/** Icono de flechas en círculo (repetida). */
+function svgTiendaRepetida_(tam) {
+  tam = tam || 12;
+  return '<svg width="' + tam + '" height="' + tam + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
+}
+
+/** Solo el icono, para el conteo diario y la hoja de impresión. */
+function iconoTiendaRepetidaHtml(nombre) {
+  const n = vueltaTiendaRepetida(nombre);
+  if (!n) return '';
+  return '<span class="icono-tienda-repetida" title="Tienda repetida: es la ' + n + 'ª vez que sale en esta ruta">' + svgTiendaRepetida_(13) + '</span>';
+}
+
 /**
  * Devuelve el badge de plazo de tránsito a partir del campo `transito`
  * (1 a 5, ver config_tiendas.transito_dias) que ya viene en los datos de

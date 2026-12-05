@@ -151,11 +151,13 @@ function sobrestockDeNave_(tr, nave) {
 }
 
 function filaHtml(t, esPrimeraDeGrupo, esUltimaDeGrupo, tienePeso, tieneCExpress, tieneSobrestock, tieneViernes, tieneDomingo) {
-  const nombreLimpio = quitarMarcadorNombre(t.nombre);
+  // Tienda repetida en esta misma ruta (conteo especial): sin la marca
+  // " (2ª)" y con el icono de repetida al lado del nombre.
+  const nombreLimpio = quitarMarcadorNombre(quitarMarcaRepetida(t.nombre));
   const badge = badgeTransitoTienda(t.transito);
-  const badgeHtml = badge
+  const badgeHtml = iconoTiendaRepetidaHtml(t.nombre) + (badge
     ? '<span class="badge-plazo ' + badge.clase + '">' + badge.texto + '</span>'
-    : '';
+    : '');
   const notaHtml = (t.nota && !t.notaGrupoId)
     ? '<div class="nota-tienda" data-nota-base="' + escapeAttr(t.nota) + '">' + escapeHtml(t.nota) + '</div>'
     : '';

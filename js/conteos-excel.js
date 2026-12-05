@@ -138,7 +138,16 @@ function construirExcelSeccion_(ExcelJS, seccion, dia, fecha, tableWrap, ajuste)
   ws.views = [{ state: 'frozen', ySplit: filaCab.number }];
 
   filas.forEach(function (f) {
-    const valores = f.map(function (v, i) { return i === 0 ? v : valorCeldaExcel_(v); });
+    // Tienda repetida en la misma ruta: icono ↻ detrás del nombre.
+    const valores = f.map(function (v, i) {
+      if (i !== 0) return valorCeldaExcel_(v);
+      return f._repetida
+        ? { richText: [
+            { text: v, font: { bold: true, size: 11 } },
+            { text: '  \u21BB', font: { bold: true, size: 12, color: { argb: 'FF534AB7' } } }
+          ] }
+        : v;
+    });
     const r = ws.addRow(valores);
     r.eachCell({ includeEmpty: true }, function (c, col) {
       if (col > nCols) return;

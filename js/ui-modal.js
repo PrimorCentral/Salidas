@@ -819,7 +819,7 @@ function tablaCargaFija_(lista, revisar, marcarAjustadas, camiones, limites) {
   function filaHtml(f, cargar, sobra, parte) {
     if (f.cerrada) return '<tr class="cerrada"><td class="tienda">' + escapeHtml(f.tienda) + '</td><td class="num" colspan="' + (conLimite ? 3 : 2) + '">CERRADA</td></tr>';
     if (cargar === undefined) { cargar = f.cargar; sobra = f.sobra; }
-    return '<tr class="' + (f.cambio ? 'revisar' : (f.ajustada ? 'ajustada' : '')) + '"><td class="tienda">' + escapeHtml(f.tienda) +
+    return '<tr class="' + (f.cambio ? 'revisar' : (f.ajustada ? 'ajustada' : '')) + '"><td class="tienda">' + escapeHtml(quitarMarcaRepetida(f.tienda)) + iconoTiendaRepetidaHtml(f.tienda) +
         etiquetaParte_(parte) + (f.cambio ? etiquetaCambioConteo_(f.cambio) : '') + '</td>' +
       '<td class="num cargar' + (f.cambio ? ' revisar' : '') + '">' + cargar + '</td>' +
       '<td class="num sobra' + (sobra ? '' : ' cero') + '">' + (sobra || '—') + '</td>' +

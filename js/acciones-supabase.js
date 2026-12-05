@@ -326,6 +326,11 @@ const SUPABASE_ACCIONES_ = {
       p_limite: limite || null
     });
   },
+  // Conteo especial: repetir una tienda en su misma ruta (otra vuelta).
+  // args: [dia, row]
+  repetirTiendaPlantilla: function (args) {
+    return llamarRpcSupabase_('repetir_tienda_plantilla', { p_dia: args[0], p_row: Number(args[1]) });
+  },
   diasRutaMismoNombre: function (args) {
     const dia = args[0], nombreRuta = args[1];
     return llamarRpcSupabase_('dias_ruta_mismo_nombre', { p_dia: dia, p_nombre_ruta: nombreRuta });

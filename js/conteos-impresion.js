@@ -221,7 +221,7 @@ function construirGrupoImpresionDia_(seccion) {
       : '';
     html += '<tr' + claseFila + '>' +
       '<td class="hi-lim">' + escapeHtml(String(textoLimite_(t.limite))) + '</td>' +
-      '<td class="hi-nombre">' + escapeHtml(quitarMarcadorNombre(t.nombre)) + escapeHtml(sufijo) + '</td>' +
+      '<td class="hi-nombre">' + escapeHtml(quitarMarcadorNombre(quitarMarcaRepetida(t.nombre))) + escapeHtml(sufijo) + iconoTiendaRepetidaHtml(t.nombre) + '</td>' +
       // VIERNES: casilla en blanco para rellenar a mano, o una X si la
       // tienda está excluida del viernes (como en la hoja de Excel).
       (seccion.tieneViernes ? (t.excluidaViernes ? '<td class="hi-blanco hi-no hi-viernes-excluida">X</td>' : '<td class="hi-blanco"></td>') : '') +

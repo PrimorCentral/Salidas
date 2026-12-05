@@ -52,10 +52,16 @@ function leerFilasPdfSeccion_(tableWrap, seccion) {
   const filas = [];
   const conViernes = !!seccion.tieneViernes;
   const conDomingo = !!seccion.tieneCasillaDomingo;
+  // Tienda repetida en la misma ruta: el nombre va sin la marca " (2ª)"
+  // y la fila lleva _repetida (nº de vuelta) para poner el icono. Se mira
+  // al final, cuando ya están todas las filas.
+  const vueltas = [];
   tableWrap.querySelectorAll('table.conteo tbody tr').forEach(function (tr) {
     if (tr.classList.contains('fila-grupo-header')) return;
 
-    const nombre = tr.getAttribute('data-nombre') || '';
+    const nombreCompleto = tr.getAttribute('data-nombre') || '';
+    const nombre = quitarMarcaRepetida(nombreCompleto);
+    vueltas.push(vueltaTiendaRepetida(nombreCompleto));
 
     if (tr.classList.contains('fila-cerrada')) {
       const limiteCelda = tr.querySelector('td.limite');
@@ -121,7 +127,39 @@ function leerFilasPdfSeccion_(tableWrap, seccion) {
     fila._carga = totalCarga;
     filas.push(fila);
   });
+  filas.forEach(function (f, i) { if (vueltas[i]) f._repetida = vueltas[i]; });
   return filas;
+}
+
+/** Icono de tienda repetida en el PDF (dos flechas en bucle, en morado,
+ *  sobre un círculo morado claro). (cx, cy): centro; r: radio en mm. */
+function dibujarIconoRepetidaPdf_(doc, cx, cy, r) {
+  doc.setFillColor(228, 224, 251);
+  doc.circle(cx, cy, r, 'F');
+  const a = r * 0.55, b = r * 0.32, p = r * 0.22;
+  doc.setDrawColor(60, 52, 137);
+  doc.setFillColor(60, 52, 137);
+  doc.setLineWidth(Math.max(0.18, r * 0.16));
+  // Flecha de arriba (hacia la derecha) con su bajada a la izquierda.
+  doc.line(cx - a, cy + b * 0.2, cx - a, cy - b);
+  doc.line(cx - a, cy - b, cx + a - p * 0.4, cy - b);
+  doc.triangle(cx + a + p * 0.6, cy - b, cx + a - p * 0.6, cy - b - p, cx + a - p * 0.6, cy - b + p, 'F');
+  // Flecha de abajo (hacia la izquierda) con su subida a la derecha.
+  doc.line(cx + a, cy - b * 0.2, cx + a, cy + b);
+  doc.line(cx + a, cy + b, cx - a + p * 0.4, cy + b);
+  doc.triangle(cx - a - p * 0.6, cy + b, cx - a + p * 0.6, cy + b - p, cx - a + p * 0.6, cy + b + p, 'F');
+}
+
+/** Dibuja el icono de repetida justo detrás del texto de la celda. */
+function iconoRepetidaEnCeldaPdf_(doc, cell) {
+  const texto = (cell.text && cell.text[0]) || '';
+  doc.setFont(undefined, cell.styles.fontStyle || 'normal');
+  doc.setFontSize(cell.styles.fontSize);
+  const pad = typeof cell.padding === 'function' ? cell.padding('left') : 2;
+  const r = Math.min(2.6, cell.height * 0.3);
+  const x = cell.x + pad + doc.getTextWidth(texto) + r + 1.2;
+  if (x + r > cell.x + cell.width) return;
+  dibujarIconoRepetidaPdf_(doc, x, cell.y + cell.height / 2, r);
 }
 
 /** Crea un doc de jsPDF con el ancho/alto exactos pedidos (en mm), eligiendo
@@ -233,6 +271,12 @@ function dibujarPdfSeccion_(doc, partes, dia, fecha, fechaGeneracion, seccion, f
         data.cell.styles.fillColor = [242, 245, 249];
         data.cell.styles.fontStyle = 'bold';
         data.cell.styles.lineWidth = { top: 0.4 };
+      }
+    },
+    // Tienda repetida en la misma ruta: icono detrás del nombre.
+    didDrawCell: function (data) {
+      if (data.section === 'body' && data.column.index === 0 && filasConTotal[data.row.index] && filasConTotal[data.row.index]._repetida) {
+        iconoRepetidaEnCeldaPdf_(doc, data.cell);
       }
     },
     // Margen inferior reducido y a propósito pequeño: la página final se
@@ -403,7 +447,11 @@ function leerFilasPdfEspecialSeccion_(tableWrap, agenciaNombre) {
     grupo.filas.forEach(function (tr, i) {
       const esPrimera = i === 0;
       const rowSpan = grupo.filas.length;
-      const nombre = tr.getAttribute('data-nombre') || '';
+      // Tienda repetida en la misma ruta: sin la marca " (2ª)" y con icono.
+      const nombreCompleto = tr.getAttribute('data-nombre') || '';
+      const nombre = vueltaTiendaRepetida(nombreCompleto)
+        ? { content: quitarMarcaRepetida(nombreCompleto), _repetida: vueltaTiendaRepetida(nombreCompleto) }
+        : nombreCompleto;
 
       function celdaGrupo(valor) {
         return esPrimera ? { content: valor === '' || valor == null ? '' : String(valor), rowSpan: rowSpan } : null;
@@ -545,6 +593,7 @@ function dibujarPdfEspecialSeccion_(doc, partes, dia, fecha, fechaGeneracion, se
     didDrawCell: function (data) {
       if (data.section !== 'body') return;
       if (data.cell.raw && data.cell.raw._nulo) rayarCeldaPdf_(doc, data.cell);
+      if (data.cell.raw && data.cell.raw._repetida) iconoRepetidaEnCeldaPdf_(doc, data.cell);
       const i = data.row.index;
       const ultimaFilaCelda = i + (data.cell.rowSpan || 1) - 1;
       doc.setDrawColor(0, 0, 0);
