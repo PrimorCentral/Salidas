@@ -589,8 +589,8 @@ function dibujarPdfEspecialSeccion_(doc, partes, dia, fecha, fechaGeneracion, se
     // de datos, justas; el sitio que deja la antigua columna AGENCIA va a
     // las 4 columnas que se rellenan a mano (firmas, recogida y zona).
     columnStyles: {
-      0: { cellWidth: 18 },                                                // LÍMITE CAMIÓN
-      1: { cellWidth: 16, fontStyle: 'bold', fontSize: 8.5 * e },         // NAVE CARGA
+      0: { cellWidth: 14 },                                                // LÍMITE CAMIÓN
+      1: { cellWidth: 20, fontStyle: 'bold', fontSize: 8.5 * e },         // NAVE CARGA (cabe «CARTAMA» sin cortarse)
       2: { cellWidth: 13 },                                                // LÍMITE
       3: { cellWidth: 46, fontStyle: 'bold', fontSize: 9 * e, halign: 'left' }, // TIENDA
       4: { cellWidth: 10 },                                                // 60
@@ -611,6 +611,14 @@ function dibujarPdfEspecialSeccion_(doc, partes, dia, fecha, fechaGeneracion, se
     // Borde grueso al empezar y al acabar cada ruta (y al final de la
     // tabla), para que se vea de un vistazo dónde acaba una y empieza la
     // siguiente. Las tiendas sueltas no llevan borde grueso entre ellas.
+    // LÍMITE CAMIÓN y NAVE CARGA con poco relleno a los lados, para que
+    // «CAMIÓN» y «CARTAMA» quepan enteros en una línea.
+    didParseCell: function (data) {
+      if (data.column.index > 1) return;
+      const p = data.cell.styles.cellPadding;
+      const vert = typeof p === 'number' ? p : 2.5 * e;
+      data.cell.styles.cellPadding = { top: vert, bottom: vert, left: 1, right: 1 };
+    },
     didDrawCell: function (data) {
       if (data.section !== 'body') return;
       if (data.cell.raw && data.cell.raw._nulo) rayarCeldaPdf_(doc, data.cell);
