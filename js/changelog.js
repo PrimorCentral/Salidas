@@ -8,6 +8,15 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.28',
+    fecha: '2026-12-05',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: en un conteo especial se puede repetir una tienda en la misma ruta (por ejemplo SORIANO, RONDA, SORIANO, RONDA). Con el botón morado de flechas de cada tienda se añade otra vez al final de la ruta, con sus propias casillas, y luego se arrastra a su sitio. Sale con la etiqueta «REPETIDA · 2ª» y la cabecera de la ruta dice cuántas hay' },
+      { tipo: 'nuevo',      texto: 'Conteos: la tienda repetida sale con un icono de flechas al lado del nombre, en el conteo diario, la lista de carga, la hoja de imprimir, los PDF y el Excel. Cada vuelta tiene su fila y sus palets, y se le puede poner su propio grupo de palets' },
+      { tipo: 'mejora',     texto: 'Aviso a tiendas: si una tienda sale repetida, le llega un solo correo con los palets de todas las vueltas sumados' }
+    ]
+  },
+  {
     version: '2.1.27',
     fecha: '2026-12-05',
     cambios: [
