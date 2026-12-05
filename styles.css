@@ -5791,6 +5791,20 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
   }
   .btn-sobrestock-todas:hover:not(:disabled) { background: #f6f7f8; }
   .btn-sobrestock-todas:disabled { opacity: .55; cursor: default; }
+  /* «Reordenar por hora de carga» cuando las rutas no están en orden de
+     hora: naranja (se ve aunque el equipo no muestre animaciones) y, donde
+     se puedan, palpitando. */
+  #btn-plantilla-reordenar-hora.desajustado {
+    background: #fff4e6; border-color: #f59e0b; color: #b45309;
+    box-shadow: 0 0 0 0 rgba(245,158,11,.55);
+    animation: reordenarHoraPalpita 1.4s ease-in-out infinite;
+  }
+  #btn-plantilla-reordenar-hora.desajustado:hover:not(:disabled) { background: #ffe8c7; }
+  @keyframes reordenarHoraPalpita {
+    0%   { box-shadow: 0 0 0 0 rgba(245,158,11,.55); background: #fff4e6; }
+    50%  { box-shadow: 0 0 0 6px rgba(245,158,11,0); background: #ffe2b8; }
+    100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); background: #fff4e6; }
+  }
   .btn-sobrestock-todas.desactivar { color: var(--danger); border-color: #f0c7c7; }
   .btn-sobrestock-todas.desactivar:hover:not(:disabled) { background: #fdf2f2; }
 

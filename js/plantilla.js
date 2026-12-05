@@ -188,7 +188,7 @@ function pintarDiasPlantilla_() {
   if (accionesHeader) {
     accionesHeader.innerHTML = (puedeEditarPlantilla_() && PLANTILLA_ESTADO.dia)
       ? botonReordenarHoraHtml_() + botonSobrestockTodasHtml_() + botonAnadirRutaPlantillaHtml_() : '';
-    if (puedeEditarPlantilla_() && PLANTILLA_ESTADO.dia) refrescarBotonSobrestockTodas_();
+    if (puedeEditarPlantilla_() && PLANTILLA_ESTADO.dia) { refrescarBotonSobrestockTodas_(); refrescarBotonReordenarHora_(); }
   }
   cont.querySelectorAll('.plantilla-dias button[data-dia]').forEach(function (btn) {
     btn.onclick = function () {
@@ -413,16 +413,37 @@ function textoHoraCarga_(min) {
   return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0');
 }
 
-function abrirModalReordenarHora_() {
-  const secciones = PLANTILLA_ESTADO.secciones || [];
-  if (secciones.length < 2) { mostrarToast('No hay rutas que ordenar en este día'); return; }
-  const filas = secciones.map(function (s, i) { return { nombre: s.nombre, antes: i + 1, min: minutosHoraCargaRuta_(s.nombre) }; });
-  const ordenadas = filas.slice().sort(function (a, b) {
+/** Rutas del día ordenadas por hora de carga (las sin hora al final, en
+ *  el orden en que estaban). Cada fila: { nombre, antes (posición actual), min }. */
+function rutasOrdenadasPorHora_(secciones) {
+  const filas = (secciones || []).map(function (s, i) { return { nombre: s.nombre, antes: i + 1, min: minutosHoraCargaRuta_(s.nombre) }; });
+  return filas.sort(function (a, b) {
     if (a.min == null && b.min == null) return a.antes - b.antes;
     if (a.min == null) return 1;
     if (b.min == null) return -1;
     return a.min - b.min || a.antes - b.antes;
   });
+}
+
+/** Pone el botón «Reordenar por hora de carga» en naranja palpitante cuando
+ *  las rutas del día no están en orden de hora (p. ej. tras añadir una ruta,
+ *  moverla o cambiarle la hora). Se llama cada vez que se repinta la lista. */
+function refrescarBotonReordenarHora_() {
+  const btn = document.getElementById('btn-plantilla-reordenar-hora');
+  if (!btn) return;
+  const secciones = PLANTILLA_ESTADO.secciones || [];
+  const desajustado = secciones.length > 1 &&
+    rutasOrdenadasPorHora_(secciones).some(function (f, i) { return f.antes !== i + 1; });
+  btn.classList.toggle('desajustado', desajustado);
+  btn.title = desajustado
+    ? 'Las rutas de este día no están en orden de hora de carga: pulsa para ver cómo quedarían ordenadas'
+    : 'Ordenar las rutas de este día por hora de carga (de menos a más)';
+}
+
+function abrirModalReordenarHora_() {
+  const secciones = PLANTILLA_ESTADO.secciones || [];
+  if (secciones.length < 2) { mostrarToast('No hay rutas que ordenar en este día'); return; }
+  const ordenadas = rutasOrdenadasPorHora_(secciones);
   const cambian = ordenadas.filter(function (f, i) { return f.antes !== i + 1; }).length;
   if (!cambian) { mostrarToast('Las rutas de ' + PLANTILLA_ESTADO.dia + ' ya están ordenadas por hora de carga'); return; }
   const sinHora = ordenadas.filter(function (f) { return f.min == null; }).length;
@@ -1151,6 +1172,7 @@ function cabeceraTiendasPlantillaHtml_() {
 }
 
 function pintarPlantilla_() {
+  refrescarBotonReordenarHora_();
   const listaEl = document.getElementById('plantilla-lista');
   document.body.classList.remove('plantilla-guardando-orden');
   if (!listaEl) return;
