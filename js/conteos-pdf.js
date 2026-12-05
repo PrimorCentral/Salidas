@@ -356,7 +356,8 @@ function generarPdfSeccion(seccion, dia, fecha, tableWrap, ajuste) {
  *   ruta (misma suma que ya se ve en pantalla en el chip de la
  *   fila-cabecera del grupo).
  * - NAVE CARGA sale de la anotación de la ruta (o de la tienda si va
- *   sola): "... CARGA EN GAITE" -> GAITE. En blanco si no lo dice.
+ *   sola): "... CARGA EN GAITE" -> GAITE. Si no lo dice, la de la
+ *   ubicación de la agrupación ("SEYLOTRANS (PTA 7:30)" -> PTA).
  *   (Sustituye a la antigua columna SOBRAN, que ya no se usa.)
  * - LÍMITE, TIENDA, 60, PTA, CART. y TOTAL de cada fila salen de los
  *   datos ya introducidos en el conteo (igual que el PDF normal).
@@ -370,7 +371,27 @@ function naveCargaDeNota_(texto) {
   return m ? m[1].trim().toUpperCase() : '';
 }
 
-function leerFilasPdfEspecialSeccion_(tableWrap, agenciaNombre) {
+/** Nave de carga sacada de la ubicación de la agrupación (lo que va entre
+ *  paréntesis en su nombre, ej. "PTA 7:30" -> "PTA", "AMBAS NAVES 14:00 -
+ *  19:00" -> "AMBAS NAVES"). '' si no es ninguna ubicación conocida. */
+function naveCargaDeUbicacion_(ubicacion) {
+  const u = String(ubicacion || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const naves = [
+    { re: /\bAMBAS\s+NAVES\b/, nave: 'AMBAS NAVES' },
+    { re: /\bNAVE\s+RIO\b/, nave: 'NAVE RIO' },
+    { re: /\bALBINONI\b/, nave: 'ALBINONI' },
+    { re: /\bCARTAMA\b/, nave: 'CARTAMA' },
+    { re: /\bGAITE\b/, nave: 'GAITE' },
+    { re: /\bPTA\b/, nave: 'PTA' }
+  ];
+  const n = naves.find(function (x) { return x.re.test(u); });
+  return n ? n.nave : '';
+}
+
+function leerFilasPdfEspecialSeccion_(tableWrap, agenciaNombre, ubicacion) {
+  // NAVE CARGA por defecto: la de la ubicación de la agrupación, para los
+  // grupos (o tiendas sueltas) cuya anotación no dice "CARGA EN ...".
+  const naveRuta = naveCargaDeUbicacion_(ubicacion);
   // 1) Se recorren las filas de la tabla en pantalla y se agrupan por
   // "data-nota-grupo" (mismas tiendas que comparten ruta/camión). Una fila
   // sin ese atributo forma un grupo de 1 sola tienda.
@@ -409,7 +430,7 @@ function leerFilasPdfEspecialSeccion_(tableWrap, agenciaNombre) {
       // Solo las tiendas de un grupo de palets (mismo "data-nota-grupo")
       // son una ruta como tal; una tienda suelta con su comentario no.
       esRuta: !!id,
-      naveCarga: naveCargaDeNota_(notaTexto),
+      naveCarga: naveCargaDeNota_(notaTexto) || naveRuta,
       limiteCamion: limiteCamion,
       esGrupoInformativo: tr.getAttribute('data-nota-grupo-tipo') === 'total',
       filas: [tr]
@@ -641,7 +662,7 @@ function generarPdfEspecialSeccion(seccion, dia, fecha, tableWrap) {
   const partes = parsearNombreAgrupacion(seccion.nombre);
   const ahora = new Date();
   const fechaGeneracion = Utilities_formatearFechaHora_(ahora);
-  const filasInfo = leerFilasPdfEspecialSeccion_(tableWrap, partes.titulo);
+  const filasInfo = leerFilasPdfEspecialSeccion_(tableWrap, partes.titulo, partes.ubicacion);
 
   // SIEMPRE un folio A4 apaisado de verdad (297 x 210 mm, con sus márgenes),
   // para que al imprimir salga a tamaño real. Antes la hoja se alargaba lo
