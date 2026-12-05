@@ -270,6 +270,11 @@ const SUPABASE_ACCIONES_ = {
     const nombre = args[0];
     return llamarRpcSupabase_('eliminar_dia_especial', { p_nombre: nombre });
   },
+  // Bloqueo de edición por día de Rutas y tiendas. args: [dia, accion]
+  // accion: 'estado' | 'tomar' | 'renovar' | 'soltar' | 'forzar' (admin).
+  plantillaBloqueo: function (args) {
+    return llamarRpcSupabase_('plantilla_bloqueo', { p_dia: args[0] || '', p_accion: args[1] });
+  },
   getPlantillaDia: function (args) {
     const dia = args[0];
     return llamarRpcSupabase_('get_plantilla_dia', { p_dia: dia });

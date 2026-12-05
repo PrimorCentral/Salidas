@@ -5908,3 +5908,29 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 .reordenar-hora-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .reordenar-hora-antes { font-size: 11px; color: #8a5a12; white-space: nowrap; }
 .reordenar-hora-fila.movida { background: #fff8e8; }
+
+/* ---------- Rutas y tiendas · bloqueo de edición por día ---------- */
+.pl-bloq-franja { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; padding: 9px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.4; border: 1px solid; width: fit-content; max-width: 100%; }
+.pl-bloq-franja .ic { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.pl-bloq-franja .tx { min-width: 0; }
+.pl-bloq-franja .tx b { font-weight: 800; }
+.pl-bloq-franja.mio { background: #ecf8f0; border-color: #bfe5cc; color: #1e6b3c; }
+.pl-bloq-franja.mio .ic { background: #d3f0dd; color: #1e7a43; }
+.pl-bloq-franja.otro { background: #fff6e8; border-color: #f6d39a; color: #8a5208; }
+.pl-bloq-franja.otro .ic { background: #fde6bf; color: #b45309; }
+.pl-bloq-btn { border: none; border-radius: 8px; padding: 8px 14px; font-weight: 800; font-size: 13px; font-family: inherit; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; }
+.pl-bloq-btn.editar { background: var(--navy, #1c2b45); color: #fff; }
+.pl-bloq-btn.editar:hover { filter: brightness(1.15); }
+.pl-bloq-btn.terminar { background: #1e7a43; color: #fff; }
+.pl-bloq-btn.terminar:hover { filter: brightness(1.1); }
+.pl-bloq-btn.quitar { background: #fff; color: #b45309; border: 1px solid #f0c27a; padding: 6px 12px; }
+.pl-bloq-btn.quitar:hover { background: #fff3df; }
+.pl-bloq-btn.deshab, .pl-bloq-btn:disabled { background: #e9ecf1; color: #8a93a3; cursor: not-allowed; }
+.plantilla-dias button .pl-candado { display: inline-flex; margin-left: 6px; vertical-align: -1px; }
+.plantilla-dias button.pl-bloq-otro { border-color: #f0c27a !important; background: #fff6e8 !important; color: #8a5208 !important; }
+.plantilla-dias button.pl-bloq-mio { border-color: #9fd8b3 !important; background: #ecf8f0 !important; color: #1e6b3c !important; }
+.plantilla-dias button.activo.pl-bloq-otro { box-shadow: 0 0 0 2px #f0c27a; }
+.plantilla-dias button.activo.pl-bloq-mio { box-shadow: 0 0 0 2px #9fd8b3; }
+@media (max-width: 700px) {
+  .pl-bloq-franja { width: auto; flex-wrap: wrap; }
+}

@@ -110,6 +110,7 @@ function renderConfigPlantilla() {
     '</div>';
   ajustarAlturaListaScrollable_('plantilla-lista');
   window.addEventListener('resize', ajustarAlturasListasConfig_debounced_);
+  plIniciarVigia_();
 
   // Los días especiales (conteo especial de una fecha concreta) se piden
   // aparte; si fallan (p.ej. el backend aún no los tiene) se sigue igual
@@ -180,22 +181,23 @@ function pintarDiasPlantilla_() {
       botonesEspeciales + botonNuevoEspecial + botonPasados +
     '</div>' +
     (PLANTILLA_ESTADO.dia ? buscadoresPlantillaHtml_() : '') +
-    avisoDiaEspecialPlantillaHtml_();
+    avisoDiaEspecialPlantillaHtml_() +
+    '<div id="pl-bloq-franja-wrap"></div>';
   // "Añadir ruta nueva" va arriba a la derecha de la tarjeta, junto al
   // título (como los botones de acción del resto de pantallas), y no en
   // la fila de días, que así queda solo para días y buscador.
-  const accionesHeader = document.getElementById('plantilla-header-acciones');
-  if (accionesHeader) {
-    accionesHeader.innerHTML = (puedeEditarPlantilla_() && PLANTILLA_ESTADO.dia)
-      ? botonReordenarHoraHtml_() + botonSobrestockTodasHtml_() + botonAnadirRutaPlantillaHtml_() : '';
-    if (puedeEditarPlantilla_() && PLANTILLA_ESTADO.dia) { refrescarBotonSobrestockTodas_(); refrescarBotonReordenarHora_(); }
-  }
+  // Cabecera (botones de acción / Editar / Terminar edición), candados de
+  // la fila de días y franja del bloqueo de edición.
+  plPintarUIBloqueo_();
   cont.querySelectorAll('.plantilla-dias button[data-dia]').forEach(function (btn) {
     btn.onclick = function () {
-      if (btn.getAttribute('data-dia') === PLANTILLA_ESTADO.dia) return;
-      PLANTILLA_ESTADO.dia = btn.getAttribute('data-dia');
-      pintarDiasPlantilla_();
-      cargarPlantilla_();
+      const nuevo = btn.getAttribute('data-dia');
+      if (nuevo === PLANTILLA_ESTADO.dia) return;
+      plAntesDeCambiarDia_(function () {
+        PLANTILLA_ESTADO.dia = nuevo;
+        pintarDiasPlantilla_();
+        cargarPlantilla_();
+      });
     };
   });
   const btnPasados = document.getElementById('btn-plantilla-especiales-pasados');
@@ -214,12 +216,6 @@ function pintarDiasPlantilla_() {
   if (btnNuevo) btnNuevo.onclick = abrirModalNuevoDiaEspecial_;
   const btnEliminarEsp = document.getElementById('btn-plantilla-eliminar-especial');
   if (btnEliminarEsp) btnEliminarEsp.onclick = function () { confirmarEliminarDiaEspecial_(PLANTILLA_ESTADO.dia); };
-  const btnAnadirRuta = document.getElementById('btn-plantilla-anadir-ruta');
-  if (btnAnadirRuta) btnAnadirRuta.onclick = anadirRutaPlantilla_;
-  const btnSobTodas = document.getElementById('btn-plantilla-sobrestock-todas');
-  if (btnSobTodas) btnSobTodas.onclick = abrirModalSobrestockRutas_;
-  const btnReordenar = document.getElementById('btn-plantilla-reordenar-hora');
-  if (btnReordenar) btnReordenar.onclick = abrirModalReordenarHora_;
   if (PLANTILLA_ESTADO.dia) inicializarBuscadoresPlantilla_();
   // La fila de días/buscador puede cambiar de alto: se recalcula el alto
   // de la caja con scroll de las agrupaciones.
@@ -545,9 +541,11 @@ function bindMenuEspecialesPasados_() {
       const dia = btn.getAttribute('data-ep-dia');
       PLANTILLA_ESTADO.verEspecialesPasados = false;
       if (dia === PLANTILLA_ESTADO.dia) { pintarDiasPlantilla_(); return; }
-      PLANTILLA_ESTADO.dia = dia;
-      pintarDiasPlantilla_();
-      cargarPlantilla_();
+      plAntesDeCambiarDia_(function () {
+        PLANTILLA_ESTADO.dia = dia;
+        pintarDiasPlantilla_();
+        cargarPlantilla_();
+      }, function () { pintarDiasPlantilla_(); });
     };
   });
   const mas = document.getElementById('especiales-pasados-mas');
@@ -615,6 +613,13 @@ function fechaCortaEspecial_(fecha) {
  *  especial ya pasado (esos quedan solo para consulta, para no cambiar
  *  lo que ya se usó ese día). */
 function puedeEditarPlantilla_() {
+  // Además, hay que haber pulsado «Editar» en ese día (bloqueo de edición).
+  return puedeEditarBasePlantilla_() && !!PL_BLOQ.mio && PL_BLOQ.mio === PLANTILLA_ESTADO.dia;
+}
+
+/** Permiso de plantilla y día editable (no es un conteo especial pasado),
+ *  sin mirar el bloqueo: decide si sale el botón «Editar». */
+function puedeEditarBasePlantilla_() {
   if (!tienePermiso('plantilla')) return false;
   const e = especialPlantilla_(PLANTILLA_ESTADO.dia);
   return !(e && e.pasado);
@@ -748,6 +753,7 @@ function abrirModalNuevoDiaEspecial_() {
         mostrarToast('Conteo especial creado' +
           (anotaciones === 'pasar' ? ' · ' + nP + (nP === 1 ? ' anotación pasada' : ' anotaciones pasadas') + (nB ? ' (' + nB + ' sin sitio, borradas)' : '') : '') +
           (anotaciones === 'borrar' ? ' · ' + nB + (nB === 1 ? ' anotación borrada' : ' anotaciones borradas') : ''));
+        if (res && res.nombre && PL_BLOQ.mio && PL_BLOQ.mio !== res.nombre) plSoltar_(true);
         PLANTILLA_ESTADO.dia = res && res.nombre ? res.nombre : PLANTILLA_ESTADO.dia;
         return llamarApi_('getDiasEspeciales', []).then(function (lista) {
           PLANTILLA_ESTADO.especiales = lista || [];
@@ -821,6 +827,7 @@ function confirmarEliminarDiaEspecial_(nombre) {
       llamarApi_('eliminarDiaEspecial', [nombre])
         .then(function () {
           mostrarToast('Conteo especial eliminado');
+          if (PL_BLOQ.mio === nombre) plSoltar_(true);
           PLANTILLA_ESTADO.especiales = (PLANTILLA_ESTADO.especiales || []).filter(function (x) { return x.nombre !== nombre; });
           PLANTILLA_ESTADO.dia = null;
           PLANTILLA_ESTADO.secciones = [];
@@ -4731,3 +4738,393 @@ function abrirModalDobleSalidaPlantilla_(row) {
       });
   };
 }
+
+/* ================= BLOQUEO DE EDICIÓN POR DÍA =================
+ * En «Rutas y tiendas» cada día (LUNES..DOMINGO y cada conteo especial) lo
+ * edita una sola persona a la vez:
+ *  - Al entrar se ve en modo consulta; con «Editar <DÍA>» se coge el día
+ *    (plantilla_bloqueo 'tomar') y con «Terminar edición» se suelta.
+ *  - Mientras se edita se renueva cada 30 s. Con 3 minutos sin tocar nada
+ *    (o si se cierra la app) el día se libera solo.
+ *  - Si otra persona edita el día que se está viendo, la lista se refresca
+ *    sola cada 10 s y, cuando termina, se avisa y ya se puede editar.
+ *  - Solo un administrador puede quitar el bloqueo a otro; al que lo
+ *    tenía le salta el aviso en cuanto su app se entera (≤ 30 s).
+ *  - Al cambiar de día, de menú o salir editando, se pregunta antes.
+ * El servidor también lo comprueba (_pl_exigir_bloqueo) cuando en
+ * config_app está bloqueo_plantilla_obligatorio = 'true'. */
+const PL_VIGIA_MS = 10000;
+const PL_LATIDO_MS = 30000;
+const PL_INACTIVIDAD_MS = 3 * 60 * 1000;
+let PL_BLOQ = { mio: null, desde: null, bloqueos: {}, vigia: null, latido: null, actividad: Date.now(), firma: null, firmaDia: null, ocupado: false };
+
+['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'].forEach(function (ev) {
+  document.addEventListener(ev, function () { PL_BLOQ.actividad = Date.now(); }, { passive: true, capture: true });
+});
+
+function plEnPantalla_() {
+  return typeof ESTADO !== 'undefined' && ESTADO.vista === 'configuracion' &&
+    ESTADO_CONFIG.seccionActiva === 'plantilla' && !!document.getElementById('plantilla-lista');
+}
+
+function plHora_(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + 'h';
+}
+
+function plNombreDia_(dia) {
+  const e = especialPlantilla_(dia);
+  return e ? 'ESP. ' + fechaCortaEspecial_(e.fecha) : dia;
+}
+
+/** Bloqueo de otra persona en ese día (o null). */
+function plBloqueoOtro_(dia) {
+  const b = PL_BLOQ.bloqueos[dia];
+  return (b && !b.mio && dia !== PL_BLOQ.mio) ? b : null;
+}
+
+const PL_ICO_CANDADO_ = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const PL_ICO_LAPIZ_ = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+const PL_ICO_CHECK_ = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+/** Cabecera, candados de la fila de días y franja: se llama al pintar la
+ *  fila de días y cada vez que cambia el estado de los bloqueos. */
+function plPintarUIBloqueo_() {
+  plPintarCabecera_();
+  // Candados en la fila de días.
+  document.querySelectorAll('.plantilla-dias button[data-dia]').forEach(function (btn) {
+    const dia = btn.getAttribute('data-dia');
+    const viejo = btn.querySelector('.pl-candado');
+    if (viejo) viejo.remove();
+    btn.classList.remove('pl-bloq-mio', 'pl-bloq-otro');
+    if (!btn.hasAttribute('data-pl-title')) btn.setAttribute('data-pl-title', btn.getAttribute('title') || '');
+    const otro = plBloqueoOtro_(dia);
+    if (PL_BLOQ.mio === dia || otro) {
+      btn.classList.add(otro ? 'pl-bloq-otro' : 'pl-bloq-mio');
+      btn.insertAdjacentHTML('beforeend', '<span class="pl-candado">' + PL_ICO_CANDADO_ + '</span>');
+      btn.title = otro
+        ? 'Usuario ' + (otro.usuario || '?') + ' editando ' + plNombreDia_(dia) + ' desde las ' + plHora_(otro.desde)
+        : 'Estás editando ' + plNombreDia_(dia);
+    } else if (btn.getAttribute('data-pl-title')) {
+      btn.title = btn.getAttribute('data-pl-title');
+    } else {
+      btn.removeAttribute('title');
+    }
+  });
+  // Franja bajo la fila de días.
+  const wrap = document.getElementById('pl-bloq-franja-wrap');
+  if (wrap) {
+    const dia = PLANTILLA_ESTADO.dia;
+    const otro = dia ? plBloqueoOtro_(dia) : null;
+    if (dia && PL_BLOQ.mio === dia) {
+      wrap.innerHTML = '<div class="pl-bloq-franja mio"><span class="ic">' + PL_ICO_LAPIZ_ + '</span>' +
+        '<span class="tx"><b>Editando ' + escapeHtml(plNombreDia_(dia)) + ' desde las ' + escapeHtml(plHora_(PL_BLOQ.desde)) + '</b></span></div>';
+    } else if (otro) {
+      wrap.innerHTML = '<div class="pl-bloq-franja otro"><span class="ic">' + PL_ICO_CANDADO_ + '</span>' +
+        '<span class="tx"><b>Usuario ' + escapeHtml(otro.usuario || '?') + ' editando ' + escapeHtml(plNombreDia_(dia)) +
+          ' desde las ' + escapeHtml(plHora_(otro.desde)) + '</b></span>' +
+        (esAdmin() && puedeEditarBasePlantilla_() ? '<button type="button" class="pl-bloq-btn quitar" id="pl-btn-quitar">' + PL_ICO_CANDADO_ + 'Quitar bloqueo</button>' : '') +
+      '</div>';
+      const q = document.getElementById('pl-btn-quitar');
+      if (q) q.onclick = function () { plConfirmarQuitar_(dia, otro); };
+    } else {
+      wrap.innerHTML = '';
+    }
+  }
+  ajustarAlturaListaScrollable_('plantilla-lista');
+}
+
+/** Botones de la cabecera: editando → los de siempre + «Terminar edición»;
+ *  sin editar → «Editar <DÍA>» (en gris si lo edita otra persona). */
+function plPintarCabecera_() {
+  const acc = document.getElementById('plantilla-header-acciones');
+  if (!acc) return;
+  const dia = PLANTILLA_ESTADO.dia;
+  if (!dia || !puedeEditarBasePlantilla_()) { acc.innerHTML = ''; return; }
+  if (puedeEditarPlantilla_()) {
+    acc.innerHTML = botonReordenarHoraHtml_() + botonSobrestockTodasHtml_() + botonAnadirRutaPlantillaHtml_() +
+      '<button type="button" class="pl-bloq-btn terminar" id="pl-btn-terminar">' + PL_ICO_CHECK_ + 'Terminar edición</button>';
+    refrescarBotonSobrestockTodas_();
+    refrescarBotonReordenarHora_();
+    const bR = document.getElementById('btn-plantilla-anadir-ruta');
+    if (bR) bR.onclick = anadirRutaPlantilla_;
+    const bS = document.getElementById('btn-plantilla-sobrestock-todas');
+    if (bS) bS.onclick = abrirModalSobrestockRutas_;
+    const bO = document.getElementById('btn-plantilla-reordenar-hora');
+    if (bO) bO.onclick = abrirModalReordenarHora_;
+    document.getElementById('pl-btn-terminar').onclick = function () { plSoltar_(); };
+    return;
+  }
+  const otro = plBloqueoOtro_(dia);
+  acc.innerHTML = '<button type="button" class="pl-bloq-btn ' + (otro ? 'deshab' : 'editar') + '" id="pl-btn-editar"' +
+    (otro ? ' disabled title="Usuario ' + escapeAttr(otro.usuario || '?') + ' lo está editando"' : '') + '>' +
+    (otro ? PL_ICO_CANDADO_ : PL_ICO_LAPIZ_) + 'Editar ' + escapeHtml(plNombreDia_(dia)) + '</button>';
+  if (!otro) document.getElementById('pl-btn-editar').onclick = function () { plEntrarEdicion_(false); };
+}
+
+/** Coge el día que se está viendo (o se lo quita a otro, si es admin). */
+function plEntrarEdicion_(forzar) {
+  const dia = PLANTILLA_ESTADO.dia;
+  if (!dia || PL_BLOQ.ocupado) return;
+  PL_BLOQ.ocupado = true;
+  const btn = document.getElementById('pl-btn-editar');
+  if (btn) btn.disabled = true;
+  llamarApi_('plantillaBloqueo', [dia, forzar ? 'forzar' : 'tomar'])
+    .then(function (r) {
+      PL_BLOQ.ocupado = false;
+      if (PLANTILLA_ESTADO.dia !== dia || !plEnPantalla_()) {
+        if (r && r.ok) llamarApi_('plantillaBloqueo', [dia, 'soltar']).catch(function () {});
+        return;
+      }
+      if (!r || !r.ok) {
+        PL_BLOQ.bloqueos[dia] = { dia: dia, usuario: r && r.usuario, desde: r && r.desde, mio: false };
+        mostrarToast('Usuario ' + ((r && r.usuario) || '?') + ' está editando ' + plNombreDia_(dia) + ' desde las ' + plHora_(r && r.desde), true);
+        plPintarUIBloqueo_();
+        return;
+      }
+      PL_BLOQ.mio = dia;
+      PL_BLOQ.desde = r.desde;
+      PL_BLOQ.actividad = Date.now();
+      PL_BLOQ.bloqueos[dia] = { dia: dia, usuario: r.usuario, desde: r.desde, mio: true };
+      clearInterval(PL_BLOQ.latido);
+      PL_BLOQ.latido = setInterval(plLatido_, PL_LATIDO_MS);
+      plPintarUIBloqueo_();
+      // Se edita sobre lo último guardado.
+      plRefrescar_(true);
+    })
+    .catch(function (err) {
+      PL_BLOQ.ocupado = false;
+      if (btn) btn.disabled = false;
+      mostrarErrorServidor(err);
+    });
+}
+
+/** Suelta el día que se está editando y vuelve a modo consulta.
+ *  sinRepintar: cuando quien llama ya va a repintar (o se va de la pantalla). */
+function plSoltar_(sinRepintar) {
+  const dia = PL_BLOQ.mio;
+  clearInterval(PL_BLOQ.latido);
+  PL_BLOQ.latido = null;
+  PL_BLOQ.mio = null;
+  PL_BLOQ.desde = null;
+  if (!dia) return;
+  delete PL_BLOQ.bloqueos[dia];
+  llamarApi_('plantillaBloqueo', [dia, 'soltar']).catch(function () { /* caduca solo */ });
+  if (!sinRepintar && plEnPantalla_()) {
+    plPintarUIBloqueo_();
+    pintarPlantilla_();
+  }
+}
+
+/** Para todo (cierre de sesión / sesión caducada). */
+function plParar_() {
+  if (PL_BLOQ.mio && SESSION_TOKEN) plSoltar_(true);
+  clearInterval(PL_BLOQ.vigia);
+  clearInterval(PL_BLOQ.latido);
+  PL_BLOQ.vigia = null;
+  PL_BLOQ.latido = null;
+  PL_BLOQ.mio = null;
+  PL_BLOQ.bloqueos = {};
+}
+
+/** Pierde la edición sin haberla soltado (se la han quitado o ha caducado):
+ *  cierra lo que hubiera abierto, vuelve a consulta y avisa. */
+function plPerderEdicion_(titulo, html) {
+  clearInterval(PL_BLOQ.latido);
+  PL_BLOQ.latido = null;
+  PL_BLOQ.mio = null;
+  PL_BLOQ.desde = null;
+  cerrarModal();
+  if (plEnPantalla_()) {
+    plPintarUIBloqueo_();
+    pintarPlantilla_();
+    plRefrescar_(true);
+  }
+  plModal_(titulo, html, [{ texto: 'Entendido', clase: 'modal-confirm' }]);
+}
+
+/** Cada 30 s mientras se edita: comprueba la inactividad y renueva. */
+function plLatido_() {
+  const dia = PL_BLOQ.mio;
+  if (!dia) { clearInterval(PL_BLOQ.latido); return; }
+  if (!plEnPantalla_()) { plSoltar_(true); return; }
+  if (Date.now() - PL_BLOQ.actividad >= PL_INACTIVIDAD_MS) {
+    plSoltar_(true);
+    plPerderEdicion_('Edición terminada',
+      'Se ha terminado tu edición de <b>' + escapeHtml(plNombreDia_(dia)) + '</b> por llevar 3 minutos sin actividad. ' +
+      'Lo que ya habías hecho está guardado. Pulsa «Editar» para seguir.');
+    return;
+  }
+  llamarApi_('plantillaBloqueo', [dia, 'renovar'])
+    .then(function (r) {
+      if (PL_BLOQ.mio !== dia || (r && r.ok)) return;
+      if (r && r.quitado) {
+        PL_BLOQ.bloqueos[dia] = { dia: dia, usuario: r.usuario, desde: r.desde, mio: false };
+        plPerderEdicion_('Te han quitado la edición de ' + plNombreDia_(dia),
+          'El usuario <b>' + escapeHtml(r.por || '?') + '</b> ha desbloqueado ' + escapeHtml(plNombreDia_(dia)) +
+          ' a las ' + escapeHtml(plHora_(r.en)) + ' y ahora lo está editando él.<br><br>' +
+          'Los cambios que ya habías hecho están <b>guardados</b>. Solo se pierde lo que tuvieras a medias en una ventana sin pulsar Guardar.');
+      } else {
+        PL_BLOQ.bloqueos[dia] = { dia: dia, usuario: r && r.usuario, desde: r && r.desde, mio: false };
+        plPerderEdicion_('Ya no estás editando ' + plNombreDia_(dia),
+          'Tu edición había caducado y ahora la tiene el usuario <b>' + escapeHtml((r && r.usuario) || '?') + '</b>. ' +
+          'Lo que ya habías hecho está guardado.');
+      }
+    })
+    .catch(function () { /* sin conexión: se reintenta en el siguiente latido */ });
+}
+
+/** Cada 10 s en Rutas y tiendas: estado de los bloqueos y, si el día que
+ *  se ve lo edita otra persona, se refresca la lista con sus cambios. */
+function plIniciarVigia_() {
+  clearInterval(PL_BLOQ.vigia);
+  PL_BLOQ.firma = null;
+  plVigia_();
+  PL_BLOQ.vigia = setInterval(plVigia_, PL_VIGIA_MS);
+}
+
+function plVigia_() {
+  if (!plEnPantalla_() || !SESSION_TOKEN) {
+    clearInterval(PL_BLOQ.vigia);
+    PL_BLOQ.vigia = null;
+    return;
+  }
+  const dia = PLANTILLA_ESTADO.dia;
+  const otroAntes = dia ? plBloqueoOtro_(dia) : null;
+  llamarApi_('plantillaBloqueo', ['', 'estado'])
+    .then(function (r) {
+      if (!plEnPantalla_()) return;
+      const nuevos = {};
+      ((r && r.bloqueos) || []).forEach(function (b) { nuevos[b.dia] = b; });
+      // El mío lo lleva el latido (no se pisa con un estado viejo).
+      if (PL_BLOQ.mio) nuevos[PL_BLOQ.mio] = PL_BLOQ.bloqueos[PL_BLOQ.mio] || { dia: PL_BLOQ.mio, mio: true, desde: PL_BLOQ.desde };
+      const antes = JSON.stringify(PL_BLOQ.bloqueos);
+      PL_BLOQ.bloqueos = nuevos;
+      if (antes !== JSON.stringify(nuevos)) plPintarUIBloqueo_();
+      if (PLANTILLA_ESTADO.dia !== dia || !dia) return;
+      const otroAhora = plBloqueoOtro_(dia);
+      if (otroAntes && !otroAhora) {
+        // Ha terminado (o caducado): última actualización y aviso.
+        plRefrescar_(true);
+        if (puedeEditarBasePlantilla_()) {
+          mostrarToast('Usuario ' + (otroAntes.usuario || '?') + ' ha terminado de editar ' + plNombreDia_(dia) + ' · lista actualizada, ya puedes editarlo');
+        }
+      } else if (otroAhora) {
+        plRefrescar_(false);
+      }
+    })
+    .catch(function () { /* sin conexión: se reintenta */ });
+}
+
+/** Vuelve a pedir los datos del día sin la ventana de «Cargando…» y repinta
+ *  solo si han cambiado (manteniendo el scroll). forzar: repinta siempre. */
+function plRefrescar_(forzar) {
+  const dia = PLANTILLA_ESTADO.dia;
+  if (!dia || !plEnPantalla_()) return;
+  // No se repinta debajo de una ventana abierta ni con el buscador abierto.
+  const modalAbierto = document.getElementById('modal-overlay').style.display === 'flex';
+  const A = SUPABASE_ACCIONES_;
+  Promise.all([
+    A.getPlantillaDia([dia]),
+    especialPlantilla_(dia) ? A.getCambiosPuntualesDiaEspecial([dia]).catch(function () { return []; }) : Promise.resolve([]),
+    A.getConteosEnEspera([dia]).catch(function () { return []; }),
+    A.getRutasFacturar([dia]).catch(function () { return []; })
+  ]).then(function (res) {
+    if (PLANTILLA_ESTADO.dia !== dia || !plEnPantalla_()) return;
+    const firma = JSON.stringify(res);
+    const cambio = PL_BLOQ.firmaDia !== dia || PL_BLOQ.firma !== firma;
+    PL_BLOQ.firma = firma;
+    PL_BLOQ.firmaDia = dia;
+    if (!forzar && !cambio) return;
+    if (!forzar && (modalAbierto || document.getElementById('modal-overlay').style.display === 'flex')) {
+      PL_BLOQ.firma = null; // se repinta en la siguiente vuelta
+      return;
+    }
+    PLANTILLA_ESTADO.secciones = (res[0] && res[0].secciones) || [];
+    PLANTILLA_ESTADO.puntuales = res[1] || [];
+    PLANTILLA_ESTADO.enEspera = res[2] || [];
+    const rutasFacturar = res[3] || [];
+    PLANTILLA_ESTADO.secciones.forEach(function (s) { s.tieneFacturar = rutasFacturar.indexOf(s.nombre) !== -1; });
+    const listaEl = document.getElementById('plantilla-lista');
+    const scroller = contenedorScrollPlantilla_(listaEl);
+    const y = scroller === window ? window.scrollY : scroller.scrollTop;
+    pintarPlantilla_();
+    if (scroller === window) window.scrollTo(0, y); else scroller.scrollTop = y;
+  }).catch(function () { /* se reintenta en la siguiente vuelta */ });
+}
+
+/** Administrador: quitar el bloqueo a otro y editar él. */
+function plConfirmarQuitar_(dia, otro) {
+  appConfirm('Quitar el bloqueo de ' + plNombreDia_(dia),
+    'El usuario ' + (otro.usuario || '?') + ' está editando ' + plNombreDia_(dia) + ' desde las ' + plHora_(otro.desde) +
+    '. Si le quitas el bloqueo, lo que tenga a medias en una ventana sin guardar no se guardará y le saldrá un aviso. ¿Quitar el bloqueo y editar tú?',
+    function () { plEntrarEdicion_(true); }, true, 'Quitar bloqueo y editar');
+}
+
+/** Antes de cambiar de día: si se está editando otro, se pregunta. */
+function plAntesDeCambiarDia_(seguir, cancelar) {
+  if (!PL_BLOQ.mio) { seguir(); return; }
+  plPreguntarSalir_(function () { plSoltar_(true); seguir(); }, cancelar);
+}
+
+/** Antes de cambiar de menú o salir de la app (cambiarVista / cerrarSesion).
+ *  Devuelve true si ha mostrado la pregunta (y quien llama debe parar). */
+function plInterceptarSalida_(seguir, vista, seccion) {
+  if (!PL_BLOQ.mio) return false;
+  if (vista === 'configuracion' && (seccion || ESTADO_CONFIG.seccionActiva) === 'plantilla') return false;
+  plPreguntarSalir_(function () { plSoltar_(true); seguir(); });
+  return true;
+}
+
+function plPreguntarSalir_(alTerminar, alSeguir) {
+  const dia = plNombreDia_(PL_BLOQ.mio);
+  plModal_('Estás editando ' + dia,
+    'Tienes la edición de <b>' + escapeHtml(dia) + '</b> abierta. Si sales, se termina la edición y el día queda libre para los demás.',
+    [
+      { texto: 'Seguir editando', clase: 'modal-cancel', fn: alSeguir },
+      { texto: 'Terminar y salir', clase: 'modal-confirm', fn: alTerminar }
+    ]);
+}
+
+/** Ventana sencilla con la del resto de la app. botones: [{ texto, clase, fn }] */
+function plModal_(titulo, html, botones) {
+  const box = document.getElementById('modal-box');
+  ['ancho', 'peligro', 'usuario-form', 'anadir-tienda-modal'].forEach(function (c) { box.classList.remove(c); });
+  box.classList.add('medio');
+  document.getElementById('modal-title').style.display = '';
+  document.getElementById('modal-title').textContent = titulo;
+  const t = document.getElementById('modal-text');
+  t.style.display = '';
+  t.innerHTML = html;
+  document.getElementById('modal-textarea').style.display = 'none';
+  const c = document.getElementById('modal-custom');
+  c.style.display = 'none';
+  c.innerHTML = '';
+  const acc = document.getElementById('modal-actions');
+  acc.innerHTML = botones.map(function (b, i) {
+    return '<button class="' + b.clase + '" data-pl-boton="' + i + '">' + escapeHtml(b.texto) + '</button>';
+  }).join('');
+  botones.forEach(function (b, i) {
+    acc.querySelector('[data-pl-boton="' + i + '"]').onclick = function () {
+      cerrarModal();
+      if (b.fn) b.fn();
+    };
+  });
+  document.getElementById('modal-overlay').style.display = 'flex';
+}
+
+// Al cerrar o recargar la app editando: se suelta el día en el momento
+// (si no llega, caduca solo a los 3 minutos).
+window.addEventListener('pagehide', function () {
+  if (!PL_BLOQ.mio || !SESSION_TOKEN) return;
+  try {
+    fetch(SUPABASE_URL + '/rest/v1/rpc/plantilla_bloqueo', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
+      body: JSON.stringify({ p_token: SESSION_TOKEN, p_dia: PL_BLOQ.mio, p_accion: 'soltar' })
+    });
+  } catch (e) { /* caduca solo */ }
+});

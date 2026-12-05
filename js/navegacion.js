@@ -31,6 +31,9 @@ function irAAgrupacionDesdeInicio_(fecha, nombreRuta) {
  *  scroll automáticamente en cuanto termine de cargar el día (ver
  *  irAAgrupacionDesdeInicio_, que es quien la usa desde "Inicio"). */
 function cambiarVista(vista, seccion) {
+  // Rutas y tiendas: si se está editando un día, se pregunta antes de salir.
+  if (typeof plInterceptarSalida_ === 'function' &&
+      plInterceptarSalida_(function () { cambiarVista(vista, seccion); }, vista, seccion)) return;
   quitarCargaInicio_(); // por si quedaba abierta la carga desde Inicio
   // Al salir de la Hoja de notas se suelta el bloqueo de edición (si lo había).
   if (ESTADO.vista === 'almacen' && typeof hnSalirEdicion_ === 'function') hnSalirEdicion_();

@@ -24,6 +24,7 @@ function llamarApi_(accion, args) {
 }
 
 function volverALogin_() {
+  if (typeof plParar_ === 'function') plParar_();
   document.getElementById('app').style.display = 'none';
   document.getElementById('login-screen').style.display = 'flex';
   SESSION_TOKEN = null;
@@ -42,7 +43,16 @@ function volverALogin_() {
  *  voluntario, así que no muestra el aviso de "sesión caducada". Pide
  *  confirmación antes de salir, para evitar cierres accidentales. */
 function cerrarSesion() {
+  // Editando un día de Rutas y tiendas: el aviso de «Estás editando» ya
+  // hace de confirmación (Terminar y salir).
+  if (typeof plInterceptarSalida_ === 'function' &&
+      plInterceptarSalida_(cerrarSesionAhora_, 'salir')) return;
   if (!window.confirm('¿Seguro que quieres salir?')) return;
+  cerrarSesionAhora_();
+}
+
+function cerrarSesionAhora_() {
+  if (typeof plParar_ === 'function') plParar_();
   SESSION_TOKEN = null;
   SESSION_ROL = null;
   SESSION_NOMBRE = null;
