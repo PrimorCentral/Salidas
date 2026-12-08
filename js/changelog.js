@@ -8,6 +8,15 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.29',
+    fecha: '2026-12-08',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: de lunes a domingo también se puede añadir otra salida de una agrupación que ya está ese día, siempre que cargue en otra ubicación (por ejemplo NIEVES en GAITE y otra NIEVES en PTA). Se elige en «Añadir ruta nueva» y se marcan las tiendas que pasan a la nueva salida; las tiendas no se duplican. Las ubicaciones que ya usa esa agencia ese día no se pueden elegir. Queda debajo de la otra y con sus mismas casillas' },
+      { tipo: 'mejora',     texto: 'Rutas y tiendas: al cambiar la ubicación de una ruta con el lápiz, no deja poner la misma que otra salida de la misma agencia ese día' },
+      { tipo: 'mejora',     texto: 'Rutas y tiendas: al mover o colocar una tienda en varios días, o copiar los grupos de palets a otros días, se usa la salida con el mismo nombre o la misma ubicación. Si ese día la agencia sale varias veces y ninguna encaja, ese día no se toca y se avisa para hacerlo a mano' }
+    ]
+  },
+  {
     version: '2.1.28',
     fecha: '2026-12-05',
     cambios: [
