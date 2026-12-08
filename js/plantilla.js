@@ -2098,14 +2098,19 @@ function nombreCortoRutaPlantilla_(nombre) {
  *   - ok: casilla marcada (se mueve también ese día).
  *   - falta: ese día no existe la agrupación destino; casilla aparte, sin
  *     marcar, para crearla ahí y mover la tienda.
- *   - igual / duplicada: en gris, no se toca. */
+ *   - igual / duplicada / ambigua: en gris, no se toca (ambigua: ese día
+ *     la agencia sale varias veces y ninguna salida encaja). */
 function mostrarModalMoverTiendaVariosDias_(row, destino, sim) {
   const dia = PLANTILLA_ESTADO.dia;
   const tienda = (sim && sim.tienda) || '';
   const otros = (sim && sim.dias) || [];
   const info = buscarTiendaPlantilla_(Number(row));
   const origen = info ? info.seccion.nombre : '';
-  const destinoCorto = nombreCortoRutaPlantilla_(destino);
+  // Si se mueve entre dos salidas de la misma agencia, el nombre corto sería
+  // el mismo en los dos lados: entonces se enseñan los nombres completos.
+  const mismaAgencia = !!origen && nombreCortoRutaPlantilla_(origen) === nombreCortoRutaPlantilla_(destino);
+  const corto = function (n) { return mismaAgencia ? String(n || '') : nombreCortoRutaPlantilla_(n); };
+  const destinoCorto = corto(destino);
   const mover = new Set(otros.filter(function (d) { return d.estado === 'ok'; }).map(function (d) { return d.dia; }));
   const crear = new Set();
   const hayFalta = otros.some(function (d) { return d.estado === 'falta'; });
@@ -2122,7 +2127,7 @@ function mostrarModalMoverTiendaVariosDias_(row, destino, sim) {
   custom.style.display = 'block';
   custom.innerHTML =
     '<p class="modal-campo-ayuda" style="margin:0 0 10px;font-size:13.5px;">Has movido <b>' + escapeHtml(tienda) + '</b>' +
-      (origen ? ' de <b>' + escapeHtml(nombreCortoRutaPlantilla_(origen)) + '</b>' : '') +
+      (origen ? ' de <b>' + escapeHtml(corto(origen)) + '</b>' : '') +
       ' a <b>' + escapeHtml(destinoCorto) + '</b> en ' + escapeHtml(dia) + '. ¿La muevo también en los demás días?</p>' +
     '<div class="plantilla-dias-destino">' +
       otros.map(function (d) {
@@ -2130,7 +2135,7 @@ function mostrarModalMoverTiendaVariosDias_(row, destino, sim) {
         if (d.estado === 'ok') {
           return '<label class="plantilla-dia-destino">' +
             '<input type="checkbox" data-dia-mover="' + escapeAttr(d.dia) + '" checked>' + diaHtml +
-            '<span class="det">' + escapeHtml(nombreCortoRutaPlantilla_(d.actual)) + ' → ' + escapeHtml(destinoCorto) + '</span>' +
+            '<span class="det">' + escapeHtml(corto(d.actual)) + ' → ' + escapeHtml(mismaAgencia ? (d.destino || destino) : destinoCorto) + '</span>' +
           '</label>';
         }
         if (d.estado === 'falta') {
@@ -2143,8 +2148,10 @@ function mostrarModalMoverTiendaVariosDias_(row, destino, sim) {
         }
         const esIgual = d.estado === 'igual';
         const motivo = esIgual
-          ? 'ya está en ' + escapeHtml(destinoCorto)
-          : escapeHtml(destinoCorto) + ' ya tiene una tienda con ese número: no se toca';
+          ? 'ya está en ' + escapeHtml(mismaAgencia ? (d.destino || destino) : destinoCorto)
+          : d.estado === 'ambigua'
+            ? escapeHtml(nombreCortoRutaPlantilla_(destino)) + ' sale varias veces ese día: muévela a mano en ' + escapeHtml(d.dia)
+            : escapeHtml(destinoCorto) + ' ya tiene una tienda con ese número: no se toca';
         return '<div class="plantilla-dia-destino deshabilitado">' +
           (esIgual ? '<span class="plantilla-dia-destino-ok">✓</span>' : '<span class="plantilla-dia-destino-av">!</span>') +
           diaHtml + '<span class="det">' + motivo + '</span></div>';
@@ -4486,10 +4493,19 @@ function claveAgrupacionJs_(nombre) {
   return s;
 }
 
-/** En un conteo especial también se puede elegir una agrupación que ya
- *  sale ese día: se crea otra salida de la misma agencia (otra ubicación u
- *  hora, justo debajo y con sus mismas casillas) y se le pueden pasar
- *  tiendas de la que ya hay (anadir_salida_plantilla en Supabase).
+/** Ubicación de carga de una ruta sin la hora: "X (AMBAS NAVES 10:00 - 11:30)"
+ *  -> "AMBAS NAVES". Igual que _ubicacion_ruta en Supabase. */
+function ubicacionSinHoraRuta_(nombre) {
+  const u = parsearNombreAgrupacion(nombre).ubicacion || '';
+  return u.toUpperCase().replace(/\d{1,2}[:.]\d{2}|-/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** También se puede elegir una agrupación que ya sale ese día: se crea
+ *  otra salida de la misma agencia (justo debajo y con sus mismas casillas)
+ *  y se le pueden pasar tiendas de la que ya hay (anadir_salida_plantilla en
+ *  Supabase). En un día normal (LUNES..DOMINGO) tiene que cargar en otra
+ *  ubicación; en un conteo especial basta otra ubicación u otra hora. Las
+ *  tiendas no se duplican: las marcadas pasan de una salida a la otra.
  *
  *  "Añadir ruta nueva" ya NO deja escribir el nombre de la ruta a mano:
  *  solo se puede elegir entre las agrupaciones ya dadas de alta en
@@ -4528,9 +4544,9 @@ function anadirRutaPlantilla_() {
       // Puede que el modal se haya cerrado mientras llegaba la respuesta.
       if (document.getElementById('modal-overlay').style.display === 'none') return;
 
-      // Agrupaciones que ya salen este día (clave -> sus salidas). En un
-      // conteo especial también se ofrecen: se crea OTRA salida de la misma
-      // agencia (otra ubicación u hora) y se le pueden pasar tiendas.
+      // Agrupaciones que ya salen este día (clave -> sus salidas). También
+      // se ofrecen: se crea OTRA salida de la misma agencia y se le pueden
+      // pasar tiendas (día normal: otra ubicación; especial: otra ubicación u hora).
       const esEspecial = !!especialPlantilla_(PLANTILLA_ESTADO.dia);
       const salidasHoy = {};
       PLANTILLA_ESTADO.secciones.forEach(function (s) {
@@ -4538,7 +4554,6 @@ function anadirRutaPlantilla_() {
         (salidasHoy[k] = salidasHoy[k] || []).push(s);
       });
       const disponibles = (todas || [])
-        .filter(function (it) { return esEspecial || !salidasHoy[claveAgrupacionJs_(it.agrupacion)]; })
         .sort(function (a, b) { return a.agrupacion.localeCompare(b.agrupacion, 'es'); });
 
       if (!disponibles.length) {
@@ -4613,6 +4628,7 @@ function anadirRutaPlantilla_() {
         document.getElementById('modal-box').classList.toggle('medio', !!ya);
         btnConfirmar.textContent = ya ? 'Crear salida' : 'Guardar';
         if (!ya) {
+          Array.prototype.forEach.call(inputUbicacion.options, function (op) { op.disabled = false; });
           aviso.style.display = 'none';
           campoTiendas.style.display = 'none';
           resumen.style.display = 'none';
@@ -4621,7 +4637,20 @@ function anadirRutaPlantilla_() {
         }
         const nombresYa = ya.map(function (s) { return s.nombre; });
         aviso.style.display = '';
-        aviso.innerHTML = 'Ese día ya sale <b>' + escapeHtml(nombresYa.join(' y ')) + '</b>. Se creará <b>otra salida</b> de la misma agencia, solo para este conteo especial: tiene que cargar en <b>otra ubicación o a otra hora</b>.';
+        if (esEspecial) {
+          aviso.innerHTML = 'Ese día ya sale <b>' + escapeHtml(nombresYa.join(' y ')) + '</b>. Se creará <b>otra salida</b> de la misma agencia, solo para este conteo especial: tiene que cargar en <b>otra ubicación o a otra hora</b>.';
+        } else {
+          const usadas = ya.map(function (s) { return ubicacionSinHoraRuta_(s.nombre); }).filter(Boolean);
+          aviso.innerHTML = 'Ese día ya sale <b>' + escapeHtml(nombresYa.join(' y ')) + '</b>. Se creará <b>otra salida</b> de la misma agencia todos los ' +
+            escapeHtml(PLANTILLA_ESTADO.dia || '') + ': tiene que cargar en <b>otra ubicación</b>' +
+            (usadas.length ? ' (no en ' + escapeHtml(usadas.join(' ni ')) + ')' : '') + '. Las tiendas no se duplican: las que marques pasan a la nueva.';
+        }
+        // En un día normal no se puede elegir una ubicación que ya usa esa agencia.
+        Array.prototype.forEach.call(inputUbicacion.options, function (op) {
+          if (!op.value) return;
+          op.disabled = !esEspecial && ya.some(function (s) { return ubicacionSinHoraRuta_(s.nombre) === op.value.toUpperCase(); });
+        });
+        if (inputUbicacion.selectedOptions[0] && inputUbicacion.selectedOptions[0].disabled) inputUbicacion.value = '';
 
         // Tiendas de las salidas que ya hay (si hay varias, con su ubicación al lado).
         const tiendas = [];
@@ -4674,6 +4703,11 @@ function anadirRutaPlantilla_() {
         if (ya && ya.some(function (s) { return s.nombre === nombreCompleto; })) {
           mostrarToast('Ya hay una «' + nombreCompleto + '» este día: cambia la ubicación o la hora de carga', true);
           inputHora.focus();
+          return;
+        }
+        if (ya && !esEspecial && ya.some(function (s) { return ubicacionSinHoraRuta_(s.nombre) === ubicacionSinHoraRuta_(nombreCompleto); })) {
+          mostrarToast('Ese día ya sale «' + nombre + '» desde ' + inputUbicacion.value.trim() + ': la otra salida tiene que cargar en otra ubicación', true);
+          inputUbicacion.focus();
           return;
         }
         const pasar = ya ? tiendasSel.slice() : [];
