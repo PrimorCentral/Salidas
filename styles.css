@@ -3463,6 +3463,7 @@
   .carga-ficha-camion .datos { display: flex; gap: 22px; padding: 8px 12px; flex-wrap: wrap; }
   .carga-ficha-camion .datos .lbl { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft); }
   .carga-ficha-camion .datos b { font-size: 16px; color: var(--ink); }
+  .carga-ficha-camion .matricula.otra { border-top: 1px solid var(--line); }
   .carga-ficha-camion .obs { padding: 0 12px 9px; font-size: 13px; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
   .carga-ficha-camion .obs .lbl { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft); }
   .modal-lista-tabla tr.fila-subtotal-camion td { background: #f6f7f9; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); text-align: right; padding: 6px 10px; }
