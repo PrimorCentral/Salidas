@@ -3463,7 +3463,18 @@
   .carga-ficha-camion .datos { display: flex; gap: 22px; padding: 8px 12px; flex-wrap: wrap; }
   .carga-ficha-camion .datos .lbl { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft); }
   .carga-ficha-camion .datos b { font-size: 16px; color: var(--ink); }
-  .carga-ficha-camion .matricula.otra { border-top: 1px solid var(--line); }
+  /* Varias matrículas (sin repartir): cada camión en su tarjeta, bien separadas. */
+  .carga-ficha-camion .matriculas-varias { display: flex; flex-direction: column; gap: 8px; padding: 8px; background: #f3f5f9; }
+  .carga-ficha-camion .matriculas-varias .matricula { background: #fff; border: 1px solid #cfd6e3; border-left: 4px solid #1f3a5f; border-radius: 8px; }
+  .carga-ficha-camion .matriculas-varias .datos { padding: 4px 12px 8px; }
+  .carga-ficha-camion .matricula-cab {
+    display: flex; align-items: center; gap: 7px; padding: 7px 12px 0;
+    font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #1f3a5f;
+  }
+  .carga-ficha-camion .matricula-num {
+    width: 20px; height: 20px; border-radius: 50%; background: #1f3a5f; color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
+  }
   .carga-ficha-camion .obs { padding: 0 12px 9px; font-size: 13px; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
   .carga-ficha-camion .obs .lbl { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft); }
   .modal-lista-tabla tr.fila-subtotal-camion td { background: #f6f7f9; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); text-align: right; padding: 6px 10px; }

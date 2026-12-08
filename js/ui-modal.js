@@ -931,13 +931,17 @@ function fichasCamionesHtml_(camiones, paletsCamion) {
     return '<div class="carga-ficha-camion">' +
       '<div class="cab"><span>' + ICONO_CAMION_16_ + etiquetaCamion_(c, i, camiones.length) + '</span>' +
         '<span class="palets' + (pasado ? ' pasado' : '') + '">' + p + ' palets' + (pasado ? ' · más de ' + (MAX_PALETS_CAMION * todos.length) : '') + '</span></div>' +
+      // Con varias matrículas, cada camión en su propia tarjeta numerada.
+      (todos.length > 1 ? '<div class="matriculas-varias">' : '') +
       todos.map(function (m, j) {
-        return '<div class="matricula' + (j ? ' otra' : '') + '">' +
-          '<div class="datos"><div><span class="lbl">Matrícula' + (todos.length > 1 ? ' ' + (j + 1) : '') + '</span><b>' + escapeHtml(m.matricula || '—') + '</b></div>' +
+        return '<div class="matricula">' +
+          (todos.length > 1 ? '<div class="matricula-cab"><span class="matricula-num">' + (j + 1) + '</span>Camión ' + (j + 1) + '</div>' : '') +
+          '<div class="datos"><div><span class="lbl">Matrícula</span><b>' + escapeHtml(m.matricula || '—') + '</b></div>' +
             '<div><span class="lbl">Remolque</span><b>' + escapeHtml(m.remolque || '—') + '</b></div></div>' +
           (m.observacion ? '<div class="obs"><span class="lbl">Observación</span>' + escapeHtml(m.observacion) + '</div>' : '') +
         '</div>';
       }).join('') +
+      (todos.length > 1 ? '</div>' : '') +
     '</div>';
   }).join('') + '</div>';
 }
