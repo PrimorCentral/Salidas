@@ -1768,25 +1768,26 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         const ver = v[n.campo];
         const cam = !ver && seccion.cambiosVerif[n.campo];
         if (ver) return '<span class="verif-pastilla ok" title="' + escapeAttr(n.nave + ' verificado por ' + (ver.nombre || ver.usuario || '') + ' a las ' + (ver.hora || '')) + '">' + SVG_CHECK_VERIF_ + escapeHtml(n.etiqueta) + '</span>';
-        if (cam) return '<span class="verif-pastilla modificada" title="' + escapeAttr(textoCambiosVerif_(n, cam)) + '">' + SVG_AVISO_VERIF_ + escapeHtml(n.etiqueta) + '</span>';
+        if (cam) return '<button type="button" class="verif-pastilla modificada" data-campo="' + escapeAttr(n.campo) + '" title="' + escapeAttr(n.etiqueta + ': cambiado después de verificar. Pulsa para ver los cambios') + '">' + SVG_AVISO_VERIF_ + escapeHtml(n.etiqueta) + '<span class="ojo-cambios" aria-hidden="true">' + SVG_OJO_ + '</span></button>';
         return '<span class="verif-pastilla" title="' + escapeAttr(n.nave + ': sin verificar') + '">' + escapeHtml(n.etiqueta) + '</span>';
       }).join('');
     }
-    // Recuadro con el detalle de lo cambiado después de verificar.
-    let caja = panel.querySelector('.verif-cambios-caja');
-    const camposCambiados = NAVES_CONTEO.filter(function (n) { return !v[n.campo] && seccion.cambiosVerif[n.campo]; });
-    if (camposCambiados.length) {
-      if (!caja) {
-        caja = document.createElement('div');
-        caja.className = 'verif-cambios-caja';
-        header.insertAdjacentElement('afterend', caja);
-      }
-      caja.innerHTML = camposCambiados.map(function (n) {
-        return '<div class="verif-cambios-linea">' + SVG_AVISO_VERIF_ + '<span>' + escapeHtml(textoCambiosVerif_(n, seccion.cambiosVerif[n.campo])) + '</span></div>';
-      }).join('');
-    } else if (caja) {
-      caja.remove();
+    // Pastilla naranja (cambiado después de verificar): al pulsarla se abre
+    // una ventana con el detalle de lo cambiado. Ya no sale el recuadro
+    // amarillo debajo de la cabecera (si quedara uno de antes, se quita).
+    if (pastillas) {
+      pastillas.querySelectorAll('.verif-pastilla.modificada').forEach(function (btn) {
+        btn.onclick = function (e) {
+          e.stopPropagation();
+          const campo = btn.getAttribute('data-campo');
+          const cam = seccion.cambiosVerif[campo];
+          if (!cam) return;
+          mostrarModalCambiosVerif_(naveDeCampo_(campo), cam, parsearNombreAgrupacion(seccion.nombre).titulo, formatearFechaLarga(fecha));
+        };
+      });
     }
+    const caja = panel.querySelector('.verif-cambios-caja');
+    if (caja) caja.remove();
     tableWrap.querySelectorAll('thead th[data-campo]').forEach(function (th) {
       th.classList.toggle('th-verificada', !!v[th.getAttribute('data-campo')]);
     });
@@ -2551,6 +2552,46 @@ function textoCambiosVerif_(nave, cam) {
   return nave.etiqueta + ' estaba verificado' + (cam.verificadoPor ? ' por ' + cam.verificadoPor : '') + (cam.verificadoHora ? ' (' + cam.verificadoHora + ')' : '') +
     '. Después lo cambió ' + (cam.modificadoPor || 'alguien') + (cam.hora ? ' (' + cam.hora + ')' : '') +
     (lista.length ? ': ' + lista.join(' · ') : '') + '. Hay que volver a verificar.';
+}
+
+/** Ventana con lo cambiado en una columna después de verificarla (se abre
+ *  al pulsar la pastilla naranja 60 / PTA / CART. de la cabecera): quién
+ *  verificó y quién cambió, con su hora, y una tabla Tienda / Antes / Ahora. */
+function mostrarModalCambiosVerif_(nave, cam, agrupacion, fechaTexto) {
+  prepararModalCustom_('medio');
+  const custom = document.getElementById('modal-custom');
+  const unir = function (a, b) { return [a ? nombreLegible_(a) : '', b].filter(Boolean).join(' · '); };
+  const ficha = [['Verificó', unir(cam.verificadoPor, cam.verificadoHora)], ['Cambió', unir(cam.modificadoPor || 'alguien', cam.hora)]]
+    .filter(function (f) { return f[1]; });
+  const cambios = cam.cambios || [];
+  custom.innerHTML =
+    '<div class="candado-modal">' +
+      '<div class="candado-modal-cab">' +
+        '<span class="candado-modal-icono aviso">' + SVG_AVISO_VERIF_ + '</span>' +
+        '<span><span class="candado-modal-titulo">' + escapeHtml(nave.etiqueta) + ' cambiado después de verificar</span>' +
+        '<span class="candado-modal-sub">' + escapeHtml(agrupacion) + (fechaTexto ? ' · ' + escapeHtml(fechaTexto) : '') + '</span></span>' +
+      '</div>' +
+      (ficha.length
+        ? '<div class="candado-modal-ficha">' + ficha.map(function (f) {
+            return '<div class="candado-modal-fila"><span class="candado-modal-etq">' + escapeHtml(f[0]) + '</span><span class="candado-modal-val">' + escapeHtml(f[1]) + '</span></div>';
+          }).join('') + '</div>'
+        : '') +
+      (cambios.length
+        ? '<div class="cambios-verif-scroll"><table class="cambios-verif-tabla">' +
+            '<thead><tr><th>Tienda</th><th class="n">Antes</th><th></th><th class="n">Ahora</th></tr></thead><tbody>' +
+            cambios.map(function (c) {
+              return '<tr><td>' + escapeHtml(quitarCodigoTienda(quitarMarcadorNombre(c.tienda || ''))) + '</td>' +
+                '<td class="n antes">' + escapeHtml(numCambioVerif_(c.antes)) + '</td><td class="flecha">&#8594;</td>' +
+                '<td class="n ahora">' + escapeHtml(numCambioVerif_(c.despues)) + '</td></tr>';
+            }).join('') +
+          '</tbody></table></div>'
+        : '<div class="candado-modal-nota">El detalle de las tiendas cambiadas saldrá en cuanto se guarde el conteo.</div>') +
+      '<div class="candado-modal-nota">Hay que volver a verificar la columna ' + escapeHtml(nave.etiqueta) + '.</div>' +
+    '</div>';
+  const actions = document.getElementById('modal-actions');
+  actions.innerHTML = '<button class="modal-confirm" id="modal-confirm-btn">Entendido</button>';
+  document.getElementById('modal-overlay').style.display = 'flex';
+  document.getElementById('modal-confirm-btn').onclick = cerrarModal;
 }
 
 const SVG_CANDADO_NAVE_ = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
