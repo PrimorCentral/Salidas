@@ -707,6 +707,13 @@ function etiquetaCambioConteo_(cambio) {
  * ASIGNADO» y las cerradas, al final (igual que en el email a la agencia). */
 /** Máximo de palets que puede llevar un camión (no hay camiones más grandes). */
 const MAX_PALETS_CAMION = 33;
+/** Campo «Observación» de cada camión (modales de matrícula y de ajustar
+ *  carga): texto libre, opcional, máx. 120 caracteres. Solo se ve en la app. */
+function htmlCampoObsCamion_(k, valor) {
+  return '<label class="modal-camion-campo obs"><span>Observación</span><input type="text" class="cam-obs" data-k="' + k + '" maxlength="120" autocomplete="off" placeholder="Observación (opcional)" value="' + escapeHtml(valor || '') + '"></label>';
+}
+function limpiarObsCamion_(t) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 120); }
+
 function camionesValidos_(camiones) {
   return Array.isArray(camiones) ? camiones.filter(function (c) { return c && c.matricula; }) : [];
 }
@@ -890,6 +897,7 @@ function fichasCamionesHtml_(camiones, paletsCamion) {
         '<span class="palets' + (pasado ? ' pasado' : '') + '">' + p + ' palets' + (pasado ? ' · más de ' + MAX_PALETS_CAMION : '') + '</span></div>' +
       '<div class="datos"><div><span class="lbl">Matrícula</span><b>' + escapeHtml(c.matricula || '—') + '</b></div>' +
         '<div><span class="lbl">Remolque</span><b>' + escapeHtml(c.remolque || '—') + '</b></div></div>' +
+      (c.observacion ? '<div class="obs"><span class="lbl">Observación</span>' + escapeHtml(c.observacion) + '</div>' : '') +
     '</div>';
   }).join('') + '</div>';
 }
@@ -985,8 +993,8 @@ function mostrarModalMatriculasDefinitivo(datos) {
   const custom = prepararModalCarga_();
   document.getElementById('modal-box').classList.remove('ancho');
   document.getElementById('modal-box').classList.add('medio');
-  const actuales = (Array.isArray(datos.camiones) && datos.camiones.length) ? datos.camiones : [{ matricula: '', remolque: '' }];
-  const lista = actuales.map(function (c) { return { matricula: (c && c.matricula) || '', remolque: (c && c.remolque) || '' }; });
+  const actuales = (Array.isArray(datos.camiones) && datos.camiones.length) ? datos.camiones : [{ matricula: '', remolque: '', observacion: '' }];
+  const lista = actuales.map(function (c) { return { matricula: (c && c.matricula) || '', remolque: (c && c.remolque) || '', observacion: (c && c.observacion) || '' }; });
   function normalizar(t) {
     return String(t || '').toUpperCase().replace(/[^A-Z0-9 -]/g, '').replace(/\s+/g, ' ').replace(/^\s+/, '').slice(0, 15);
   }
@@ -1007,6 +1015,7 @@ function mostrarModalMatriculasDefinitivo(datos) {
           '<span class="modal-camion-num">' + (k + 1) + '</span>' +
           '<label class="modal-camion-campo"><span>Matrícula</span><input type="text" class="cam-matricula" data-k="' + k + '" maxlength="15" autocomplete="off" placeholder="Matrícula" value="' + escapeHtml(c.matricula) + '"></label>' +
           '<label class="modal-camion-campo"><span>Remolque</span><input type="text" class="cam-remolque" data-k="' + k + '" maxlength="15" autocomplete="off" placeholder="Remolque" value="' + escapeHtml(c.remolque) + '"></label>' +
+          htmlCampoObsCamion_(k, c.observacion) +
         '</div>';
       }).join('') +
     '</div><div class="modal-camiones-aviso"></div></div>';
@@ -1027,6 +1036,9 @@ function mostrarModalMatriculasDefinitivo(datos) {
       inp.classList.remove('pasado');
     };
   });
+  custom.querySelectorAll('input.cam-obs').forEach(function (inp) {
+    inp.oninput = function () { lista[Number(inp.getAttribute('data-k'))].observacion = inp.value; };
+  });
   document.getElementById('modal-cancel-btn').onclick = function () {
     if (datos.onCancelar) datos.onCancelar(); else cerrarModal();
   };
@@ -1035,6 +1047,7 @@ function mostrarModalMatriculasDefinitivo(datos) {
     for (let k = 0; k < lista.length; k++) {
       lista[k].matricula = lista[k].matricula.trim();
       lista[k].remolque = lista[k].remolque.trim();
+      lista[k].observacion = limpiarObsCamion_(lista[k].observacion);
       if (!lista[k].matricula) {
         const inp = custom.querySelector('input.cam-matricula[data-k="' + k + '"]');
         if (inp) { inp.classList.add('pasado'); inp.focus(); }
@@ -1092,7 +1105,7 @@ function mostrarModalAjustarCarga(datos) {
   // repartida entre varios (reparto[i] = palets en cada camión).
   const DIVIDIR = -2;
   const guardados = camionesValidos_(datos.camiones);
-  const camiones = guardados.map(function (c) { return { matricula: c.matricula || '', remolque: c.remolque || '' }; });
+  const camiones = guardados.map(function (c) { return { matricula: c.matricula || '', remolque: c.remolque || '', observacion: c.observacion || '' }; });
   const reparto = filasDatos.map(function (f) { return f.cerrada ? null : repartoTienda_(guardados, f.nombre); });
   const asignacion = filasDatos.map(function (f, i) {
     if (f.cerrada) return -1;
@@ -1275,6 +1288,7 @@ function mostrarModalAjustarCarga(datos) {
         '<label class="modal-camion-campo"><span>Remolque</span><input type="text" class="cam-remolque" data-k="' + k + '" maxlength="15" autocomplete="off" placeholder="Remolque" value="' + escapeHtml(c.remolque) + '"></label>' +
         '<span class="modal-camion-total" data-t="' + k + '"></span>' +
         '<button type="button" class="modal-camion-quitar" data-k="' + k + '" aria-label="Quitar camión ' + (k + 1) + '" title="Quitar camión">×</button>' +
+        htmlCampoObsCamion_(k, c.observacion) +
       '</div>';
     }).join('');
     listaCamiones.querySelectorAll('input.cam-matricula, input.cam-remolque').forEach(function (inp) {
@@ -1287,6 +1301,9 @@ function mostrarModalAjustarCarga(datos) {
         else camiones[k].remolque = limpio;
         refrescar();
       };
+    });
+    listaCamiones.querySelectorAll('input.cam-obs').forEach(function (inp) {
+      inp.oninput = function () { camiones[Number(inp.getAttribute('data-k'))].observacion = inp.value; };
     });
     listaCamiones.querySelectorAll('.modal-camion-quitar').forEach(function (b) {
       b.onclick = function () { quitarCamion(Number(b.getAttribute('data-k'))); };
@@ -1349,7 +1366,7 @@ function mostrarModalAjustarCarga(datos) {
     if (camiones.length >= 10) return;
     // Al pasar de 1 a 2 camiones, las tiendas se quedan en el camión 1.
     if (camiones.length === 1) filasDatos.forEach(function (f, i) { if (!f.cerrada) asignacion[i] = 0; });
-    camiones.push({ matricula: '', remolque: '' });
+    camiones.push({ matricula: '', remolque: '', observacion: '' });
     reparto.forEach(function (r) { if (r) r.push(0); });
     pintarCamiones();
     refrescar();
@@ -1545,6 +1562,7 @@ function mostrarModalAjustarCarga(datos) {
       return {
         matricula: c.matricula.trim(),
         remolque: c.remolque.trim(),
+        observacion: limpiarObsCamion_(c.observacion),
         tiendas: filasDatos.filter(function (f, i) { return camionDeFila(i) === k; }).map(function (f) { return f.nombre; }),
         parciales: parciales
       };
