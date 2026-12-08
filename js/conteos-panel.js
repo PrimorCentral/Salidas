@@ -101,16 +101,17 @@ function pararAjusteCarga_() {
   clearInterval(a.vigia);
   llamarApi_('terminarAjusteCarga', [a.dia, a.nombre, a.fecha]).catch(function () {});
 }
-/** Otra persona ya tiene abierta la ventana de ajustar esta carga. */
-function mostrarAvisoAjusteCargaOcupado_(nombreAgrupacion, res) {
+/** Otra persona ya tiene abierta la ventana de ajustar esta carga.
+ *  texto (opcional): mensaje completo en lugar del de siempre. */
+function mostrarAvisoAjusteCargaOcupado_(nombreAgrupacion, res, texto) {
   const box = document.getElementById('modal-box');
   box.classList.remove('ancho', 'peligro', 'usuario-form', 'gestor-obs');
   box.classList.add('medio');
   document.getElementById('modal-title').style.display = '';
   document.getElementById('modal-title').textContent = 'Ya están ajustando esta carga';
   document.getElementById('modal-text').style.display = 'block';
-  document.getElementById('modal-text').textContent = nombreLegible_(res.por || 'Otra persona') + ' está ajustando la carga de ' +
-    parsearNombreAgrupacion(nombreAgrupacion).titulo + (res.desde ? ' desde las ' + res.desde : '') + '. Cuando termine podrás abrirla tú.';
+  document.getElementById('modal-text').textContent = texto || (nombreLegible_(res.por || 'Otra persona') + ' está ajustando la carga de ' +
+    parsearNombreAgrupacion(nombreAgrupacion).titulo + (res.desde ? ' desde las ' + res.desde : '') + '. Cuando termine podrás abrirla tú.');
   document.getElementById('modal-textarea').style.display = 'none';
   const custom = document.getElementById('modal-custom');
   custom.style.display = 'none';
@@ -1027,6 +1028,16 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   // Matrícula/remolque sin ajustar la carga (o con el definitivo ya
   // enviado). Al guardar o cancelar se vuelve a la lista de carga.
   function abrirMatriculas_(camiones, tipo) {
+    // Mientras otra persona ajusta la carga no se tocan las matrículas: al
+    // guardar su ajuste se quedarían las que tenía ella y se perderían
+    // estas. El servidor también lo comprueba al guardar.
+    if (ajusteAjeno_()) {
+      const aj = seccion.ajusteEnCurso;
+      mostrarAvisoAjusteCargaOcupado_(seccion.nombre, aj, nombreLegible_(aj.por || 'Otra persona') + ' está ajustando la carga de ' +
+        parsearNombreAgrupacion(seccion.nombre).titulo + (aj.desde ? ' desde las ' + aj.desde : '') +
+        '. No se pueden poner ni cambiar matrículas hasta que termine.');
+      return;
+    }
     mostrarModalMatriculasDefinitivo({
       titulo: parsearNombreAgrupacion(seccion.nombre).titulo,
       fechaTexto: formatearFechaLarga(fecha),
@@ -1048,7 +1059,9 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
           })
           .catch(function (err) {
             cerrarModal();
-            if (err && /permiso/i.test(err.message || '')) mostrarModalSinPermiso();
+            const msg = (err && err.message) || '';
+            if (/permiso/i.test(msg)) mostrarModalSinPermiso();
+            else if (/está ajustando la carga/i.test(msg)) mostrarAvisoAjusteCargaOcupado_(seccion.nombre, {}, msg);
             else mostrarErrorServidor(err);
           });
       }
