@@ -224,6 +224,13 @@ const SUPABASE_ACCIONES_ = {
     // (get_resumen_inicio y _v2) se dejan intactas en Supabase.
     return llamarRpcSupabase_('get_resumen_inicio_v3', {});
   },
+  // Naves que ve cada usuario en Inicio (se guarda en su usuario).
+  getNavesInicio: function () {
+    return llamarRpcSupabase_('get_naves_inicio', {});
+  },
+  guardarNavesInicio: function (args) {
+    return llamarRpcSupabase_('guardar_naves_inicio', { p_naves: args[0] });
+  },
   // -- Supabase: Configuración agencias (Config_Agrupaciones) --
   getAgrupacionesConfig: function () {
     return llamarRpcSupabase_('get_agrupaciones_config', {});

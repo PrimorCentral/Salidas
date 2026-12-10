@@ -710,7 +710,7 @@
   .inicio-tc-col { display: flex; align-items: center; justify-content: center; }
   /* Inicio en 3 columnas por nave (GAITE | PTA | CARTAMA) dentro de cada
      tarjeta; AMBAS NAVES debajo a todo el ancho. */
-  .inicio-naves3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 6px; }
+  .inicio-naves3 { display: grid; grid-template-columns: repeat(var(--naves-cols, 3), minmax(0, 1fr)); gap: 10px; padding-top: 6px; }
   .inicio-nave-col { min-width: 0; border: 1px solid var(--line); border-top: 3px solid var(--nave-c); border-radius: 8px; padding: 0 6px 4px; }
   .inicio-nave-titulo {
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -738,6 +738,36 @@
   .inicio-nave-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .inicio-nave-ancha { flex: 0 0 auto; max-height: 34%; }
   .inicio-nave-ancha .inicio-nave-lista { align-content: start; }
+  .inicio-tabla-naves.solo-ambas .inicio-nave-ancha { max-height: none; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 6px; }
+  /* Botón «Naves» de la cabecera de cada tarjeta y su desplegable. */
+  .inicio-btn-naves {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 24px; min-width: 26px; padding: 0 6px; align-self: center; flex-shrink: 0;
+    border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--navy);
+    font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  /* Para que el botón de naves quepa en la línea del título: la fecha
+     cede si falta sitio. */
+  .inicio-card-header:has(.inicio-btn-naves) { flex-wrap: nowrap; }
+  .inicio-card-header:has(.inicio-btn-naves) .inicio-card-fecha { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inicio-card-header:has(.inicio-btn-naves) h2 { flex-shrink: 0; }
+  .inicio-card-header:has(.inicio-btn-naves) .inicio-contadores { flex-wrap: nowrap; }
+  .inicio-btn-naves:hover { background: #f2f4f8; }
+  .inicio-btn-naves.personalizada { border-color: var(--prevision); color: var(--prevision); background: #e6eefb; }
+  .inicio-btn-naves b { font-weight: 800; }
+  .inicio-selector-naves {
+    position: absolute; z-index: 3000; min-width: 190px; background: #fff; border-radius: 10px;
+    border: 1px solid var(--line); box-shadow: 0 16px 34px -14px rgba(10,18,32,.45); padding: 8px;
+  }
+  .isn-titulo { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); padding: 2px 6px 6px; }
+  .isn-op { display: flex; align-items: center; gap: 8px; padding: 7px 6px; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 800; letter-spacing: .04em; color: var(--nave-c); }
+  .isn-op:hover { background: var(--nave-bg); }
+  .isn-op input { width: 15px; height: 15px; margin: 0; accent-color: var(--nave-c); cursor: pointer; }
+  .isn-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--nave-c); }
+  .isn-gaite   { --nave-c: #1d4ed8; --nave-bg: #eaf1fd; }
+  .isn-pta     { --nave-c: #b45309; --nave-bg: #fdf3e4; }
+  .isn-cartama { --nave-c: #047857; --nave-bg: #e8f6ef; }
+  .isn-ambas   { --nave-c: #6d28d9; --nave-bg: #f1ebfd; }
+  .isn-pie { font-size: 10px; color: var(--ink-soft); padding: 6px 6px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
   .inicio-nave-vacia { padding: 10px 0; text-align: center; font-size: 11px; color: var(--ink-soft); }
   .inicio-nf { padding: 5px 2px 4px; border-bottom: 1px solid var(--line); }
   .inicio-nf:last-child { border-bottom: none; }
@@ -6147,4 +6177,6 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
   .inicio-nave-ancha { max-height: none; }
   .inicio-nave-ancha-filas { grid-template-columns: 1fr; }
   .inicio-nave-ancha-cab .inicio-nf-cab:not(:first-child) { display: none; }
+  .inicio-card-header:has(.inicio-btn-naves) { flex-wrap: wrap; }
+  .inicio-card-header:has(.inicio-btn-naves) .inicio-contadores { flex-wrap: wrap; }
 }

@@ -35,6 +35,7 @@ function cambiarVista(vista, seccion) {
   if (typeof plInterceptarSalida_ === 'function' &&
       plInterceptarSalida_(function () { cambiarVista(vista, seccion); }, vista, seccion)) return;
   quitarCargaInicio_(); // por si quedaba abierta la carga desde Inicio
+  if (typeof cerrarSelectorNavesInicio_ === 'function') cerrarSelectorNavesInicio_();
   // Al salir de la Hoja de notas se suelta el bloqueo de edición (si lo había).
   if (ESTADO.vista === 'almacen' && typeof hnSalirEdicion_ === 'function') hnSalirEdicion_();
   ESTADO.vista = vista;
@@ -146,8 +147,9 @@ function renderVistaInicio() {
     '</div>';
   vincularBotonInstalar_();
 
-  llamarApi_('resumenInicio', [])
-    .then(function (resumen) {
+  Promise.all([llamarApi_('resumenInicio', []), cargarNavesInicio_()])
+    .then(function (res) {
+      const resumen = res[0];
       const cont = document.getElementById('inicio-cols2');
       if (!cont) return; // el usuario ya ha cambiado de vista
       pintarTarjetasInicio_(cont, resumen);
@@ -181,6 +183,9 @@ function pintarTarjetasInicio_(cont, resumen) {
     btn.onclick = function () {
       abrirCargaDesdeInicio_(btn.getAttribute('data-fecha'), btn.getAttribute('data-ruta'));
     };
+  });
+  cont.querySelectorAll('[data-config-naves]').forEach(function (btn) {
+    btn.onclick = function (ev) { ev.stopPropagation(); abrirSelectorNavesInicio_(btn); };
   });
   // Contadores de la cabecera: pulsar uno deja solo esas rutas; pulsar el
   // que ya está elegido (o su ✕) vuelve a todas.
@@ -298,7 +303,9 @@ function htmlTarjetaInicioError_(titulo) {
  *  totalRutas, enviadas, enProgreso, pendientes }. */
 function htmlTarjetaInicio_(titulo, datos, tipo) {
   datos = datos || {};
-  const todas = datos.rutas || [];
+  // Solo las rutas de las naves que este usuario ha elegido ver (los
+  // contadores de arriba cuentan también solo esas).
+  const todas = (datos.rutas || []).filter(function (r) { return naveVisibleInicio_(naveDeRutaInicio_(r.nombre)); });
   const subtitulo = datos.fecha ? formatearFechaLarga(datos.fecha) : '';
   // Contadores por estado (solo los que hay ese día).
   const cuenta = {};
@@ -331,7 +338,8 @@ function htmlTarjetaInicio_(titulo, datos, tipo) {
       '<div class="inicio-card-header">' +
         '<h2>' + escapeHtml(titulo) + '</h2>' +
         contadores +
-        (subtitulo ? '<span class="inicio-card-fecha">' + escapeHtml(subtitulo) + '</span>' : '') +
+        (subtitulo ? '<span class="inicio-card-fecha" title="' + escapeAttr(subtitulo) + '">' + escapeHtml(fechaCortaInicio_(datos.fecha)) + '</span>' : '') +
+        htmlBotonNavesInicio_() +
       '</div>' +
       cuerpo +
     '</div>'
@@ -364,7 +372,8 @@ function htmlCabColumnasInicio_() {
 function htmlRutasPorNaveInicio_(rutas, fecha) {
   const g = {};
   rutas.forEach(function (r) { const n = naveDeRutaInicio_(r.nombre); (g[n] = g[n] || []).push(r); });
-  const cols = INICIO_NAVES_.map(function (n) {
+  const visibles = INICIO_NAVES_.filter(function (n) { return naveVisibleInicio_(n.clave); });
+  const cols = visibles.map(function (n) {
     const lista = g[n.clave] || [];
     return (
       '<div class="inicio-nave-col inicio-nave-' + n.clave.toLowerCase() + '">' +
@@ -380,7 +389,7 @@ function htmlRutasPorNaveInicio_(rutas, fecha) {
       '</div>'
     );
   }).join('');
-  const resto = (g.AMBAS || []).concat(g.OTRAS || []);
+  const resto = naveVisibleInicio_('AMBAS') ? (g.AMBAS || []).concat(g.OTRAS || []) : [];
   const ambas = resto.length
     ? '<div class="inicio-nave-col inicio-nave-ambas inicio-nave-ancha">' +
         '<div class="inicio-nave-titulo"><span class="inicio-nave-nombre">AMBAS NAVES</span>' + htmlTotalNaveInicio_(resto.length) + '</div>' +
@@ -392,8 +401,99 @@ function htmlRutasPorNaveInicio_(rutas, fecha) {
         '</div>' +
       '</div>'
     : '';
-  return '<div class="inicio-tabla-conteo inicio-tabla-naves"><div class="inicio-naves3">' + cols + '</div>' + ambas + '</div>';
+  return '<div class="inicio-tabla-conteo inicio-tabla-naves' + (visibles.length ? '' : ' solo-ambas') + '">' +
+    (visibles.length ? '<div class="inicio-naves3" style="--naves-cols:' + visibles.length + '">' + cols + '</div>' : '') +
+    ambas + '</div>';
 }
+/** "2026-12-10" -> "Jueves, 10/12/2026" (corta, para que quepa el botón
+ *  de naves en la línea del título; la larga sale al pasar el ratón). */
+function fechaCortaInicio_(fecha) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha || '');
+  if (!m) return fecha || '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  const dia = DIAS_SEMANA_ES[d.getDay()];
+  return dia.charAt(0).toUpperCase() + dia.slice(1) + ', ' + m[3] + '/' + m[2] + '/' + m[1];
+}
+
+/* ---------------- NAVES QUE VE CADA USUARIO EN INICIO ----------------
+ * Cada usuario elige con el botón «Naves» qué naves ve en Inicio. Se
+ * guarda en su usuario (Supabase: usuarios.inicio_naves), así le sale
+ * igual en cualquier PC o móvil. null = todas (lo de siempre). Si el
+ * servidor todavía no tiene la función, se ven todas y ya está. */
+const INICIO_NAVES_TODAS_ = ['GAITE', 'PTA', 'CARTAMA', 'AMBAS'];
+const INICIO_NAVES_ETIQUETA_ = { GAITE: 'GAITE', PTA: 'PTA', CARTAMA: 'CARTAMA', AMBAS: 'AMBAS NAVES' };
+let INICIO_NAVES_VISIBLES_ = null;   // null = todas
+let INICIO_NAVES_DE_USUARIO_ = null; // usuario al que pertenece lo cargado
+function cargarNavesInicio_() {
+  if (INICIO_NAVES_DE_USUARIO_ === SESSION_USUARIO) return Promise.resolve();
+  return llamarApi_('getNavesInicio', [])
+    .then(function (r) {
+      const n = r && Array.isArray(r.naves) ? r.naves.filter(function (x) { return INICIO_NAVES_TODAS_.indexOf(x) !== -1; }) : null;
+      INICIO_NAVES_VISIBLES_ = n && n.length ? n : null;
+      INICIO_NAVES_DE_USUARIO_ = SESSION_USUARIO;
+    })
+    .catch(function () { INICIO_NAVES_VISIBLES_ = null; });
+}
+function naveVisibleInicio_(clave) {
+  if (!INICIO_NAVES_VISIBLES_) return true;
+  if (clave === 'OTRAS') clave = 'AMBAS';
+  return INICIO_NAVES_VISIBLES_.indexOf(clave) !== -1;
+}
+function htmlBotonNavesInicio_() {
+  const n = INICIO_NAVES_VISIBLES_ ? INICIO_NAVES_VISIBLES_.length : INICIO_NAVES_TODAS_.length;
+  const personalizada = !!INICIO_NAVES_VISIBLES_;
+  return '<button type="button" class="inicio-btn-naves' + (personalizada ? ' personalizada' : '') + '" data-config-naves title="Elegir qué naves ver en Inicio" aria-label="Elegir naves">' +
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' +
+      '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>' +
+      '<circle cx="9" cy="6" r="2.2" fill="currentColor"/><circle cx="15" cy="12" r="2.2" fill="currentColor"/><circle cx="7" cy="18" r="2.2" fill="currentColor"/></svg>' +
+    (personalizada ? '<b>' + n + '/4</b>' : '') +
+  '</button>';
+}
+function cerrarSelectorNavesInicio_() {
+  const p = document.getElementById('inicio-selector-naves');
+  if (p) p.remove();
+  document.removeEventListener('mousedown', cerrarSelectorNavesFuera_, true);
+}
+function cerrarSelectorNavesFuera_(ev) {
+  const p = document.getElementById('inicio-selector-naves');
+  if (p && !p.contains(ev.target) && !ev.target.closest('[data-config-naves]')) cerrarSelectorNavesInicio_();
+}
+function abrirSelectorNavesInicio_(btn) {
+  if (document.getElementById('inicio-selector-naves')) { cerrarSelectorNavesInicio_(); return; }
+  const marcadas = INICIO_NAVES_VISIBLES_ || INICIO_NAVES_TODAS_.slice();
+  const p = document.createElement('div');
+  p.id = 'inicio-selector-naves';
+  p.className = 'inicio-selector-naves';
+  p.innerHTML =
+    '<div class="isn-titulo">Naves que quieres ver</div>' +
+    INICIO_NAVES_TODAS_.map(function (c) {
+      return '<label class="isn-op isn-' + c.toLowerCase() + '"><input type="checkbox" value="' + c + '"' + (marcadas.indexOf(c) !== -1 ? ' checked' : '') + '>' +
+        '<span class="isn-punto"></span>' + INICIO_NAVES_ETIQUETA_[c] + '</label>';
+    }).join('') +
+    '<div class="isn-pie">Se guarda en tu usuario</div>';
+  document.body.appendChild(p);
+  const r = btn.getBoundingClientRect();
+  p.style.top = (r.bottom + window.scrollY + 6) + 'px';
+  p.style.left = Math.max(8, Math.min(r.right - p.offsetWidth, window.innerWidth - p.offsetWidth - 8)) + 'px';
+  p.querySelectorAll('input').forEach(function (inp) {
+    inp.onchange = function () {
+      const sel = Array.prototype.filter.call(p.querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+      if (!sel.length) { inp.checked = true; mostrarToast('Tienes que dejar al menos una nave marcada', true); return; }
+      const anterior = INICIO_NAVES_VISIBLES_;
+      INICIO_NAVES_VISIBLES_ = sel.length === INICIO_NAVES_TODAS_.length ? null : sel;
+      const cont = document.getElementById('inicio-cols2');
+      if (cont && INICIO_ULTIMO_RESUMEN_) pintarTarjetasInicio_(cont, INICIO_ULTIMO_RESUMEN_);
+      llamarApi_('guardarNavesInicio', [sel]).catch(function (err) {
+        INICIO_NAVES_VISIBLES_ = anterior;
+        if (cont && INICIO_ULTIMO_RESUMEN_) pintarTarjetasInicio_(cont, INICIO_ULTIMO_RESUMEN_);
+        cerrarSelectorNavesInicio_();
+        mostrarErrorServidor(err);
+      });
+    };
+  });
+  setTimeout(function () { document.addEventListener('mousedown', cerrarSelectorNavesFuera_, true); }, 0);
+}
+
 /** Fila compacta para las columnas de nave: el nombre (con la hora debajo,
  *  sin repetir la nave), los 3 checks y la pastilla de estado corta. */
 function htmlFilaNaveInicio_(ruta, fecha) {
