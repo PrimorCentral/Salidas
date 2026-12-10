@@ -152,6 +152,7 @@ function renderVistaInicio() {
       const resumen = res[0];
       const cont = document.getElementById('inicio-cols2');
       if (!cont) return; // el usuario ya ha cambiado de vista
+      if (!INICIO_CONFIGURADO_) { INICIO_ULTIMO_RESUMEN_ = resumen; pintarBienvenidaInicio_(cont); return; }
       pintarTarjetasInicio_(cont, resumen);
     })
     .catch(function (err) {
@@ -206,7 +207,7 @@ function refrescarInicioEnSilencio_() {
   llamarApi_('resumenInicio', [])
     .then(function (resumen) {
       const cont = document.getElementById('inicio-cols2');
-      if (!cont || ESTADO.vista !== 'inicio') return;
+      if (!cont || ESTADO.vista !== 'inicio' || !INICIO_CONFIGURADO_) return;
       pintarTarjetasInicio_(cont, resumen);
     })
     .catch(function () { /* si falla, se queda lo que había */ });
@@ -424,15 +425,19 @@ const INICIO_NAVES_TODAS_ = ['GAITE', 'PTA', 'CARTAMA', 'AMBAS'];
 const INICIO_NAVES_ETIQUETA_ = { GAITE: 'GAITE', PTA: 'PTA', CARTAMA: 'CARTAMA', AMBAS: 'AMBAS NAVES' };
 let INICIO_NAVES_VISIBLES_ = null;   // null = todas
 let INICIO_NAVES_DE_USUARIO_ = null; // usuario al que pertenece lo cargado
+let INICIO_CONFIGURADO_ = true;      // false = primera vez: sale la bienvenida
 function cargarNavesInicio_() {
   if (INICIO_NAVES_DE_USUARIO_ === SESSION_USUARIO) return Promise.resolve();
   return llamarApi_('getNavesInicio', [])
     .then(function (r) {
       const n = r && Array.isArray(r.naves) ? r.naves.filter(function (x) { return INICIO_NAVES_TODAS_.indexOf(x) !== -1; }) : null;
       INICIO_NAVES_VISIBLES_ = n && n.length ? n : null;
+      INICIO_CONFIGURADO_ = !(r && r.configurado === false);
       INICIO_NAVES_DE_USUARIO_ = SESSION_USUARIO;
     })
-    .catch(function () { INICIO_NAVES_VISIBLES_ = null; });
+    // Si falla (o el servidor aún no tiene la función): todas las naves y
+    // sin bienvenida, como siempre.
+    .catch(function () { INICIO_NAVES_VISIBLES_ = null; INICIO_CONFIGURADO_ = true; });
 }
 function naveVisibleInicio_(clave) {
   if (!INICIO_NAVES_VISIBLES_) return true;
@@ -492,6 +497,79 @@ function abrirSelectorNavesInicio_(btn) {
     };
   });
   setTimeout(function () { document.addEventListener('mousedown', cerrarSelectorNavesFuera_, true); }, 0);
+}
+
+/* ---------------- BIENVENIDA (PRIMERA VEZ EN INICIO) ----------------
+ * La primera vez que un usuario entra en Inicio, en vez de las tarjetas
+ * sale una bienvenida: «Usar la pantalla por defecto» (todas las naves) o
+ * «Personalizar» (elegir qué naves ver). Al elegir se guarda en su usuario
+ * y ya no vuelve a salir; luego se puede cambiar con el botón de naves. */
+function nombreBonitoInicio_() {
+  const n = String(SESSION_NOMBRE || '').trim().toLowerCase();
+  return n ? n.replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); }) : '';
+}
+const INICIO_SVG_PANEL_ =
+  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>' +
+  '<rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>';
+function pintarBienvenidaInicio_(cont, paso) {
+  const nombre = nombreBonitoInicio_();
+  let html;
+  if (paso !== 'personalizar') {
+    html =
+      '<div class="inicio-bienvenida-icono">' + INICIO_SVG_PANEL_ + '</div>' +
+      '<h2>¡Bienvenido' + (nombre ? ', ' + escapeHtml(nombre) : '') + '!</h2>' +
+      '<p>Esta es tu pantalla de Inicio: el estado del conteo de hoy y de mañana, con las rutas separadas por nave.<br>' +
+      '¿Quieres verla tal cual o prefieres elegir qué naves ver?</p>' +
+      '<div class="inicio-bienvenida-botones">' +
+        '<button type="button" class="ib-btn ib-btn-primario" data-ib="defecto">' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' +
+          'Usar la pantalla por defecto</button>' +
+        '<button type="button" class="ib-btn" data-ib="personalizar">' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>' +
+          'Personalizar</button>' +
+      '</div>';
+  } else {
+    const marcadas = INICIO_NAVES_VISIBLES_ || INICIO_NAVES_TODAS_;
+    html =
+      '<div class="inicio-bienvenida-icono">' + INICIO_SVG_PANEL_ + '</div>' +
+      '<h2>¿Qué naves quieres ver?</h2>' +
+      '<p>Marca las naves que te interesan. Podrás cambiarlo cuando quieras con el botón de naves de cada tarjeta.</p>' +
+      '<div class="ib-naves">' +
+        INICIO_NAVES_TODAS_.map(function (c) {
+          return '<label class="ib-nave isn-' + c.toLowerCase() + '"><input type="checkbox" value="' + c + '"' + (marcadas.indexOf(c) !== -1 ? ' checked' : '') + '>' +
+            '<span class="isn-punto"></span>' + INICIO_NAVES_ETIQUETA_[c] + '</label>';
+        }).join('') +
+      '</div>' +
+      '<div class="inicio-bienvenida-botones">' +
+        '<button type="button" class="ib-btn" data-ib="volver">Volver</button>' +
+        '<button type="button" class="ib-btn ib-btn-primario" data-ib="guardar">' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' +
+          'Guardar y empezar</button>' +
+      '</div>';
+  }
+  cont.innerHTML = '<div class="inicio-bienvenida">' + html + '</div>';
+  const guardar = function (sel, btn) {
+    btn.disabled = true;
+    llamarApi_('guardarNavesInicio', [sel])
+      .then(function () {
+        INICIO_NAVES_VISIBLES_ = sel.length === INICIO_NAVES_TODAS_.length ? null : sel;
+        INICIO_CONFIGURADO_ = true;
+        if (document.getElementById('inicio-cols2') === cont) pintarTarjetasInicio_(cont, INICIO_ULTIMO_RESUMEN_);
+      })
+      .catch(function (err) { btn.disabled = false; mostrarErrorServidor(err); });
+  };
+  cont.querySelectorAll('[data-ib]').forEach(function (btn) {
+    btn.onclick = function () {
+      const accion = btn.getAttribute('data-ib');
+      if (accion === 'personalizar') return pintarBienvenidaInicio_(cont, 'personalizar');
+      if (accion === 'volver') return pintarBienvenidaInicio_(cont);
+      if (accion === 'defecto') return guardar(INICIO_NAVES_TODAS_.slice(), btn);
+      const sel = Array.prototype.filter.call(cont.querySelectorAll('.ib-naves input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+      if (!sel.length) { mostrarToast('Tienes que dejar al menos una nave marcada', true); return; }
+      guardar(sel, btn);
+    };
+  });
 }
 
 /** Fila compacta para las columnas de nave: el nombre (con la hora debajo,

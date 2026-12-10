@@ -768,6 +768,34 @@
   .isn-cartama { --nave-c: #047857; --nave-bg: #e8f6ef; }
   .isn-ambas   { --nave-c: #6d28d9; --nave-bg: #f1ebfd; }
   .isn-pie { font-size: 10px; color: var(--ink-soft); padding: 6px 6px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+  /* Bienvenida de Inicio (primera vez). Ocupa las dos columnas. */
+  .inicio-bienvenida {
+    grid-column: 1 / -1; background: var(--panel); border-radius: var(--radius);
+    box-shadow: 0 14px 30px -18px rgba(10,18,32,.5); padding: 44px 24px 40px; text-align: center;
+  }
+  .inicio-bienvenida-icono {
+    width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    background: #e3eefa; color: var(--prevision);
+  }
+  .inicio-bienvenida h2 { margin: 0 0 10px; font-size: 19px; color: var(--navy); }
+  .inicio-bienvenida p { margin: 0 auto 22px; max-width: 520px; font-size: 13.5px; line-height: 1.55; color: var(--ink-soft); }
+  .inicio-bienvenida-botones { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .ib-btn {
+    display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 8px;
+    border: 1px solid #b9c4d6; background: #fff; color: var(--navy); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .ib-btn:hover { background: #f2f4f8; }
+  .ib-btn-primario { background: var(--prevision); border-color: var(--prevision); color: #fff; }
+  .ib-btn-primario:hover { background: var(--prevision); filter: brightness(.93); }
+  .ib-btn:disabled { opacity: .6; cursor: default; }
+  .ib-naves { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 0 0 24px; }
+  .ib-nave {
+    display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 9px; cursor: pointer;
+    border: 1.5px solid var(--line); border-top: 3px solid var(--nave-c); background: #fff;
+    font-size: 12.5px; font-weight: 800; letter-spacing: .04em; color: var(--nave-c);
+  }
+  .ib-nave:has(input:checked) { background: var(--nave-bg); border-color: var(--nave-c); }
+  .ib-nave input { width: 16px; height: 16px; margin: 0; accent-color: var(--nave-c); cursor: pointer; }
   .inicio-nave-vacia { padding: 10px 0; text-align: center; font-size: 11px; color: var(--ink-soft); }
   .inicio-nf { padding: 5px 2px 4px; border-bottom: 1px solid var(--line); }
   .inicio-nf:last-child { border-bottom: none; }
