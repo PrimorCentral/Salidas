@@ -599,8 +599,14 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   function tituloBloqueo_() {
     return (seccion.carga && seccion.carga.origen === 'prevision') ? 'Previsión enviada' : 'Carga ajustada';
   }
+  // Quitar el candado de la carga: administradores y usuarios con el
+  // permiso «Ajustar carga» (el servidor lo comprueba igual). Para ellos el
+  // candado funciona como para un administrador.
+  function puedeDesbloquearCarga_() {
+    return tienePermiso('ajustar_carga');
+  }
   function bloqueadoParaMi_() {
-    return editable && ((!esAdmin() && hayCargaAjustada_()) || ajusteAjeno_());
+    return editable && ((!puedeDesbloquearCarga_() && hayCargaAjustada_()) || ajusteAjeno_());
   }
   // Otra persona tiene ahora abierta la ventana de "Ajustar carga" de esta
   // agrupación: nadie más puede meter palets (el servidor también lo
@@ -675,10 +681,10 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
       const defHoy = definitivoDesbloqueable_();
       candado.hidden = !((hay && editable) || defHoy);
       const quien = quienAjusto_();
-      if (defHoy) candado.title = esAdmin()
+      if (defHoy) candado.title = puedeDesbloquearCarga_()
         ? 'Definitivo enviado. Pulsa para desbloquearlo (deshace el envío; solo el mismo día).'
         : 'Definitivo enviado: si hay que cambiar algo, avisa a un responsable.';
-      else candado.title = esAdmin()
+      else candado.title = puedeDesbloquearCarga_()
         ? 'Conteo bloqueado: ' + motivoBloqueo_() + (quien ? ' (' + quien + ')' : '') + '. Pulsa para desbloquearlo.'
         : 'Conteo bloqueado: ' + motivoBloqueo_() + (quien ? ' (' + quien + ')' : '') + '.';
     }
@@ -700,7 +706,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
       avisoBloqueo.innerHTML = SVG_CANDADO_CARGA_ +
         '<span class="aviso-carga-texto"><b>Conteo bloqueado</b> · ' + escapeHtml(tituloBloqueo_()) +
         (c.por ? ' por ' + escapeHtml(nombreLegible_(c.por)) : '') + (c.hora ? ' a las ' + escapeHtml(c.hora) : '') + '</span>' +
-        '<span class="aviso-carga-accion">' + (esAdmin() ? 'Pulsa el candado para desbloquearlo' : 'Avisa a un responsable') + '</span>';
+        '<span class="aviso-carga-accion">' + (puedeDesbloquearCarga_() ? 'Pulsa el candado para desbloquearlo' : 'Avisa a un responsable') + '</span>';
     } else {
       avisoBloqueo.classList.remove('ajustando');
       avisoBloqueo.hidden = true;
@@ -871,8 +877,8 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     attachValidacionGrupos(vistaAjustadaWrap);
   }
 
-  // Candado: el administrador desbloquea (con confirmación); el resto solo
-  // ve quién lo bloqueó.
+  // Candado: el administrador o quien tenga «Ajustar carga» desbloquea (con
+  // confirmación); el resto solo ve quién lo bloqueó.
   // Con el definitivo ya enviado HOY, el mismo candado sirve para
   // desbloquearlo (lo que antes hacía la papelera "Deshacer envío"):
   // se quita la marca de enviado y se recuperan los datos para editar.
@@ -881,7 +887,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   }
   function desbloquearDefinitivo_() {
     const titulo = parsearNombreAgrupacion(seccion.nombre).titulo;
-    if (!esAdmin()) {
+    if (!puedeDesbloquearCarga_()) {
       mostrarModalCandado_({
         titulo: 'Conteo bloqueado', agrupacion: titulo, fechaTexto: formatearFechaLarga(fecha),
         ficha: [['Motivo', 'Definitivo enviado'], ['Por', nombreLegible_(seccion.enviadoPor)], ['Hora', seccion.horaEnvio]],
@@ -929,7 +935,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     if (!hayCargaAjustada_()) return;
     const titulo = parsearNombreAgrupacion(seccion.nombre).titulo;
     const quien = quienAjusto_();
-    if (!esAdmin()) {
+    if (!puedeDesbloquearCarga_()) {
       mostrarModalCandado_({
         titulo: 'Conteo bloqueado', agrupacion: titulo, fechaTexto: formatearFechaLarga(fecha),
         ficha: fichaBloqueo_(),
@@ -951,7 +957,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
       onConfirmar: desbloquearCarga_
     });
   }
-  // Desbloquear (solo administradores, el servidor lo comprueba): borra la
+  // Desbloquear (administradores o permiso «Ajustar carga»; el servidor lo comprueba): borra la
   // carga ajustada si la hay y apunta el desbloqueo. Todos los ordenadores
   // lo ven con el autorefresco (seccion.carga.desbloqueada).
   function desbloquearCarga_() {
