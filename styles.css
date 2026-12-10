@@ -708,6 +708,58 @@
   }
   .inicio-badge-ubicacion svg { flex-shrink: 0; }
   .inicio-tc-col { display: flex; align-items: center; justify-content: center; }
+  /* Inicio en 3 columnas por nave (GAITE | PTA | CARTAMA) dentro de cada
+     tarjeta; AMBAS NAVES debajo a todo el ancho. */
+  .inicio-naves3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 6px; }
+  .inicio-nave-col { min-width: 0; border: 1px solid var(--line); border-top: 3px solid var(--nave-c); border-radius: 8px; padding: 0 6px 4px; }
+  .inicio-nave-titulo {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin: 0 -6px 4px; padding: 5px 8px; background: var(--nave-bg);
+  }
+  .inicio-nave-nombre { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; color: var(--nave-c); }
+  .inicio-nave-total {
+    font-size: 10px; font-weight: 700; color: var(--nave-c); white-space: nowrap;
+    background: #fff; border: 1px solid currentColor; border-radius: 999px; padding: 0 8px;
+  }
+  .inicio-nave-total b { font-size: 11.5px; font-weight: 800; }
+  .inicio-nave-gaite   { --nave-c: #1d4ed8; --nave-bg: #eaf1fd; }
+  .inicio-nave-pta     { --nave-c: #b45309; --nave-bg: #fdf3e4; }
+  .inicio-nave-cartama { --nave-c: #047857; --nave-bg: #e8f6ef; }
+  .inicio-nave-ambas   { --nave-c: #6d28d9; --nave-bg: #f1ebfd; }
+  .inicio-nave-ancha { margin-top: 10px; }
+  .inicio-nave-ancha-filas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 16px; }
+  /* Scroll por nave: la tarjeta no pasa de la pantalla (max-height de
+     .inicio-card) y lo que hace scroll es la lista de cada columna; el
+     título de la nave y la cabecera Ruta/60/PTA/CART. se quedan fijos. */
+  .inicio-tabla-naves { overflow: hidden; }
+  .inicio-naves3 { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .inicio-nave-col { display: flex; flex-direction: column; min-height: 0; }
+  .inicio-nave-col .inicio-nf-cab { flex-shrink: 0; }
+  .inicio-nave-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .inicio-nave-ancha { flex: 0 0 auto; max-height: 34%; }
+  .inicio-nave-ancha .inicio-nave-lista { align-content: start; }
+  .inicio-nave-vacia { padding: 10px 0; text-align: center; font-size: 11px; color: var(--ink-soft); }
+  .inicio-nf { padding: 5px 2px 4px; border-bottom: 1px solid var(--line); }
+  .inicio-nf:last-child { border-bottom: none; }
+  .inicio-nf-linea {
+    display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 19px) 68px; align-items: center; gap: 2px;
+  }
+  .inicio-nf-cab {
+    padding: 0 2px 3px; border-bottom: 1px solid var(--line); font-size: 8.5px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft);
+  }
+  .inicio-nf-cab > div:not(:first-child) { text-align: center; }
+  .inicio-nf-nombre {
+    display: block; width: 100%; background: none; border: none; padding: 0; margin: 0 0 2px; font: inherit; text-align: left;
+    cursor: pointer; font-size: 10.5px; font-weight: 700; color: var(--ink); line-height: 1.2;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .inicio-nf-nombre:hover { text-decoration: underline; }
+  .inicio-nf-hora { font-size: 9.5px; font-weight: 700; color: var(--prevision); }
+  .inicio-nf .inicio-check-circle { width: 15px; height: 15px; }
+  .inicio-nf .inicio-check-circle svg { width: 9px; height: 9px; }
+  .inicio-nf-estado { display: flex; justify-content: flex-end; }
+  .inicio-nf .inicio-pill { font-size: 9px; padding: 2px 0; width: 66px; text-align: center; white-space: nowrap; }
   .inicio-tc-pill-col { display: flex; align-items: center; justify-content: center; margin-left: 10px; }
 
   .inicio-check-circle {
@@ -6084,4 +6136,15 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 }
 @media print {
   .hi-nombre .icono-tienda-repetida { background: none; border: 1px solid #3c3489; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Inicio por naves en el móvil: las 3 columnas (y AMBAS NAVES) una debajo
+   de otra, cada una con su scroll si tiene muchas rutas. */
+@media (max-width: 640px) {
+  .inicio-naves3 { grid-template-columns: 1fr; grid-template-rows: none; }
+  .inicio-tabla-naves { overflow-y: auto; }
+  .inicio-nave-lista { max-height: 50vh; }
+  .inicio-nave-ancha { max-height: none; }
+  .inicio-nave-ancha-filas { grid-template-columns: 1fr; }
+  .inicio-nave-ancha-cab .inicio-nf-cab:not(:first-child) { display: none; }
 }

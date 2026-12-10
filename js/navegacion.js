@@ -323,20 +323,9 @@ function htmlTarjetaInicio_(titulo, datos, tipo) {
         }).join('') +
       '</div>'
     : '';
-  let cuerpo;
-  if (!rutas.length) {
-    cuerpo = '<div class="inicio-card-vacio">No hay rutas para este día.</div>';
-  } else {
-    cuerpo =
-      '<div class="inicio-tabla-conteo">' +
-        '<div class="inicio-tc-fila inicio-tc-header">' +
-          '<div class="inicio-tc-nombre-col">Ruta</div>' +
-          INICIO_CAMPOS_.map(function (c) { return '<div class="inicio-tc-col">' + c.etiqueta + '</div>'; }).join('') +
-          '<div class="inicio-tc-pill-col">Estado</div>' +
-        '</div>' +
-        rutas.map(function (ruta) { return htmlFilaRutaInicio_(ruta, datos.fecha); }).join('') +
-      '</div>';
-  }
+  const cuerpo = rutas.length
+    ? htmlRutasPorNaveInicio_(rutas, datos.fecha)
+    : '<div class="inicio-card-vacio">No hay rutas para este día.</div>';
   return (
     '<div class="inicio-card inicio-card-' + tipo + '">' +
       '<div class="inicio-card-header">' +
@@ -345,6 +334,86 @@ function htmlTarjetaInicio_(titulo, datos, tipo) {
         (subtitulo ? '<span class="inicio-card-fecha">' + escapeHtml(subtitulo) + '</span>' : '') +
       '</div>' +
       cuerpo +
+    '</div>'
+  );
+}
+
+// Inicio en 3 columnas, una por nave (GAITE | PTA | CARTAMA). La nave sale
+// de la ubicación de carga entre paréntesis del nombre (p. ej. "NIEVES
+// (GAITE 8:00)" -> GAITE). Las de AMBAS NAVES (y cualquier otra ubicación)
+// van debajo, a todo el ancho.
+const INICIO_NAVES_ = [
+  { clave: 'GAITE', etiqueta: 'GAITE' },
+  { clave: 'PTA', etiqueta: 'PTA' },
+  { clave: 'CARTAMA', etiqueta: 'CARTAMA' }
+];
+function naveDeRutaInicio_(nombre) {
+  const ub = (parsearNombreAgrupacion(nombre || '').ubicacion || '').toUpperCase().trim();
+  if (ub.indexOf('AMBAS') === 0) return 'AMBAS';
+  if (ub.indexOf('GAITE') === 0) return 'GAITE';
+  if (ub.indexOf('PTA') === 0) return 'PTA';
+  if (ub.indexOf('CART') === 0) return 'CARTAMA';
+  return 'OTRAS';
+}
+function htmlTotalNaveInicio_(n) {
+  return '<span class="inicio-nave-total"><b>' + n + '</b> ' + (n === 1 ? 'ruta' : 'rutas') + '</span>';
+}
+function htmlCabColumnasInicio_() {
+  return '<div class="inicio-nf-linea inicio-nf-cab"><div>Ruta / hora</div><div>60</div><div>PTA</div><div>CART.</div><div>Estado</div></div>';
+}
+function htmlRutasPorNaveInicio_(rutas, fecha) {
+  const g = {};
+  rutas.forEach(function (r) { const n = naveDeRutaInicio_(r.nombre); (g[n] = g[n] || []).push(r); });
+  const cols = INICIO_NAVES_.map(function (n) {
+    const lista = g[n.clave] || [];
+    return (
+      '<div class="inicio-nave-col inicio-nave-' + n.clave.toLowerCase() + '">' +
+        '<div class="inicio-nave-titulo"><span class="inicio-nave-nombre">' + n.etiqueta + '</span>' + htmlTotalNaveInicio_(lista.length) + '</div>' +
+        htmlCabColumnasInicio_() +
+        // Lista con su propio scroll: si una nave tiene muchas rutas, se
+        // hace scroll dentro de su columna sin mover las otras.
+        '<div class="inicio-nave-lista">' +
+          (lista.length
+            ? lista.map(function (r) { return htmlFilaNaveInicio_(r, fecha); }).join('')
+            : '<div class="inicio-nave-vacia">Sin rutas</div>') +
+        '</div>' +
+      '</div>'
+    );
+  }).join('');
+  const resto = (g.AMBAS || []).concat(g.OTRAS || []);
+  const ambas = resto.length
+    ? '<div class="inicio-nave-col inicio-nave-ambas inicio-nave-ancha">' +
+        '<div class="inicio-nave-titulo"><span class="inicio-nave-nombre">AMBAS NAVES</span>' + htmlTotalNaveInicio_(resto.length) + '</div>' +
+        '<div class="inicio-nave-ancha-filas inicio-nave-ancha-cab">' +
+          htmlCabColumnasInicio_() + htmlCabColumnasInicio_() + htmlCabColumnasInicio_() +
+        '</div>' +
+        '<div class="inicio-nave-ancha-filas inicio-nave-lista">' +
+          resto.map(function (r) { return htmlFilaNaveInicio_(r, fecha); }).join('') +
+        '</div>' +
+      '</div>'
+    : '';
+  return '<div class="inicio-tabla-conteo inicio-tabla-naves"><div class="inicio-naves3">' + cols + '</div>' + ambas + '</div>';
+}
+/** Fila compacta para las columnas de nave: el nombre (con la hora debajo,
+ *  sin repetir la nave), los 3 checks y la pastilla de estado corta. */
+function htmlFilaNaveInicio_(ruta, fecha) {
+  const estado = ruta.estado || 'pendiente';
+  const partes = parsearNombreAgrupacion(ruta.nombre || '');
+  const hora = (partes.ubicacion || '').replace(/^\s*(AMBAS NAVES|GAITE|PTA|CARTAMA|CART\.?)\s*-?\s*/i, '').trim();
+  const corto = escapeHtml(INICIO_ESTADO_CORTO_[estado] || estado);
+  const pill = INICIO_ESTADOS_CON_CARGA_[estado]
+    ? '<button type="button" class="inicio-pill inicio-pill-btn inicio-pill-' + estado + '" data-abrir-carga data-fecha="' + escapeAttr(fecha || '') + '" data-ruta="' + escapeAttr(ruta.nombre || '') + '" title="' + escapeAttr(INICIO_ESTADO_TXT_[estado] || estado) + '">' + corto + '</button>'
+    : '<span class="inicio-pill inicio-pill-' + estado + '" title="' + escapeAttr(INICIO_ESTADO_TXT_[estado] || estado) + '">' + corto + '</span>';
+  return (
+    '<div class="inicio-nf">' +
+      '<button type="button" class="inicio-nf-nombre" data-ir-agrupacion data-fecha="' + escapeAttr(fecha || '') + '" data-ruta="' + escapeAttr(ruta.nombre || '') + '" title="' + escapeAttr(ruta.nombre || '') + '">' +
+        escapeHtml(partes.titulo) +
+      '</button>' +
+      '<div class="inicio-nf-linea">' +
+        '<span class="inicio-nf-hora">' + escapeHtml(hora) + '</span>' +
+        INICIO_CAMPOS_.map(function (c) { return '<div class="inicio-tc-col">' + htmlCheckCircleInicio_(ruta[c.clave]) + '</div>'; }).join('') +
+        '<div class="inicio-nf-estado">' + pill + '</div>' +
+      '</div>' +
     '</div>'
   );
 }
