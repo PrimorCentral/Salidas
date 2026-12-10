@@ -8,6 +8,18 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.30',
+    fecha: '2026-12-10',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Inicio: el estado del conteo de hoy y de mañana sale separado en tres columnas, GAITE, PTA y CARTAMA, cada una con su total de rutas. Las rutas que cargan en AMBAS NAVES salen debajo, en una franja propia con su total. Cada ruta enseña su hora de carga, los checks 60/PTA/CART. y su estado' },
+      { tipo: 'nuevo',      texto: 'Inicio: si una nave tiene muchas rutas, se hace scroll dentro de su columna sin mover las demás; el título de la nave y la cabecera se quedan fijos' },
+      { tipo: 'nuevo',      texto: 'Inicio: cada usuario elige qué naves ver con el botón de la derecha de cada tarjeta (GAITE, PTA, CARTAMA y AMBAS NAVES). Se guarda en el usuario, así sale igual en cualquier ordenador o móvil. Cuando no se ven todas, el botón sale en azul con las naves elegidas (por ejemplo «2/4») y los contadores de arriba cuentan solo esas rutas' },
+      { tipo: 'nuevo',      texto: 'Inicio: la primera vez que se entra sale una bienvenida para elegir entre usar la pantalla por defecto o personalizarla eligiendo las naves. Luego se puede cambiar cuando se quiera' },
+      { tipo: 'mejora',     texto: 'Inicio: la fecha de cada tarjeta sale en corto («Jueves, 10/12/2026»); la fecha completa se ve al pasar el ratón por encima' },
+      { tipo: 'mejora',     texto: 'Conteos: quien tenga el permiso «Ajustar carga» puede quitar el candado de la carga igual que un administrador (desbloquear el conteo o deshacer el definitivo del día)' }
+    ]
+  },
+  {
     version: '2.1.29',
     fecha: '2026-12-08',
     cambios: [
