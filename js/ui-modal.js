@@ -1236,7 +1236,7 @@ function mostrarModalAjustarCarga(datos) {
     '</div>' +
     '<p class="modal-palets-intro">Palets que van en el camión por tienda: es lo que saldrá en el email a la agencia. ' +
       (enEnvio ? 'Al confirmar se guarda y sigues con el envío.' : 'Se guarda sin enviar nada.') + '</p>',
-    '<div class="modal-tabla-scroll"><table class="modal-palets-tabla modal-carga-ajuste"><thead><tr><th>Tienda</th><th class="num">Contados</th><th class="num">Límite</th><th class="num">A cargar</th><th class="num">En nave</th><th class="num col-camion">Camión</th></tr></thead>' +
+    '<div class="modal-tabla-scroll"><table class="modal-palets-tabla modal-carga-ajuste"><thead><tr><th>Tienda</th><th class="num">Contados</th><th class="num">Límite</th><th class="num">A cargar</th><th class="num" title="Palets de la tienda que no van en este camión">No cargar</th><th class="num col-camion">Camión</th></tr></thead>' +
     '<tbody>' + filas + '</tbody></table></div>');
 
   const actions = document.getElementById('modal-actions');
@@ -1437,12 +1437,56 @@ function mostrarModalAjustarCarga(datos) {
     };
     setTimeout(function () { const p = ins.find(function (x) { return !x.disabled; }); if (p) { p.focus(); p.select(); } }, 30);
   }
+  function cerrarMenuOtra_() {
+    const m = document.getElementById('oa-menu');
+    if (m) m.remove();
+    document.removeEventListener('mousedown', fueraMenuOtra_, true);
+    document.removeEventListener('keydown', teclaMenuOtra_, true);
+  }
+  function fueraMenuOtra_(e) { if (!e.target.closest('#oa-menu') && !e.target.closest('[data-oa-menu]')) cerrarMenuOtra_(); }
+  function teclaMenuOtra_(e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); cerrarMenuOtra_(); } }
+  // Menú «⋯» de la columna NO CARGAR.
+  function abrirMenuOtra_(i, btn) {
+    const yaAbierto = document.getElementById('oa-menu');
+    const mismo = yaAbierto && yaAbierto.getAttribute('data-i') === String(i);
+    cerrarMenuOtra_();
+    if (mismo) return;
+    const ico = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/></svg>';
+    const icoNave = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/></svg>';
+    const m = document.createElement('div');
+    m.id = 'oa-menu';
+    m.className = 'oa-menu';
+    m.setAttribute('data-i', String(i));
+    m.innerHTML = otra[i]
+      ? '<button type="button" data-oa-op="cambiar">' + ico + 'Cambiar la agrupación…</button>' +
+        '<button type="button" data-oa-op="nave">' + icoNave + 'Que se queden en nave</button>'
+      : '<button type="button" data-oa-op="cambiar">' + ico + 'Sacar los no cargados por otra agrupación…</button>';
+    document.body.appendChild(m);
+    const r = btn.getBoundingClientRect();
+    m.style.top = Math.min(r.bottom + 4, window.innerHeight - m.offsetHeight - 8) + 'px';
+    m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, window.innerWidth - m.offsetWidth - 8)) + 'px';
+    m.querySelectorAll('[data-oa-op]').forEach(function (op) {
+      op.onclick = function () {
+        const que = op.getAttribute('data-oa-op');
+        cerrarMenuOtra_();
+        if (que === 'nave') { otra[i] = null; refrescar(); }
+        else abrirOtraAgrupacion_(i);
+      };
+    });
+    document.addEventListener('mousedown', fueraMenuOtra_, true);
+    document.addEventListener('keydown', teclaMenuOtra_, true);
+  }
   tabla.addEventListener('click', function (e) {
+    const mas = e.target.closest('[data-oa-menu]');
+    if (mas) { e.preventDefault(); abrirMenuOtra_(Number(mas.getAttribute('data-oa-menu')), mas); return; }
     const b = e.target.closest('[data-oa-i]');
     if (!b) return;
     e.preventDefault();
+    cerrarMenuOtra_();
     abrirOtraAgrupacion_(Number(b.getAttribute('data-oa-i')));
   });
+  const scrollTabla = tabla.closest('.modal-tabla-scroll');
+  if (scrollTabla) scrollTabla.addEventListener('scroll', cerrarMenuOtra_);
 
   function preguntarTipoQuitar(i, alElegir, alCancelar) {
     const f = filasDatos[i];
@@ -1697,20 +1741,28 @@ function mostrarModalAjustarCarga(datos) {
       const po = paletsOtra_(i);
       totOtra += po;
       const sub = custom.querySelector('[data-oas="' + i + '"]');
+      // (La línea bajo el nombre ya no se usa: todo se ve en NO CARGAR.)
       if (sub) {
-        sub.hidden = !po;
-        sub.textContent = po ? po + (po === 1 ? ' palet sale' : ' palets salen') + ' por ' + otra[i].destino : '';
+        sub.hidden = true;
+        const restoSub = quedanFila - po;
+        sub.textContent = po ? po + (po === 1 ? ' palet sale' : ' palets salen') + ' por ' + otra[i].destino +
+          (restoSub > 0 ? ' · ' + restoSub + (restoSub === 1 ? ' se queda' : ' se quedan') + ' en nave' : '') : '';
       }
-      let htmlNave = escapeHtml(txt);
+      // Columna NO CARGAR: el número de palets que no van en este camión y,
+      // si se mandan por otra agrupación, el chip con el destino (se pulsa
+      // para cambiarlo). Al lado, «⋯» con las opciones.
+      let htmlNave = '<span class="oa-num">' + escapeHtml(txt) + '</span>';
       let tituloOtra = '';
       if (po) {
         const resto = quedanFila - po;
-        htmlNave = (pasado ? '<span class="oa-num">' + escapeHtml(txt) + '</span>' : (resto > 0 ? '<span class="oa-num">' + resto + '</span>' : '')) +
-          '<button type="button" class="oa-chip" data-oa-i="' + i + '" title="Salen por ' + escapeHtml(otra[i].destino) + ' · pulsa para cambiarlo">↪ ' + po + ' → ' + escapeHtml(etiquetaDestino_(otra[i].destino)) + '</button>';
-        if (!pasado) q.classList.remove('pasado');
-        tituloOtra = po + ' salen por ' + otra[i].destino + (resto > 0 ? ' · quedan ' + resto + ' en nave' : '');
-      } else if (quedanFila > 0 && destinosOtra.length && !pasado) {
-        htmlNave += '<button type="button" class="oa-btn" data-oa-i="' + i + '" title="Sacar estos palets por otra agrupación">↪ Otra agrupación</button>';
+        htmlNave += '<button type="button" class="oa-chip" data-oa-i="' + i + '" title="Salen por ' + escapeHtml(otra[i].destino) + ' · pulsa para cambiarlo">↪ ' + po + ' → ' + escapeHtml(etiquetaDestino_(otra[i].destino)) + '</button>';
+        // Si no se mandan todos, lo que sobra se ve al lado: «+ 1 en nave».
+        if (resto > 0) htmlNave += '<span class="oa-resto" title="Siguen sobrando ' + resto + ' en nave">+ ' + resto + ' en nave</span>';
+        tituloOtra = po + ' salen por ' + otra[i].destino + (resto > 0 ? ' · ' + resto + ' se quedan en nave' : '');
+      }
+      if (po || (quedanFila > 0 && destinosOtra.length && !pasado)) {
+        htmlNave += '<button type="button" class="oa-mas" data-oa-menu="' + i + '" title="Opciones" aria-label="Opciones de los palets que no se cargan">' +
+          '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>';
       }
       // Solo se repinta si cambia (así no desaparece el botón justo cuando
       // se pulsa al salir de una casilla).

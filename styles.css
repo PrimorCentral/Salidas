@@ -3441,6 +3441,9 @@
   .modal-carga-izq > :last-child { margin-bottom: 0; }
   @media (min-width: 900px) {
     .modal-box.ancho:has(> #modal-custom > .modal-carga-cols) { max-width: 1120px; width: calc(100vw - 48px); }
+    /* Ajustar carga: más ancha, para que quepa la columna NO CARGAR con el
+       destino de los palets que salen por otra agrupación. */
+    .modal-box.ancho:has(> #modal-custom table.modal-carga-ajuste) { max-width: 1320px; }
     .modal-carga-cols {
       display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr); gap: 22px;
@@ -6210,7 +6213,28 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 }
 
 /* ---- Palets por otra agrupación (Ajustar carga del camión) ---- */
-.modal-carga-ajuste td.nave .oa-num { margin-right: 6px; }
+.modal-carga-ajuste td.nave { white-space: nowrap; }
+.modal-carga-ajuste td.nave .oa-num { display: inline-block; min-width: 14px; }
+.modal-carga-ajuste td.nave .oa-chip { margin-left: 6px; }
+.oa-resto {
+  display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #fdf3e4; border: 1px solid #f3d3a4;
+  color: #b45309; font-size: 11px; font-weight: 800; white-space: nowrap; vertical-align: middle;
+}
+.oa-mas {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; margin-left: 6px; padding: 0;
+  border: 1px solid transparent; border-radius: 6px; background: none; color: #6b7686; cursor: pointer; vertical-align: middle;
+}
+.oa-mas:hover { background: #f1f3f7; border-color: #d5dbe4; color: var(--ink); }
+.oa-menu {
+  position: fixed; z-index: 3500; min-width: 250px; padding: 5px; background: #fff; border: 1px solid #e2e5ea;
+  border-radius: 10px; box-shadow: 0 14px 32px -10px rgba(15, 23, 42, .35);
+}
+.oa-menu button {
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 11px; border: none; border-radius: 7px;
+  background: none; color: var(--ink); font-family: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap;
+}
+.oa-menu button:hover { background: #eef2ff; color: #3730a3; }
+.oa-menu button svg { flex-shrink: 0; color: #4338ca; }
 .oa-btn, .oa-chip {
   display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
   font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; font-family: inherit; vertical-align: middle;
