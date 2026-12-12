@@ -55,7 +55,11 @@ const SUPABASE_ACCIONES_ = {
     }
     return llamarRpcSupabase_('get_conteo_dia_completo', { p_fecha: fecha })
       .then(function (res) {
-        return unir_(res && res.conteo, res && res.verificaciones, res && res.cambios, res && res.cargas, res && res.matriculas, res && res.ajustes, res && res.facturacion);
+        const data = unir_(res && res.conteo, res && res.verificaciones, res && res.cambios, res && res.cargas, res && res.matriculas, res && res.ajustes, res && res.facturacion);
+        // Palets que una agrupación manda por otra al ajustar la carga
+        // ([{origen, destino, tienda, palets, naves, por, hora}]).
+        if (data && res && Array.isArray(res.otrasAgrupacion)) data.otrasAgrupacion = res.otrasAgrupacion;
+        return data;
       })
       .catch(function (err) {
         if (!err || err.code !== 'PGRST202') throw err;
@@ -70,6 +74,12 @@ const SUPABASE_ACCIONES_ = {
   // "Ajustar carga", nadie más puede meter palets en esa agrupación. --
   empezarAjusteCarga: function (args) {
     return llamarRpcSupabase_('empezar_ajuste_carga', { p_dia: args[0], p_nombre_agrupacion: args[1], p_fecha: args[2] });
+  },
+  // -- Palets que salen por otra agrupación (desde «Ajustar carga») --
+  // lista = [{ tienda, destino, naves: {c60, pta, cart} }] ([] = ninguno).
+  // Devuelve la lista del día entera, como get_palets_otra_agrupacion.
+  guardarPaletsOtraAgrupacion: function (args) {
+    return llamarRpcSupabase_('guardar_palets_otra_agrupacion', { p_dia: args[0], p_nombre_ruta: args[1], p_fecha: args[2], p_lista: args[3] || [] });
   },
   terminarAjusteCarga: function (args) {
     return llamarRpcSupabase_('terminar_ajuste_carga', { p_dia: args[0], p_nombre_agrupacion: args[1], p_fecha: args[2] });

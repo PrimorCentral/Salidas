@@ -181,7 +181,7 @@ function pintarDiasPlantilla_() {
       botonesEspeciales + botonNuevoEspecial + botonPasados +
     '</div>' +
     (PLANTILLA_ESTADO.dia ? buscadoresPlantillaHtml_() : '') +
-    avisoDiaEspecialPlantillaHtml_() +
+    '<div id="pl-aviso-especial-wrap">' + avisoDiaEspecialPlantillaHtml_() + '</div>' +
     '<div id="pl-bloq-franja-wrap"></div>';
   // "Añadir ruta nueva" va arriba a la derecha de la tarjeta, junto al
   // título (como los botones de acción del resto de pantallas), y no en
@@ -214,8 +214,7 @@ function pintarDiasPlantilla_() {
   bindMenuEspecialesPasados_();
   const btnNuevo = document.getElementById('btn-plantilla-nuevo-especial');
   if (btnNuevo) btnNuevo.onclick = abrirModalNuevoDiaEspecial_;
-  const btnEliminarEsp = document.getElementById('btn-plantilla-eliminar-especial');
-  if (btnEliminarEsp) btnEliminarEsp.onclick = function () { confirmarEliminarDiaEspecial_(PLANTILLA_ESTADO.dia); };
+  plEnlazarEliminarEspecial_();
   if (PLANTILLA_ESTADO.dia) inicializarBuscadoresPlantilla_();
   // La fila de días/buscador puede cambiar de alto: se recalcula el alto
   // de la caja con scroll de las agrupaciones.
@@ -623,6 +622,12 @@ function puedeEditarBasePlantilla_() {
   if (!tienePermiso('plantilla')) return false;
   const e = especialPlantilla_(PLANTILLA_ESTADO.dia);
   return !(e && e.pasado);
+}
+
+/** Botón «Eliminar conteo especial» de la franja amarilla. */
+function plEnlazarEliminarEspecial_() {
+  const btn = document.getElementById('btn-plantilla-eliminar-especial');
+  if (btn) btn.onclick = function () { confirmarEliminarDiaEspecial_(PLANTILLA_ESTADO.dia); };
 }
 
 /** Franja informativa bajo la fila de días cuando el seleccionado es especial. */
@@ -5014,6 +5019,14 @@ function plPintarUIBloqueo_() {
       btn.removeAttribute('title');
     }
   });
+  // Franja amarilla del conteo especial: el botón «Eliminar conteo
+  // especial» solo sale editando, así que se repinta al empezar o
+  // terminar la edición (antes se quedaba sin salir hasta cambiar de día).
+  const wrapEsp = document.getElementById('pl-aviso-especial-wrap');
+  if (wrapEsp) {
+    const html = avisoDiaEspecialPlantillaHtml_();
+    if (wrapEsp.innerHTML !== html) { wrapEsp.innerHTML = html; plEnlazarEliminarEspecial_(); }
+  }
   // Franja bajo la fila de días.
   const wrap = document.getElementById('pl-bloq-franja-wrap');
   if (wrap) {

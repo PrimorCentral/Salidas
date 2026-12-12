@@ -470,13 +470,26 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         sobrestock += n;
         if (n) sobPartes.push(NOMBRE_NAVE_[x.nave] + ' (' + n + ')');
       });
+      // Palets de cada nave (con su sobrestock), solo de las casillas de
+      // esta agrupación: para elegir de qué nave son los palets que salen
+      // por otra agrupación.
+      const naves = { c60: 0, pta: 0, cart: 0 };
+      ['c60', 'pta', 'cart'].forEach(function (campo) {
+        const inp = tr.querySelector('input[data-campo="' + campo + '"]');
+        if (inp && !inp.classList.contains('celda-otra-agencia')) naves[campo] += parseFloat(inp.value) || 0;
+      });
+      CAMPOS_SOBRESTOCK_.forEach(function (x) {
+        const inp = tr.querySelector('input[data-campo="' + x.campo + '"]');
+        if (inp && !inp.classList.contains('celda-otra-agencia')) naves[x.nave] += parseFloat(inp.value) || 0;
+      });
       filas.push({
         nombre: nombre,
         contados: isNaN(valor) ? 0 : valor,
         limite: parseFloat(tr.getAttribute('data-limite')),
         otros: vie + dom,
         sobrestock: sobrestock,
-        sobrestockTexto: sobPartes.join(', ').replace(/, ([^,]*)$/, ' y $1')
+        sobrestockTexto: sobPartes.join(', ').replace(/, ([^,]*)$/, ' y $1'),
+        naves: naves
       });
     });
     return filas;
@@ -1136,26 +1149,55 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     });
     mostrarModalAjustarCarga({
       titulo: parsearNombreAgrupacion(seccion.nombre).titulo,
+      tituloCompleto: seccion.nombre,
       fechaTexto: formatearFechaLarga(fecha),
       filas: filas,
+      // «↪ Otra agrupación»: a qué agrupaciones del día se pueden mandar
+      // palets y lo que ya se mandaba desde esta.
+      agrupacionesDestino: destinosOtraAgrupacion_(seccion.nombre, fecha),
+      otrasGuardadas: otrasAgrupacionDia_(fecha).filter(function (o) { return o.origen === seccion.nombre; }),
       carga: seccion.carga,
       camiones: camionesCarga_(),
       tipoEnvio: tipoEnvio,
       desdeLapiz: !!desdeLapiz,
       onCancelar: desdeLapiz ? abrirCarga_ : null,
-      onGuardar: function (cargas, camiones, quitarSobrestock) {
+      onGuardar: function (cargas, camiones, quitarSobrestock, otras) {
         // Palets de sobrestock que se quitan de cada tienda: viajan en la
         // misma llamada (guardar_carga_ajustada_v2 los apunta en la lista).
         if (quitarSobrestock && Object.keys(quitarSobrestock).length) cargas = Object.assign({}, cargas, { __quitarSobrestock: quitarSobrestock });
         guardarCarga_(cargas, camiones, function (ok) {
           if (!ok) return;
-          if (alTerminar) { alTerminar(); return; }
-          cerrarModal();
-          if (desdeLapiz) abrirCarga_();
-          mostrarToast('Carga guardada');
+          // Después de la carga, lo que sale por otra agrupación.
+          guardarOtrasAgrupacion_(otras || [], function (ok2) {
+            if (!ok2) return;
+            if (alTerminar) { alTerminar(); return; }
+            cerrarModal();
+            if (desdeLapiz) abrirCarga_();
+            mostrarToast('Carga guardada');
+          });
         });
       }
     });
+  }
+  // Guarda lo que esta agrupación manda por otras (sustituye lo de antes).
+  // Si el servidor aún no tiene esta opción, o no hay nada ni había nada,
+  // no se llama.
+  function guardarOtrasAgrupacion_(otras, done) {
+    const data = ESTADO.datosDiaActual;
+    const hayFuncion = data && data.fecha === fecha && Array.isArray(data.otrasAgrupacion);
+    const habia = otrasAgrupacionDia_(fecha).some(function (o) { return o.origen === seccion.nombre; });
+    if (!hayFuncion || (!otras.length && !habia)) { done(true); return; }
+    llamarApi_('guardarPaletsOtraAgrupacion', [dia, seccion.nombre, fecha, otras])
+      .then(function (lista) {
+        if (ESTADO.datosDiaActual && ESTADO.datosDiaActual.fecha === fecha) ESTADO.datosDiaActual.otrasAgrupacion = Array.isArray(lista) ? lista : [];
+        pintarPastillasOtraAgrupacion_();
+        done(true);
+      })
+      .catch(function (err) {
+        cerrarModal();
+        mostrarErrorServidor(err);
+        done(false);
+      });
   }
   // Guarda primero el conteo (para que el servidor vea lo mismo que hay en
   // pantalla) y después la carga, con sus camiones (matrícula, remolque y
@@ -2797,3 +2839,124 @@ function mostrarModalConfirmarVerificacion_(seccion, fecha, nave, nombresVacias,
 function badgeEstadoCabecera_(seccion) {
   return seccion.estado === 'enviado' ? '' : badgeEstado(seccion);
 }
+
+
+/* ---------------- PALETS POR OTRA AGRUPACIÓN ----------------
+ * Al ajustar la carga, los palets que no se cargan en una tienda pueden
+ * salir ese día por otra agrupación («↪ Otra agrupación» en la ventana de
+ * Ajustar carga). Vienen del servidor en ESTADO.datosDiaActual.otrasAgrupacion
+ * = [{ origen, destino, tienda, palets, naves: {c60, pta, cart}, por, hora }].
+ * En la cabecera de cada agrupación:
+ *  - destino: «+N otra agrupación» (NO se suma a los palets de la agrupación)
+ *  - origen:  «−N a otra agrupación»
+ * Al pulsarlas se ve de qué/a qué agrupación y qué tiendas. */
+function otrasAgrupacionDia_(fecha) {
+  const d = ESTADO.datosDiaActual;
+  return (d && d.fecha === fecha && Array.isArray(d.otrasAgrupacion)) ? d.otrasAgrupacion : [];
+}
+/** Agrupaciones del día a las que se pueden mandar palets desde "origen"
+ *  (todas menos ella y las que ya enviaron el definitivo). [] si el
+ *  servidor todavía no tiene esta opción. */
+function destinosOtraAgrupacion_(origen, fecha) {
+  const d = ESTADO.datosDiaActual;
+  if (!d || d.fecha !== fecha || !Array.isArray(d.otrasAgrupacion) || !Array.isArray(d.secciones)) return [];
+  return d.secciones
+    .filter(function (s) { return s.nombre !== origen && s.estado !== 'enviado'; })
+    .map(function (s) { return s.nombre; });
+}
+function textoNavesOtraAgr_(n) {
+  n = n || {};
+  return [['c60', '60'], ['pta', 'PTA'], ['cart', 'CART.']]
+    .filter(function (x) { return Number(n[x[0]]) > 0; })
+    .map(function (x) { return x[1] + ': ' + n[x[0]]; }).join(' · ');
+}
+function cerrarPopOtraAgrupacion_() {
+  const pop = document.getElementById('otra-agr-pop');
+  if (pop) pop.remove();
+  document.querySelectorAll('.badge-otra-agr.abierto').forEach(function (b) { b.classList.remove('abierto'); });
+}
+function pintarPastillasOtraAgrupacion_() {
+  const d = ESTADO.datosDiaActual;
+  const lista = d && Array.isArray(d.otrasAgrupacion) ? d.otrasAgrupacion : [];
+  const abierta = document.querySelector('.badge-otra-agr.abierto');
+  const clave = abierta ? abierta.getAttribute('data-oa-clave') : null;
+  cerrarPopOtraAgrupacion_();
+  document.querySelectorAll('#dia-contenido .seccion-panel[data-seccion-key]').forEach(function (panel) {
+    const nombre = panel.getAttribute('data-seccion-key');
+    const cont = panel.querySelector('.seccion-header-contadores');
+    if (!cont) return;
+    cont.querySelectorAll('.badge-otra-agr').forEach(function (b) { b.remove(); });
+    const entran = lista.filter(function (o) { return o.destino === nombre; });
+    const salen = lista.filter(function (o) { return o.origen === nombre; });
+    const suma = function (l) { return l.reduce(function (t, o) { return t + (Number(o.palets) || 0); }, 0); };
+    if (entran.length) {
+      cont.insertAdjacentHTML('beforeend', '<button type="button" class="badge-otra-agr entra" data-oa-tipo="entra" data-oa-clave="entra|' + escapeHtml(nombre) + '" ' +
+        'title="Palets de otra agrupación que van en este camión (no se suman a los palets de esta agrupación)">+' + suma(entran) + ' otra agrupación</button>');
+    }
+    if (salen.length) {
+      cont.insertAdjacentHTML('beforeend', '<button type="button" class="badge-otra-agr sale" data-oa-tipo="sale" data-oa-clave="sale|' + escapeHtml(nombre) + '" ' +
+        'title="Palets de esta agrupación que salen por otra">−' + suma(salen) + ' a otra agrupación</button>');
+    }
+    cont.querySelectorAll('.badge-otra-agr').forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        const yaAbierta = b.classList.contains('abierto');
+        cerrarPopOtraAgrupacion_();
+        if (!yaAbierta) abrirPopOtraAgrupacion_(b, panel, nombre, b.getAttribute('data-oa-tipo') === 'entra' ? entran : salen, b.getAttribute('data-oa-tipo'));
+      };
+      if (clave && b.getAttribute('data-oa-clave') === clave) b.click();
+    });
+  });
+}
+function abrirPopOtraAgrupacion_(btn, panel, nombre, items, tipo) {
+  const entra = tipo === 'entra';
+  const total = items.reduce(function (t, o) { return t + (Number(o.palets) || 0); }, 0);
+  // Agrupado por la otra agrupación (de dónde vienen / a dónde van).
+  const grupos = {};
+  const orden = [];
+  items.forEach(function (o) {
+    const k = entra ? o.origen : o.destino;
+    if (!grupos[k]) { grupos[k] = []; orden.push(k); }
+    grupos[k].push(o);
+  });
+  const valEl = panel.querySelector('.total-palets-valor');
+  const propios = valEl ? (parseFloat(valEl.textContent) || 0) : 0;
+  const titulo = parsearNombreAgrupacion(nombre).titulo;
+  const pop = document.createElement('div');
+  pop.id = 'otra-agr-pop';
+  pop.className = 'otra-agr-pop';
+  pop.innerHTML =
+    '<h4>' + (entra ? '+' + total + ' palets que vienen de otra agrupación' : '−' + total + ' palets salen por otra agrupación') + '</h4>' +
+    '<div class="sub">' + (entra
+      ? 'Van en este camión, pero no se suman a los ' + propios + ' de ' + escapeHtml(titulo) + '.'
+      : 'No van en este camión: los carga la otra agrupación.') + '</div>' +
+    orden.map(function (k) {
+      const g = grupos[k];
+      const sub = g.reduce(function (t, o) { return t + (Number(o.palets) || 0); }, 0);
+      const por = g[0] && g[0].por ? 'Puesto por ' + nombreLegible_(g[0].por) + (g[0].hora ? ' a las ' + g[0].hora : '') : '';
+      return '<div class="otra-agr-grupo"><div class="t"><span>' + (entra ? 'De ' : 'Por ') + escapeHtml(k) + '</span><span>' + sub + '</span></div>' +
+        '<ul>' + g.map(function (o) {
+          const nv = textoNavesOtraAgr_(o.naves);
+          return '<li><span>' + escapeHtml(quitarCodigoTienda(o.tienda)) + (nv ? '<small>' + escapeHtml(nv) + '</small>' : '') + '</span><b>' + o.palets + '</b></li>';
+        }).join('') + '</ul>' +
+        (por ? '<div class="por">' + escapeHtml(por) + '</div>' : '') +
+        '<button type="button" class="ir" data-ir="' + escapeHtml(k) + '">Ir a esa agrupación →</button></div>';
+    }).join('') +
+    (entra ? '<div class="total"><span>Total en el camión</span><b>' + propios + ' + ' + total + ' = ' + (propios + total) + ' palets</b></div>' : '');
+  document.body.appendChild(pop);
+  btn.classList.add('abierto');
+  // Debajo de la pastilla, sin salirse de la pantalla.
+  const r = btn.getBoundingClientRect();
+  const ancho = pop.offsetWidth;
+  pop.style.top = Math.min(r.bottom + 8, window.innerHeight - pop.offsetHeight - 8) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.right - ancho, window.innerWidth - ancho - 8)) + 'px';
+  pop.querySelectorAll('[data-ir]').forEach(function (b) {
+    b.onclick = function () { const k = b.getAttribute('data-ir'); cerrarPopOtraAgrupacion_(); irASeccion(k); };
+  });
+  pop.addEventListener('click', function (e) { e.stopPropagation(); });
+}
+document.addEventListener('click', function (e) {
+  if (!e.target.closest || (!e.target.closest('#otra-agr-pop') && !e.target.closest('.badge-otra-agr'))) cerrarPopOtraAgrupacion_();
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarPopOtraAgrupacion_(); });
+window.addEventListener('scroll', function () { cerrarPopOtraAgrupacion_(); }, true);

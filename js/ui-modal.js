@@ -674,11 +674,13 @@ function estadoCargaHtml_(carga) {
     '</div>';
 }
 
-function statsCargaHtml_(totContados, totCargar, totSobra) {
+function statsCargaHtml_(totContados, totCargar, totSobra, totOtra) {
   return '<div class="modal-envio-stats">' +
     '<div class="modal-envio-stat"><span class="lbl">Contados</span><span class="val">' + totContados + '</span></div>' +
     '<div class="modal-envio-stat completo"><span class="lbl">A cargar</span><span class="val">' + totCargar + '</span></div>' +
     '<div class="modal-envio-stat' + (totSobra ? ' acento' : '') + '"><span class="lbl">Quedan en nave</span><span class="val">' + totSobra + '</span></div>' +
+    // Palets que salen por otra agrupación (opción «↪ Otra agrupación»).
+    (totOtra > 0 ? '<div class="modal-envio-stat otra-agr"><span class="lbl">Por otra agrupación</span><span class="val">' + totOtra + '</span></div>' : '') +
   '</div>';
 }
 
@@ -1193,7 +1195,8 @@ function mostrarModalAjustarCarga(datos) {
     const hayLimite = !isNaN(f.limite) && f.limite > 0;
     return '<tr class="' + (f.cambio ? 'revisar' : '') + '" data-fila="' + i + '">' +
       '<td class="tienda">' + escapeHtml(quitarCodigoTienda(f.nombre)) + (f.cambio ? etiquetaCambioConteo_(f.cambio) : '') +
-        (f.sobrestock > 0 ? '<button type="button" class="modal-quitar-tipo" data-tq="' + i + '" hidden></button>' : '') + '</td>' +
+        (f.sobrestock > 0 ? '<button type="button" class="modal-quitar-tipo" data-tq="' + i + '" hidden></button>' : '') +
+        '<span class="modal-otra-sub" data-oas="' + i + '" hidden></span></td>' +
       '<td class="num contados' + (hayLimite && f.contados + f.otros > f.limite ? ' pasado' : '') + '">' + f.contados +
         (f.otros ? ' <span class="modal-palets-otros">+' + f.otros + ' vie/dom</span>' : '') + '</td>' +
       '<td class="num">' + (hayLimite ? f.limite : '—') + '</td>' +
@@ -1274,6 +1277,173 @@ function mostrarModalAjustarCarga(datos) {
     if (tipoQuitar[i] === 'sob') return Math.min(f.sobrestock, quitar);
     return Math.min(f.sobrestock, Math.max(0, quitar - normales));
   }
+  // PALETS POR OTRA AGRUPACIÓN: de los palets que no se cargan en una
+  // tienda, algunos pueden salir ese día por otra agrupación (otro camión).
+  // otra[i] = { destino: 'NOMBRE AGRUPACIÓN', naves: {c60, pta, cart} } o null.
+  // No cambia lo que se carga aquí: solo dice quién se lleva lo que sobra.
+  // datos.agrupacionesDestino = nombres de las agrupaciones del día a las
+  // que se puede mandar ([] = la opción no sale).
+  const NAVES_OTRA_ = [{ campo: 'c60', etiqueta: '60' }, { campo: 'pta', etiqueta: 'PTA' }, { campo: 'cart', etiqueta: 'CART.' }];
+  const ORDEN_QUITAR_OTRA_ = ['pta', 'cart', 'c60']; // mismo orden que al quitar palets
+  const destinosOtra = Array.isArray(datos.agrupacionesDestino) ? datos.agrupacionesDestino.slice() : [];
+  const tituloOrigen = datos.titulo || '';
+  // Primero las rutas de la misma agrupación (p. ej. la misma agencia en otra nave).
+  destinosOtra.sort(function (a, b) {
+    const pa = parsearNombreAgrupacion(a).titulo === tituloOrigen ? 0 : 1;
+    const pb = parsearNombreAgrupacion(b).titulo === tituloOrigen ? 0 : 1;
+    return pa - pb;
+  });
+  function navesTienda_(i) {
+    const n = filasDatos[i].naves;
+    if (n) return { c60: Number(n.c60) || 0, pta: Number(n.pta) || 0, cart: Number(n.cart) || 0 };
+    return { c60: 0, pta: Number(filasDatos[i].contados) || 0, cart: 0 };
+  }
+  function sumaNaves_(n) { return (n.c60 || 0) + (n.pta || 0) + (n.cart || 0); }
+  // Reparto por defecto de "cuantos" palets en el orden de quitar (PTA → CART. → 60).
+  function repartoPorDefecto_(i, cuantos) {
+    const disp = navesTienda_(i);
+    const res = { c60: 0, pta: 0, cart: 0 };
+    let resto = cuantos;
+    ORDEN_QUITAR_OTRA_.forEach(function (c) { const t = Math.min(resto, disp[c]); res[c] = t; resto -= t; });
+    if (resto > 0) res.pta += resto; // sin desglose por nave: todo a PTA
+    return res;
+  }
+  function etiquetaDestino_(nombre) {
+    const p = parsearNombreAgrupacion(nombre);
+    return (p.titulo === tituloOrigen && p.ubicacion) ? p.ubicacion : p.titulo + (p.ubicacion ? ' (' + p.ubicacion + ')' : '');
+  }
+  function textoNaves_(n) {
+    return NAVES_OTRA_.filter(function (x) { return n[x.campo] > 0; }).map(function (x) { return x.etiqueta + ': ' + n[x.campo]; }).join(' · ');
+  }
+  const otra = filasDatos.map(function (f) {
+    if (f.cerrada || !destinosOtra.length) return null;
+    const g = (datos.otrasGuardadas || []).find(function (x) { return x.tienda === f.nombre; });
+    if (!g || destinosOtra.indexOf(g.destino) < 0) return null;
+    const n = g.naves || {};
+    const naves = { c60: Number(n.c60) || 0, pta: Number(n.pta) || 0, cart: Number(n.cart) || 0 };
+    return sumaNaves_(naves) > 0 ? { destino: g.destino, naves: naves } : null;
+  });
+  function paletsOtra_(i) { return otra[i] ? sumaNaves_(otra[i].naves) : 0; }
+  // Si ahora quedan menos palets sin cargar que los que iban a otra
+  // agrupación, se mandan solo los que quedan (o ninguno).
+  function encajarOtra_(i, quedan) {
+    if (!otra[i]) return;
+    const po = paletsOtra_(i);
+    if (po <= quedan) return;
+    if (quedan <= 0) { otra[i] = null; return; }
+    const n = otra[i].naves;
+    let sobra = po - quedan;
+    ['c60', 'cart', 'pta'].forEach(function (c) { const t = Math.min(sobra, n[c]); n[c] -= t; sobra -= t; });
+  }
+  function abrirOtraAgrupacion_(i) {
+    const f = filasDatos[i];
+    const quedan = Math.max(0, f.contados - cargaFila(i));
+    if (!quedan && !otra[i]) return;
+    const disp = navesTienda_(i);
+    const hayDesglose = !!f.naves && sumaNaves_(disp) > 0;
+    const inicial = otra[i] ? Object.assign({}, otra[i].naves) : repartoPorDefecto_(i, quedan);
+    // Sin agrupación marcada de primeras: hay que desplegar y elegirla
+    // (al modificar una que ya estaba, sale la elegida).
+    const destinoInicial = otra[i] ? otra[i].destino : '';
+    const previo = document.getElementById('otra-agr-overlay');
+    if (previo) previo.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'otra-agr-overlay';
+    overlay.className = 'modal-overlay confirm-puntual-overlay';
+    overlay.style.display = 'flex';
+    const nombreTienda = escapeHtml(quitarCodigoTienda(f.nombre));
+    overlay.innerHTML =
+      '<div class="modal-box confirm-puntual-box otra-agr-box" role="alertdialog" aria-modal="true" aria-labelledby="otra-agr-titulo">' +
+        '<div class="confirm-puntual-icono">' + ICONO_PALET_CAMION_20_ + '</div>' +
+        '<h3 id="otra-agr-titulo">Sacar palets por otra agrupación</h3>' +
+        '<div class="confirm-puntual-cuerpo">' +
+          '<p><b>' + nombreTienda + '</b>: ' + f.contados + ' contados · <b>' + cargaFila(i) + '</b> van en este camión · <b>' + quedan + '</b> sin cargar.</p>' +
+          '<div class="otra-agr-campo"><b>¿Por qué agrupación salen?</b><select id="otra-agr-destino">' +
+            '<option value=""' + (destinoInicial ? '' : ' selected') + ' disabled>Elige la agrupación…</option>' +
+            destinosOtra.map(function (d) { return '<option value="' + escapeHtml(d) + '"' + (d === destinoInicial ? ' selected' : '') + '>' + escapeHtml(d) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="otra-agr-campo"><b>' + (hayDesglose ? '¿Qué palets son? (de qué nave)' : '¿Cuántos palets?') + '</b><div class="otra-agr-naves">' +
+            (hayDesglose ? NAVES_OTRA_ : [{ campo: 'pta', etiqueta: 'Palets' }]).map(function (x) {
+              const max = hayDesglose ? disp[x.campo] : quedan;
+              return '<label class="otra-agr-nave' + (max ? '' : ' off') + '"><small>' + x.etiqueta + (hayDesglose ? ' · contados ' + max : '') + '</small>' +
+                '<input type="number" min="0" step="1" inputmode="numeric" data-oan="' + x.campo + '" max="' + max + '" value="' + (inicial[x.campo] || 0) + '"' + (max ? '' : ' disabled') + '></label>';
+            }).join('') +
+          '</div></div>' +
+          '<div class="otra-agr-resumen"></div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          (otra[i] ? '<button type="button" class="modal-enlace izq" data-oa="quitar">No mandar nada</button>' : '') +
+          '<button type="button" class="modal-cancel" data-oa="no">Cancelar</button>' +
+          '<button type="button" class="modal-confirm" data-oa="si"></button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    const sel = overlay.querySelector('#otra-agr-destino');
+    const ins = Array.prototype.slice.call(overlay.querySelectorAll('input[data-oan]'));
+    const resumen = overlay.querySelector('.otra-agr-resumen');
+    const btnSi = overlay.querySelector('[data-oa="si"]');
+    function leer() {
+      const n = { c60: 0, pta: 0, cart: 0 };
+      ins.forEach(function (inp) {
+        const v = parseInt(inp.value, 10);
+        n[inp.getAttribute('data-oan')] = isNaN(v) || v < 0 ? 0 : v;
+      });
+      return n;
+    }
+    function pintar() {
+      const n = leer();
+      const total = sumaNaves_(n);
+      let error = '';
+      if (hayDesglose) {
+        NAVES_OTRA_.forEach(function (x) { if (n[x.campo] > disp[x.campo] && !error) error = 'En ' + x.etiqueta + ' solo hay ' + disp[x.campo] + ' contados.'; });
+      }
+      if (!error && total > quedan) error = 'Solo quedan ' + quedan + ' sin cargar: no se pueden mandar ' + total + '.';
+      const sinDestino = !sel.value;
+      resumen.classList.toggle('mal', !!error);
+      sel.classList.toggle('sin-elegir', sinDestino);
+      if (error) resumen.textContent = error;
+      else if (!total) resumen.textContent = 'Indica cuántos palets salen por la otra agrupación.';
+      else if (sinDestino) resumen.textContent = 'Elige por qué agrupación salen los ' + total + (total === 1 ? ' palet.' : ' palets.');
+      else {
+        const destino = sel.value;
+        const aqui = repartoPorDefecto_(i, 0);
+        const navesAqui = navesTienda_(i);
+        // Lo que se carga aquí, por nave: lo contado menos lo que no se carga (PTA → CART. → 60).
+        const noCarga = repartoPorDefecto_(i, quedan);
+        NAVES_OTRA_.forEach(function (x) { aqui[x.campo] = Math.max(0, navesAqui[x.campo] - noCarga[x.campo]); });
+        resumen.innerHTML = 'Hoy <b>' + nombreTienda + '</b> saldrá por dos agrupaciones:<br>' +
+          '· <b>' + cargaFila(i) + '</b> por ' + escapeHtml(datos.tituloCompleto || tituloOrigen) + (hayDesglose && textoNaves_(aqui) ? ' <span class="gris">(' + textoNaves_(aqui) + ')</span>' : '') + '<br>' +
+          '· <b>' + total + '</b> por ' + escapeHtml(destino) + (hayDesglose ? ' <span class="gris">(' + textoNaves_(n) + ')</span>' : '') +
+          (quedan - total > 0 ? '<br><span class="gris">Quedan ' + (quedan - total) + ' en nave.</span>' : '');
+      }
+      btnSi.disabled = !!error || !total || sinDestino;
+      btnSi.textContent = 'Sacar ' + total + (total === 1 ? ' palet' : ' palets') + (sinDestino ? '' : ' por ' + etiquetaDestino_(sel.value));
+    }
+    ins.forEach(function (inp) { inp.oninput = pintar; });
+    sel.onchange = pintar;
+    pintar();
+    function cerrar() { overlay.remove(); document.removeEventListener('keydown', teclas, true); }
+    function teclas(e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); cerrar(); } }
+    document.addEventListener('keydown', teclas, true);
+    overlay.querySelector('[data-oa="no"]').onclick = cerrar;
+    const btnQuitar = overlay.querySelector('[data-oa="quitar"]');
+    if (btnQuitar) btnQuitar.onclick = function () { otra[i] = null; cerrar(); refrescar(); };
+    btnSi.onclick = function () {
+      if (btnSi.disabled || !sel.value) return;
+      const n = leer();
+      otra[i] = { destino: sel.value, naves: hayDesglose ? n : { c60: 0, pta: sumaNaves_(n), cart: 0 } };
+      cerrar();
+      refrescar();
+    };
+    setTimeout(function () { const p = ins.find(function (x) { return !x.disabled; }); if (p) { p.focus(); p.select(); } }, 30);
+  }
+  tabla.addEventListener('click', function (e) {
+    const b = e.target.closest('[data-oa-i]');
+    if (!b) return;
+    e.preventDefault();
+    abrirOtraAgrupacion_(Number(b.getAttribute('data-oa-i')));
+  });
+
   function preguntarTipoQuitar(i, alElegir, alCancelar) {
     const f = filasDatos[i];
     const v = cargaFila(i);
@@ -1470,7 +1640,7 @@ function mostrarModalAjustarCarga(datos) {
   function refrescar() {
     let totContados = 0, totCargar = 0, pasadas = 0, vacias = 0;
     const totCamion = camiones.map(function () { return { palets: 0, tiendas: 0 }; });
-    let sinCamion = 0, descuadres = 0;
+    let sinCamion = 0, descuadres = 0, totOtra = 0;
     inputs.forEach(function (inp) {
       const i = Number(inp.getAttribute('data-i'));
       const f = filasDatos[i];
@@ -1514,17 +1684,44 @@ function mostrarModalAjustarCarga(datos) {
       inp.classList.toggle('pasado', pasado || vacio);
       q.classList.toggle('pasado', pasado || vacio);
       q.classList.toggle('cero', !vacio && !pasado && v === f.contados);
-      if (vacio) q.textContent = 'Falta';
-      else if (pasado) q.textContent = '+' + (v + f.otros - f.limite) + ' límite';
-      else if (f.contados - v > 0) q.textContent = f.contados - v;
-      else if (v > f.contados) q.textContent = '+' + (v - f.contados) + ' contado';
-      else q.textContent = '—';
+      let txt;
+      if (vacio) txt = 'Falta';
+      else if (pasado) txt = '+' + (v + f.otros - f.limite) + ' límite';
+      else if (f.contados - v > 0) txt = String(f.contados - v);
+      else if (v > f.contados) txt = '+' + (v - f.contados) + ' contado';
+      else txt = '—';
+      // Palets por otra agrupación: chip con el destino (se pulsa para
+      // cambiarlo) o, si quedan palets sin cargar, el botón para mandarlos.
+      const quedanFila = vacio ? 0 : Math.max(0, f.contados - v);
+      encajarOtra_(i, quedanFila);
+      const po = paletsOtra_(i);
+      totOtra += po;
+      const sub = custom.querySelector('[data-oas="' + i + '"]');
+      if (sub) {
+        sub.hidden = !po;
+        sub.textContent = po ? po + (po === 1 ? ' palet sale' : ' palets salen') + ' por ' + otra[i].destino : '';
+      }
+      let htmlNave = escapeHtml(txt);
+      let tituloOtra = '';
+      if (po) {
+        const resto = quedanFila - po;
+        htmlNave = (pasado ? '<span class="oa-num">' + escapeHtml(txt) + '</span>' : (resto > 0 ? '<span class="oa-num">' + resto + '</span>' : '')) +
+          '<button type="button" class="oa-chip" data-oa-i="' + i + '" title="Salen por ' + escapeHtml(otra[i].destino) + ' · pulsa para cambiarlo">↪ ' + po + ' → ' + escapeHtml(etiquetaDestino_(otra[i].destino)) + '</button>';
+        if (!pasado) q.classList.remove('pasado');
+        tituloOtra = po + ' salen por ' + otra[i].destino + (resto > 0 ? ' · quedan ' + resto + ' en nave' : '');
+      } else if (quedanFila > 0 && destinosOtra.length && !pasado) {
+        htmlNave += '<button type="button" class="oa-btn" data-oa-i="' + i + '" title="Sacar estos palets por otra agrupación">↪ Otra agrupación</button>';
+      }
+      // Solo se repinta si cambia (así no desaparece el botón justo cuando
+      // se pulsa al salir de una casilla).
+      if (q.getAttribute('data-html') !== htmlNave) { q.innerHTML = htmlNave; q.setAttribute('data-html', htmlNave); }
       q.title = vacio ? 'Indica un número'
         : pasado ? (v + f.otros - f.limite) + ' palet(s) por encima del límite'
         : f.contados - v > 0 ? 'Quedan ' + (f.contados - v) + ' en nave'
         : v > f.contados ? (v - f.contados) + ' más de lo contado' : 'No queda nada en nave';
+      if (tituloOtra) q.title = tituloOtra;
     });
-    custom.querySelector('.modal-carga-stats').innerHTML = statsCargaHtml_(totContados, totCargar, Math.max(0, totContados - totCargar));
+    custom.querySelector('.modal-carga-stats').innerHTML = statsCargaHtml_(totContados, totCargar, Math.max(0, totContados - totCargar - totOtra), totOtra);
     custom.querySelector('.modal-carga-pasadas').innerHTML = pasadas
       ? '<div class="modal-envio-aviso modal-envio-alerta"><div class="modal-envio-aviso-titulo">' + ICONO_AVISO_16_ +
           '<span>' + pasadas + (pasadas === 1 ? ' tienda sigue' : ' tiendas siguen') + ' por encima de su límite</span></div></div>'
@@ -1619,6 +1816,7 @@ function mostrarModalAjustarCarga(datos) {
   document.getElementById('modal-restablecer-btn').onclick = function () {
     inputs.forEach(function (inp) { inp.value = filasDatos[inp.getAttribute('data-i')].contados; });
     tipoQuitar.forEach(function (t, i) { tipoQuitar[i] = null; });
+    otra.forEach(function (o, i) { otra[i] = null; });
     refrescar();
   };
   function cancelar() {
@@ -1679,7 +1877,12 @@ function mostrarModalAjustarCarga(datos) {
       const qs = sobrestockQuitado(i, valor(inp));
       if (qs > 0) quitarSob[filasDatos[i].nombre] = qs;
     });
-    datos.onGuardar(cargas, camionesParaGuardar(), quitarSob);
+    // Palets que salen por otra agrupación: [{ tienda, destino, naves }].
+    const otras = [];
+    filasDatos.forEach(function (f, i) {
+      if (paletsOtra_(i) > 0) otras.push({ tienda: f.nombre, destino: otra[i].destino, naves: Object.assign({}, otra[i].naves) });
+    });
+    datos.onGuardar(cargas, camionesParaGuardar(), quitarSob, otras);
   };
 }
 

@@ -6208,3 +6208,71 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
   .inicio-card-header:has(.inicio-btn-naves) { flex-wrap: wrap; }
   .inicio-card-header:has(.inicio-btn-naves) .inicio-contadores { flex-wrap: wrap; }
 }
+
+/* ---- Palets por otra agrupación (Ajustar carga del camión) ---- */
+.modal-carga-ajuste td.nave .oa-num { margin-right: 6px; }
+.oa-btn, .oa-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; font-family: inherit; vertical-align: middle;
+}
+.oa-btn { margin-left: 6px; border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; }
+.oa-btn:hover { background: #e0e7ff; }
+.oa-chip { border: 1px solid #a5b4fc; background: #e0e7ff; color: #3730a3; font-weight: 800; }
+.oa-chip:hover { background: #c7d2fe; }
+.modal-otra-sub { display: block; margin-top: 2px; font-size: 11px; font-weight: 600; color: #4338ca; }
+.modal-otra-sub[hidden] { display: none; }
+.modal-envio-stat.otra-agr { background: #eef2ff; }
+.modal-envio-stat.otra-agr .val { color: #4338ca; }
+.otra-agr-box { max-width: 500px; }
+.otra-agr-campo { margin-top: 12px; }
+.otra-agr-campo > b { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #5b6472; margin-bottom: 6px; }
+.otra-agr-campo select {
+  width: 100%; padding: 9px 10px; border: 1px solid #cbd2dc; border-radius: 8px; font-size: 14px; font-weight: 600;
+  background: #fff; color: var(--ink); font-family: inherit;
+}
+.otra-agr-naves { display: flex; gap: 8px; }
+.otra-agr-campo select.sin-elegir { color: #8a93a2; border-color: #a5b4fc; }
+.otra-agr-campo select option { color: var(--ink); }
+.otra-agr-nave { flex: 1; border: 1px solid #d5dbe4; border-radius: 10px; padding: 8px 6px; text-align: center; background: #fff; }
+.otra-agr-nave small { display: block; font-size: 11px; color: #6b7686; font-weight: 700; }
+.otra-agr-nave input {
+  width: 56px; text-align: center; font-size: 16px; font-weight: 800; border: 1px solid #cbd2dc; border-radius: 6px;
+  padding: 4px; margin-top: 4px; font-family: inherit;
+}
+.otra-agr-nave.off { opacity: .45; }
+.otra-agr-resumen { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #eef2ff; color: #312e81; font-size: 13px; line-height: 1.55; }
+.otra-agr-resumen .gris { opacity: .7; }
+.otra-agr-resumen.mal { background: #fdecec; color: #9b2c2c; }
+/* Cabecera de la agrupación: pastilla «+N otra agrupación» / «−N a otra agrupación». */
+.badge-otra-agr {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid #c7d2fe; background: #e0e7ff; color: #3730a3; font-size: 12px; font-weight: 800;
+  white-space: nowrap; cursor: pointer; font-family: inherit;
+}
+.badge-otra-agr.sale { background: #f3f4f6; border-color: #d5dbe4; color: #5b6472; }
+.badge-otra-agr.abierto { background: #4338ca; border-color: #4338ca; color: #fff; }
+.otra-agr-pop {
+  position: fixed; z-index: 3000; width: 380px; max-width: calc(100vw - 16px); max-height: 70vh; overflow-y: auto;
+  background: #fff; border: 1px solid #e2e5ea; border-radius: 14px; box-shadow: 0 18px 40px rgba(15, 23, 42, .18);
+  padding: 14px 16px; font-size: 13px; color: var(--ink); text-align: left;
+}
+.otra-agr-pop h4 { margin: 0 0 2px; font-size: 14px; color: #312e81; }
+.otra-agr-pop .sub { color: #6b7686; font-size: 12px; margin-bottom: 4px; }
+.otra-agr-grupo { border: 1px solid #e0e7ff; background: #f8f9ff; border-radius: 10px; padding: 9px 11px; margin-top: 8px; }
+.otra-agr-grupo .t { display: flex; justify-content: space-between; gap: 10px; font-weight: 800; font-size: 12.5px; }
+.otra-agr-grupo .t span:last-child { color: #4338ca; }
+.otra-agr-grupo ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.otra-agr-grupo li { display: flex; justify-content: space-between; padding: 3px 0; border-top: 1px dashed #e2e5ea; font-size: 12.5px; }
+.otra-agr-grupo li small { color: #6b7686; font-weight: 600; margin-left: 6px; }
+.otra-agr-grupo .ir {
+  margin-top: 6px; padding: 0; border: none; background: none; font-size: 12px; font-weight: 700; color: #4338ca;
+  cursor: pointer; font-family: inherit;
+}
+.otra-agr-grupo .por { font-size: 11px; color: #8a93a2; margin-top: 4px; }
+.otra-agr-pop .total { margin-top: 10px; padding-top: 8px; border-top: 1px solid #e2e5ea; display: flex; justify-content: space-between; font-size: 12.5px; color: #5b6472; }
+.otra-agr-pop .total b { color: var(--ink); }
+
+/* Franja amarilla del conteo especial (Rutas y tiendas): va dentro de un
+   contenedor que se repinta al empezar/terminar la edición. */
+#pl-aviso-especial-wrap { flex-basis: 100%; width: 100%; }
+#pl-aviso-especial-wrap:empty { display: none; }

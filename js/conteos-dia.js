@@ -184,6 +184,8 @@ function aplicarRefrescoConteoDiaEnVivo_(data) {
     const panelNuevo = crearSeccionPanel(seccion, data.dia, data.fecha, data.esHoy);
     panelViejo.replaceWith(panelNuevo);
   });
+  // «+N otra agrupación» / «−N a otra agrupación» en las cabeceras.
+  pintarPastillasOtraAgrupacion_();
 }
 
 function renderContenidoDia(data) {
@@ -257,6 +259,8 @@ function renderContenidoDia(data) {
 
   renderResumenDia(data);
   renderMenuRapido(data);
+  // «+N otra agrupación» / «−N a otra agrupación» en las cabeceras.
+  pintarPastillasOtraAgrupacion_();
 }
 
 /**

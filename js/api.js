@@ -12,6 +12,7 @@ const METODOS_REMOTOS_ = {
   enviarDefinitivoAgencia: 'enviarDefinitivoAgencia',
   getListaCarga: 'getListaCarga',
   guardarCargaAjustada: 'guardarCargaAjustada',
+  guardarPaletsOtraAgrupacion: 'guardarPaletsOtraAgrupacion',
   enviarInformaticaAgencia: 'enviarInformaticaAgencia',
   guardarObservacion: 'guardarObservacion',
   editarObservacion: 'editarObservacion',
