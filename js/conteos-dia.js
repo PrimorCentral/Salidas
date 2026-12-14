@@ -175,9 +175,25 @@ function aplicarRefrescoConteoDiaEnVivo_(data) {
   const panelesPorClave = {};
   panelesActuales.forEach(function (p) { panelesPorClave[p.getAttribute('data-seccion-key')] = p; });
 
+  // Ha cambiado la lista de agrupaciones del día (al cambiar la ubicación u
+  // hora de carga de una ruta cambia su nombre; o se ha creado, borrado o
+  // reordenado alguna): los paneles ya no se pueden emparejar por nombre,
+  // así que se vuelve a pintar el día entero. Si alguien está escribiendo
+  // en alguna agrupación, se espera al siguiente sondeo para no perder nada.
+  const nombresPantalla = Array.prototype.map.call(panelesActuales, function (p) { return p.getAttribute('data-seccion-key'); });
+  const nombresServidor = data.secciones.map(function (s) { return s.nombre; });
+  if (nombresPantalla.join('\n') !== nombresServidor.join('\n')) {
+    const enUso = Array.prototype.some.call(panelesActuales, function (p) { return p._enUso && p._enUso(); });
+    if (enUso) return;
+    const scrollY = window.scrollY;
+    renderContenidoDia(data);
+    window.scrollTo(0, scrollY);
+    return;
+  }
+
   data.secciones.forEach(function (seccion) {
     const panelViejo = panelesPorClave[seccion.nombre];
-    if (!panelViejo) return; // agrupación nueva que no estaba antes: se verá al recargar/cambiar de fecha, no forzamos nada aquí
+    if (!panelViejo) return; // no debería pasar: la lista ya se ha comparado arriba
     if (panelViejo._enUso && panelViejo._enUso()) return; // el usuario está trabajando aquí: no tocar
     const firmaNueva = JSON.stringify([seccion, data.dia, data.esHoy]);
     if (panelViejo._firma === firmaNueva) return; // sin cambios de verdad: no reconstruir el DOM para nada

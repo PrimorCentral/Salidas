@@ -1607,6 +1607,25 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         marcarGuardando(panel, false);
         guardandoAhora_ = false;
         if (btnGuardarConteo) btnGuardarConteo.disabled = false;
+        // El servidor lo rechaza porque la carga está ajustada (o con la
+        // previsión enviada) y esta pantalla no se había enterado: se avisa
+        // y se pone el día al día con lo guardado, sin dejarlo pendiente.
+        if (textoDeError_(err).indexOf('Conteo bloqueado') === 0) {
+          marcarTodoGuardado_();
+          mostrarErrorFijo({
+            titulo: 'Conteo bloqueado',
+            donde: tituloAgr_ + ' · ' + formatearFechaLarga(fecha),
+            queHaPasado: 'Lo que has escrito NO se ha guardado: la carga de esta agrupación ya está ajustada.',
+            pasos: [
+              'La pantalla se ha puesto al día con lo que hay guardado.',
+              'Si hay que cambiar algo, avisa a un responsable para que lo desbloquee.'
+            ],
+            error: err
+          });
+          cargarConteoDia();
+          if (onDone) onDone(false);
+          return;
+        }
         marcarCambiosSinGuardar_(); // el guardado falló: sigue habiendo cambios sin guardar
         avisarNoGuardado_(err);
         if (onDone) onDone(false);
