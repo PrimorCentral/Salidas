@@ -8,6 +8,19 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.32',
+    fecha: '2026-12-15',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: en la ventana «Grupos de palets» cada grupo tiene dos flechas para subirlo o bajarlo y dejarlos en el orden que se quiera. Ese orden es el que sale en el conteo diario, al imprimir y en el PDF Control responsables. Las tiendas sin grupo no se mueven de su sitio' },
+      { tipo: 'nuevo',      texto: 'Bloqueos y cambios: en «Grupos de palets» también se pueden ordenar los grupos solo para un día, sin cambiar los de siempre' },
+      { tipo: 'mejora',     texto: 'Rutas y tiendas: al aplicar los grupos de palets en otros días se copia también su orden, y antes de guardar se ve cómo quedará en cada día' },
+      { tipo: 'mejora',     texto: 'Conteos: el aviso «Conteo bloqueado» enseña también el día en que se ajustó la carga o se envió la previsión, por ejemplo «14/12 - 13:25h»' },
+      { tipo: 'mejora',     texto: 'Verificar conteo: la ventana avisa en rojo de que solo se verifique si es un conteo real, no una previsión' },
+      { tipo: 'correccion', texto: 'Conteos: si la pantalla no se había actualizado, se podían cambiar palets de una agrupación con la carga ya ajustada. Ahora no se guardan: sale el aviso «Conteo bloqueado» y la pantalla se pone al día. Los administradores y quien tenga el permiso «Ajustar carga» pueden seguir guardando' },
+      { tipo: 'correccion', texto: 'Conteos: al cambiar la ubicación o la hora de carga de una agrupación, o al crearla, borrarla o reordenarla, el conteo abierto en otros equipos no se actualizaba. Ahora se actualiza solo, sin interrumpir a quien esté escribiendo' }
+    ]
+  },
+  {
     version: '2.1.31',
     fecha: '2026-12-12',
     cambios: [
