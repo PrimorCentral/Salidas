@@ -435,7 +435,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   });
 
   /* ---------------- CARGA DEL CAMIÓN ----------------
-   * seccion.carga = { origen: 'ajuste'|'prevision'|'definitivo', hora, por,
+   * seccion.carga = { origen: 'ajuste'|'prevision'|'definitivo', fecha ('DD/MM'), hora, por,
    *   lista: [{tienda, contados, cargar, cerrada}] } o null.
    * "contados" es el TOTAL que tenía la tienda cuando se fijó la carga.
    * Una tienda está "ajustada" si se fijó con cargar ≠ contados; si después
@@ -607,7 +607,14 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   // Ficha del modal: motivo, quién y hora del bloqueo.
   function fichaBloqueo_() {
     const c = seccion.carga || {};
-    return [['Motivo', tituloBloqueo_()], ['Por', nombreLegible_(c.por)], ['Hora', c.hora]];
+    return [['Motivo', tituloBloqueo_()], ['Por', nombreLegible_(c.por)], ['Hora', cuandoBloqueo_()]];
+  }
+  // Día y hora del bloqueo: "14/12 - 13:25h" (el conteo se puede ajustar un
+  // día y mirarse otro). Si el servidor no manda la fecha, solo la hora.
+  function cuandoBloqueo_() {
+    const c = seccion.carga || {};
+    if (!c.hora) return '';
+    return (c.fecha ? c.fecha + ' - ' : '') + c.hora + 'h';
   }
   function tituloBloqueo_() {
     return (seccion.carga && seccion.carga.origen === 'prevision') ? 'Previsión enviada' : 'Carga ajustada';
@@ -629,7 +636,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   }
   function quienAjusto_() {
     const c = seccion.carga || {};
-    return [c.por, c.hora].filter(Boolean).join(' · ');
+    return [c.por, cuandoBloqueo_()].filter(Boolean).join(' · ');
   }
   // Tiendas cuya carga (ajustada, de la previsión o del definitivo ya
   // enviado) no coincide con lo contado: { 'NOMBRE TIENDA': palets }.
@@ -718,7 +725,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
       const c = seccion.carga || {};
       avisoBloqueo.innerHTML = SVG_CANDADO_CARGA_ +
         '<span class="aviso-carga-texto"><b>Conteo bloqueado</b> · ' + escapeHtml(tituloBloqueo_()) +
-        (c.por ? ' por ' + escapeHtml(nombreLegible_(c.por)) : '') + (c.hora ? ' a las ' + escapeHtml(c.hora) : '') + '</span>' +
+        (c.por ? ' por ' + escapeHtml(nombreLegible_(c.por)) : '') + (c.hora ? ' · ' + escapeHtml(cuandoBloqueo_()) : '') + '</span>' +
         '<span class="aviso-carga-accion">' + (puedeDesbloquearCarga_() ? 'Pulsa el candado para desbloquearlo' : 'Avisa a un responsable') + '</span>';
     } else {
       avisoBloqueo.classList.remove('ajustando');
@@ -2482,6 +2489,7 @@ if (callback) callback(true, mensaje);
     const ahora = new Date();
     seccion.carga = {
       origen: tipo,
+      fecha: ('0' + ahora.getDate()).slice(-2) + '/' + ('0' + (ahora.getMonth() + 1)).slice(-2),
       hora: ('0' + ahora.getHours()).slice(-2) + ':' + ('0' + ahora.getMinutes()).slice(-2),
       por: SESSION_NOMBRE || (resultado && resultado.enviadoPor) || '',
       lista: (resultado && Array.isArray(resultado.listaCarga)) ? resultado.listaCarga : (seccion.carga ? seccion.carga.lista : null),
