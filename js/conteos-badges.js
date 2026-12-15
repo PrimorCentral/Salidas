@@ -52,6 +52,9 @@ function badgePrevision(seccion) {
  * conteo salga un solo bloque con una sola cabecera (y su contador) aunque
  * en Rutas y tiendas no estén todas seguidas (p. ej. una tienda puntual
  * colocada más abajo). El resto de tiendas no cambia de orden.
+ * Si los grupos se han ordenado a mano (notaGrupoPos), salen en ese orden:
+ * se reparten entre los mismos huecos que ya ocupaban los grupos, así que
+ * las tiendas sin grupo se quedan donde estaban.
  */
 function juntarGruposDePalets(tiendas) {
   const porGrupo = {};
@@ -60,14 +63,71 @@ function juntarGruposDePalets(tiendas) {
     (porGrupo[t.notaGrupoId] = porGrupo[t.notaGrupoId] || []).push(t);
   });
   const puestos = {};
+  const enOrden = []; // grupos según aparece su primera tienda
+  (tiendas || []).forEach(function (t) {
+    if (!t.notaGrupoId || puestos[t.notaGrupoId]) return;
+    puestos[t.notaGrupoId] = true;
+    enOrden.push({ id: t.notaGrupoId, posicion: t.notaGrupoPos });
+  });
+  const ordenados = ordenarGruposPorPosicion_(enOrden);
+  const vistos = {};
+  let hueco = 0;
   const res = [];
   (tiendas || []).forEach(function (t) {
     if (!t.notaGrupoId) { res.push(t); return; }
-    if (puestos[t.notaGrupoId]) return;
-    puestos[t.notaGrupoId] = true;
-    porGrupo[t.notaGrupoId].forEach(function (m) { res.push(m); });
+    if (vistos[t.notaGrupoId]) return;
+    vistos[t.notaGrupoId] = true;
+    porGrupo[ordenados[hueco++].id].forEach(function (m) { res.push(m); });
   });
   return res;
+}
+
+/** Ordena grupos de palets por la posición elegida a mano con las flechas
+ *  de la ventana «Grupos de palets». Los que no tienen posición van detrás,
+ *  en el orden en que venían; si ninguno tiene, no cambia nada. */
+function ordenarGruposPorPosicion_(grupos) {
+  return grupos
+    .map(function (g, i) { return { g: g, i: i, p: g.posicion != null ? Number(g.posicion) : Infinity }; })
+    .sort(function (a, b) { return a.p === b.p ? a.i - b.i : (a.p < b.p ? -1 : 1); })
+    .map(function (x) { return x.g; });
+}
+
+/** Flechas de subir / bajar un grupo en la ventana «Grupos de palets»
+ *  (la de Rutas y tiendas y la de Bloqueos y cambios). */
+function flechasGrupoPaletsHtml_(idx, total) {
+  function boton(dir, titulo, trazo, apagado) {
+    return '<button type="button" data-grupo-mover="' + dir + '" data-grupo-mover-idx="' + idx + '" title="' + titulo + '" aria-label="' + titulo + '"' + (apagado ? ' disabled' : '') + '>' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + trazo + '"/></svg></button>';
+  }
+  return '<span class="grupos2-flechas">' +
+    boton(-1, 'Subir grupo', 'm6 15 6-6 6 6', idx === 0) +
+    boton(1, 'Bajar grupo', 'm6 9 6 6 6-6', idx === total - 1) +
+  '</span>';
+}
+
+/** Conecta las flechas: alMover(desde, hasta) cambia el orden y repinta.
+ *  Después se deja a la vista el grupo movido y el foco en su flecha, para
+ *  poder subirlo o bajarlo varias veces seguidas. */
+function conectarFlechasGrupoPalets_(raiz, alMover) {
+  raiz.querySelectorAll('[data-grupo-mover]').forEach(function (btn) {
+    // Sin esto, si se estaba escribiendo en un campo, al salir de él se
+    // repinta la ventana y se pierde la pulsación de la flecha.
+    btn.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      const dir = Number(btn.getAttribute('data-grupo-mover'));
+      const desde = Number(btn.getAttribute('data-grupo-mover-idx'));
+      const hasta = desde + dir;
+      alMover(desde, hasta);
+      const nuevas = raiz.querySelectorAll('[data-grupo-mover-idx="' + hasta + '"]');
+      if (!nuevas.length) return;
+      const tarjeta = nuevas[0].closest('.grupos2-card');
+      if (tarjeta) tarjeta.scrollIntoView({ block: 'nearest' });
+      const misma = Array.prototype.filter.call(nuevas, function (b) { return b.getAttribute('data-grupo-mover') === String(dir); })[0];
+      const foco = misma && !misma.disabled ? misma : Array.prototype.filter.call(nuevas, function (b) { return !b.disabled; })[0];
+      if (foco) foco.focus({ preventScroll: true });
+    });
+  });
 }
 
 function filaGrupoHeaderHtml(t, nombresGrupo, tienePeso, tieneCExpress, tieneSobrestock, tieneViernes, tieneDomingo) {

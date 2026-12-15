@@ -2862,13 +2862,13 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
 
   // Reconstruye los grupos ya guardados a partir de las tiendas de la
   // ruta: todas las que comparten el mismo notaGrupoId son un grupo.
-  const grupos = [];
+  let grupos = [];
   const indicePorId = {};
   seccion.tiendas.forEach(function (t) {
     if (!t.notaGrupoId) return;
     if (!(t.notaGrupoId in indicePorId)) {
       indicePorId[t.notaGrupoId] = grupos.length;
-      grupos.push({ texto: t.nota || '', limite: t.notaLimite != null ? String(t.notaLimite) : '', tipo: t.notaGrupoTipo || '', rows: [], puntuales: [] });
+      grupos.push({ texto: t.nota || '', limite: t.notaLimite != null ? String(t.notaLimite) : '', tipo: t.notaGrupoTipo || '', posicion: t.notaGrupoPos, rows: [], puntuales: [] });
     }
     grupos[indicePorId[t.notaGrupoId]].rows.push(t.row);
   });
@@ -2882,10 +2882,24 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
     // monta con los datos del propio grupo que vienen en el cambio puntual.
     if (!(p.grupoId in indicePorId)) {
       indicePorId[p.grupoId] = grupos.length;
-      grupos.push({ texto: p.grupoTexto || '', limite: p.grupoLimite != null ? String(p.grupoLimite) : '', tipo: p.grupoTipo || '', rows: [], puntuales: [] });
+      grupos.push({ texto: p.grupoTexto || '', limite: p.grupoLimite != null ? String(p.grupoLimite) : '', tipo: p.grupoTipo || '', posicion: p.grupoPos, rows: [], puntuales: [] });
     }
     grupos[indicePorId[p.grupoId]].puntuales.push(p.id);
   });
+  // Orden de los grupos: el elegido con las flechas, si lo hay; si no, el de
+  // siempre (según la primera tienda de cada grupo).
+  let ordenManual = grupos.some(function (g) { return g.posicion != null; });
+  grupos = ordenarGruposPorPosicion_(grupos);
+
+  /** true si hay que guardar el orden de la ventana: se han usado las
+   *  flechas (ahora o antes) o no coincide con el orden de las tiendas. */
+  function hayOrdenPropio() {
+    if (ordenManual) return true;
+    const primeras = grupos
+      .filter(function (g) { return g.rows.length > 0; })
+      .map(function (g) { return Math.min.apply(null, g.rows); });
+    return primeras.some(function (r, i) { return i > 0 && r < primeras[i - 1]; });
+  }
   function puntualPorId(id) { return puntualesRuta.find(function (p) { return p.id === id; }); }
   function nombrePuntual(p) { return quitarCodigoTienda(quitarMarcadorNombre(p.tienda)); }
 
@@ -2927,9 +2941,16 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
   function cambiosParaDia(d) {
     const presentes = new Set(d.tiendas || []);
     const destino = (d.grupos || []).map(function (g) {
-      return { texto: g.texto, limite: g.limite == null ? null : Number(g.limite), tipo: g.tipo || null, claves: g.claves || [], usado: false };
+      return { texto: g.texto, limite: g.limite == null ? null : Number(g.limite), tipo: g.tipo || null, posicion: g.posicion, claves: g.claves || [], usado: false };
     });
     const cambios = [];
+    // Para ver si cambia el orden: primera tienda de cada grupo ese día.
+    const posTienda = {};
+    (d.tiendas || []).forEach(function (c, i) { if (!(c in posTienda)) posTienda[c] = i; });
+    function primeraTienda(claves) {
+      return Math.min.apply(null, claves.map(function (c) { return c in posTienda ? posTienda[c] : Infinity; }));
+    }
+    const emparejados = [];
     gruposOrigenNormalizados().forEach(function (g) {
       const miembros = g.claves.filter(function (c) { return presentes.has(c); });
       if (!miembros.length) return; // ninguna de sus tiendas va ese día: no se crea
@@ -2945,6 +2966,7 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
         return;
       }
       mejor.usado = true;
+      emparejados.push({ destino: mejor, texto: g.texto, primera: primeraTienda(miembros) });
       if (mejor.texto !== g.texto) cambios.push('Nombre: <s>' + escapeHtml(mejor.texto) + '</s> → <ins>' + escapeHtml(g.texto) + '</ins>');
       if (mejor.limite !== g.limite) cambios.push('Límite de <b>' + escapeHtml(g.texto) + '</b>: <s>' + (mejor.limite == null ? 'sin límite' : mejor.limite) + '</s> → <ins>' + (g.limite == null ? 'sin límite' : g.limite) + '</ins>');
       if (mejor.tipo !== g.tipo) cambios.push('<b>' + escapeHtml(g.texto) + '</b> pasa a ser ' + (g.tipo === 'total' ? 'solo informativo (sin aviso)' : 'con aviso de límite'));
@@ -2958,6 +2980,12 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
     destino.filter(function (dg) { return !dg.usado; }).forEach(function (dg) {
       cambios.push('Se quita el grupo <s>' + escapeHtml(dg.texto) + '</s>');
     });
+    const ordenNuevo = hayOrdenPropio() ? emparejados : emparejados.slice().sort(function (a, b) { return a.primera - b.primera; });
+    const ordenHoy = ordenarGruposPorPosicion_(destino.slice().sort(function (a, b) { return primeraTienda(a.claves) - primeraTienda(b.claves); }))
+      .filter(function (dg) { return dg.usado; });
+    if (ordenNuevo.some(function (x, i) { return x.destino !== ordenHoy[i]; })) {
+      cambios.push('Orden: <ins>' + ordenNuevo.map(function (x) { return escapeHtml(x.texto); }).join(' → ') + '</ins>');
+    }
     return cambios;
   }
 
@@ -3074,6 +3102,7 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
       return (
         '<div class="grupos2-card' + (idx === activo ? ' activo' : '') + '" data-grupo-card="' + idx + '">' +
           '<div class="grupos2-card-cab">' +
+            flechasGrupoPaletsHtml_(idx, grupos.length) +
             '<span class="grupos2-radio" title="Grupo al que se añaden las tiendas"></span>' +
             '<input type="text" class="grupos2-texto" data-grupo-texto="' + idx + '" value="' + escapeAttr(g.texto) + '" placeholder="Texto del grupo (opcional)">' +
             '<input type="text" class="grupos2-limite" inputmode="numeric" data-grupo-limite="' + idx + '" value="' + escapeAttr(g.limite) + '" placeholder="Sin límite" title="Límite de palets del grupo">' +
@@ -3153,6 +3182,12 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
     custom.querySelectorAll('[data-grupo-tipo]').forEach(function (chk) {
       chk.onchange = function () { grupos[Number(chk.getAttribute('data-grupo-tipo'))].tipo = chk.checked ? 'total' : ''; pintarDias(); };
     });
+    conectarFlechasGrupoPalets_(custom, function (desde, hasta) {
+      grupos.splice(hasta, 0, grupos.splice(desde, 1)[0]);
+      ordenManual = true;
+      activo = hasta;
+      pintar();
+    });
     custom.querySelectorAll('[data-grupo-eliminar]').forEach(function (btn) {
       btn.onclick = function (ev) {
         ev.stopPropagation();
@@ -3219,6 +3254,7 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
     // Las tiendas puntuales (cambios puntuales del conteo especial) van
     // dentro de cada grupo ("excepciones") y el servidor las coloca en el
     // mismo momento, así que un grupo puede tener solo tiendas puntuales.
+    const conOrden = hayOrdenPropio();
     const payload = grupos
       .filter(function (g) { return g.rows.length > 0 || g.puntuales.length > 0; })
       .map(function (g, i) {
@@ -3226,6 +3262,7 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
           texto: textoGrupoPaletsOPorDefecto_(g.texto, i),
           limite: g.limite ? Number(g.limite) : null,
           tipo: g.tipo || null,
+          posicion: conOrden ? i + 1 : null,
           rows: g.rows,
           excepciones: g.puntuales
         };

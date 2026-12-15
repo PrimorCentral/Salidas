@@ -4917,6 +4917,13 @@ button.colocar-ruta-op:disabled { opacity: .5; cursor: default; }
 }
 .grupos2-card.activo { border-color: var(--ok); box-shadow: 0 0 0 2px rgba(47, 143, 111, .18); background: #fff; }
 .grupos2-card-cab { display: flex; align-items: center; gap: 6px; }
+.grupos2-flechas { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+.grupos2-flechas button {
+  width: 24px; height: 16px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: #fff;
+  color: var(--navy); cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.grupos2-flechas button:hover:not(:disabled), .grupos2-flechas button:focus-visible { background: #eaf5f0; border-color: var(--ok); color: var(--ok); outline: none; }
+.grupos2-flechas button:disabled { opacity: .3; cursor: default; }
 .grupos2-radio {
   width: 14px; height: 14px; border-radius: 50%; border: 2px solid #b9c0cb; flex-shrink: 0;
 }
@@ -4953,7 +4960,9 @@ button.colocar-ruta-op:disabled { opacity: .5; cursor: default; }
   .modal-box.orden-retirada-modal .grupos2-lista { max-height: 55vh; }
   .grupos2 { grid-template-columns: 1fr; }
   .grupos2-card-cab { flex-wrap: wrap; }
-  .grupos2-texto { flex-basis: calc(100% - 30px); }
+  .grupos2-texto { flex-basis: calc(100% - 78px); }
+  .grupos2-flechas { gap: 4px; }
+  .grupos2-flechas button { width: 34px; height: 24px; }
 }
 .grupos2 .plantilla-grupos-dias p { font-size: 12px; }
 

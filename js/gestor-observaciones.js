@@ -2606,10 +2606,31 @@ function nombreTiendaGpGestorObs_(t) {
   return quitarCodigoTienda(quitarMarcadorNombre(t.nombre || ''));
 }
 
+/** Ordena grupos como salen en el conteo: con el orden elegido a mano
+ *  (posicion) o, si no hay, según la primera tienda de cada grupo.
+ *  campo: 'grupoId' (los de ese día) o 'grupoSiempre' (los de la plantilla). */
+function ordenarGruposGpGestorObs_(grupos, tiendas, campo) {
+  const primera = {};
+  (tiendas || []).forEach(function (t, i) { if (t[campo] && !(t[campo] in primera)) primera[t[campo]] = i; });
+  function pos(g) { return g.id in primera ? primera[g.id] : 1000000; }
+  return ordenarGruposPorPosicion_((grupos || []).slice().sort(function (a, b) { return pos(a) - pos(b); }));
+}
+
+/** true si los grupos de siempre que hay ese día van en otro orden. */
+function ordenCambiadoGpGestorObs_() {
+  const gp = GESTOR_OBS.gp;
+  if (!gp.ordenManual) return false;
+  const hoy = gp.grupos.map(function (g) { return g.origenId; }).filter(Boolean);
+  const siempre = ((gp.datos && gp.datos.siempre) || []).map(function (s) { return s.id; })
+    .filter(function (id) { return hoy.indexOf(id) !== -1; });
+  return siempre.some(function (id, i) { return id !== hoy[i]; });
+}
+
 /** Pasa lo que devuelve el servidor al estado editable de la ventana. */
 function prepararGruposGpGestorObs_(datos) {
   const porId = {};
-  const grupos = (datos.grupos || []).map(function (g) {
+  datos.siempre = ordenarGruposGpGestorObs_(datos.siempre, datos.tiendas, 'grupoSiempre');
+  const grupos = ordenarGruposGpGestorObs_(datos.grupos, datos.tiendas, 'grupoId').map(function (g) {
     const x = { id: g.id, origenId: g.origenId || null, texto: g.texto || '', limite: g.limite != null ? String(g.limite) : '', tipo: g.tipo || '', tiendas: [], excs: [] };
     porId[g.id] = x;
     return x;
@@ -2638,6 +2659,7 @@ function cargarGpGestorObs_() {
       gp.cargando = false;
       gp.datos = datos || {};
       gp.grupos = prepararGruposGpGestorObs_(gp.datos);
+      gp.ordenManual = (gp.datos.grupos || []).some(function (g) { return g.posicion != null; });
       gp.activo = gp.grupos.length ? 0 : -1;
       pintarGpGestorObs_();
       actualizarBotonGuardarGestor_();
@@ -2765,6 +2787,7 @@ function pintarEditorGpGestorObs_() {
     const marcas = cambiosGrupoGpGestorObs_(g);
     return '<div class="grupos2-card' + (idx === gp.activo ? ' activo' : '') + '" data-gp-card="' + idx + '">' +
       '<div class="grupos2-card-cab">' +
+        flechasGrupoPaletsHtml_(idx, gp.grupos.length) +
         '<span class="grupos2-radio" title="Grupo al que se añaden las tiendas"></span>' +
         '<input type="text" class="grupos2-texto" data-gp-texto="' + idx + '" value="' + escapeAttr(g.texto) + '" placeholder="Texto del grupo (opcional)">' +
         '<input type="text" class="grupos2-limite" inputmode="numeric" data-gp-limite="' + idx + '" value="' + escapeAttr(g.limite) + '" placeholder="Sin límite" title="Límite de palets del grupo">' +
@@ -2801,6 +2824,7 @@ function pintarEditorGpGestorObs_() {
       '<div class="grupos2-col">' +
         '<div class="modal-orden-col-titulo">Grupos (' + gp.grupos.length + ')</div>' +
         '<div class="grupos2-lista">' + (tarjetas || '<div class="festivos-item-vacio">Este día la agrupación no tiene grupos.</div>') + '</div>' +
+        (ordenCambiadoGpGestorObs_() ? '<div class="gp-cambios"><span class="gp-marca">Orden cambiado este día</span></div>' : '') +
         (quitados.length ? '<div class="gp-quitados">Quitados este día: ' + quitados.map(function (q) {
           return '<b>' + escapeHtml(q.texto) + (q.limite != null ? ' (' + q.limite + 'P)' : '') + '</b>';
         }).join(', ') + '</div>' : '') +
@@ -2875,6 +2899,12 @@ function conectarEditorGpGestorObs_(editor) {
       repintar();
     });
   });
+  conectarFlechasGrupoPalets_(editor, function (desde, hasta) {
+    gp.grupos.splice(hasta, 0, gp.grupos.splice(desde, 1)[0]);
+    gp.ordenManual = true;
+    gp.activo = hasta;
+    repintar();
+  });
   editor.querySelectorAll('[data-gp-eliminar]').forEach(function (btn) {
     btn.addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -2929,6 +2959,7 @@ function conectarEditorGpGestorObs_(editor) {
         excs: excsPorOrigen[s.id] || []
       };
     }).filter(function (g) { return g.tiendas.length + g.excs.length > 0; });
+    gp.ordenManual = (datos.siempre || []).some(function (s) { return s.posicion != null; });
     gp.activo = gp.grupos.length ? 0 : -1;
     repintar();
     mostrarToast(datos.puntual ? 'Pulsa Guardar para volver a los grupos de siempre' : 'Grupos como los de siempre');
@@ -2943,6 +2974,7 @@ function gpIgualQueSiempreGestorObs_() {
     return (datos.tiendas || []).some(function (t) { return t.tipo === 'normal' && t.grupoSiempre === s.id; });
   });
   if (gp.grupos.length !== siempre.length) return false;
+  if (ordenCambiadoGpGestorObs_()) return false;
   return gp.grupos.every(function (g) {
     const s = siempre.filter(function (x) { return x.id === g.origenId; })[0];
     if (!s) return false;
@@ -2967,11 +2999,19 @@ function guardarGpDesdeGestor_() {
 
   GESTOR_OBS.guardando = true;
   if (btnGuardar) { btnGuardar.disabled = true; btnGuardar.textContent = 'Guardando…'; }
+  // El orden de la ventana se guarda si se han usado las flechas (ahora o
+  // antes) o si no coincide con el orden de las tiendas.
+  const indiceTienda = {};
+  (gp.datos.tiendas || []).forEach(function (t, i) { indiceTienda[t.id] = i; });
+  const primeras = gp.grupos.filter(function (g) { return g.tiendas.length; }).map(function (g) {
+    return Math.min.apply(null, g.tiendas.map(function (id) { return indiceTienda[id]; }));
+  });
+  const conOrden = !!gp.ordenManual || primeras.some(function (p, i) { return i > 0 && p < primeras[i - 1]; });
   const llamada = igual
     ? llamarApi_('quitarGruposPuntuales', [fecha, gp.agrupacion])
     : llamarApi_('guardarGruposPuntuales', [fecha, gp.agrupacion, gp.grupos.map(function (g, i) {
         // Texto opcional: vacío → «GRUPO n».
-        return { id: g.id || null, texto: g.texto.trim() || ('GRUPO ' + (i + 1)), limite: g.limite || '', tipo: g.tipo || '', tiendas: g.tiendas, excepciones: g.excs };
+        return { id: g.id || null, texto: g.texto.trim() || ('GRUPO ' + (i + 1)), limite: g.limite || '', tipo: g.tipo || '', posicion: conOrden ? i + 1 : null, tiendas: g.tiendas, excepciones: g.excs };
       })]);
   llamada
     .then(function () {

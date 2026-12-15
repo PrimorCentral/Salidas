@@ -302,7 +302,7 @@ function aplanarDatosFestivos_(datosDias) {
         (seccion.tiendas || []).forEach(function (t) {
           if (!t.notaGrupoId || t.salePorExcepcion) return;
           if (!vistos[t.notaGrupoId]) {
-            vistos[t.notaGrupoId] = { texto: t.nota || '', limite: t.notaLimite, n: 0 };
+            vistos[t.notaGrupoId] = { texto: t.nota || '', limite: t.notaLimite, posicion: t.notaGrupoPos, n: 0 };
             grupos.push(vistos[t.notaGrupoId]);
           }
           vistos[t.notaGrupoId].n++;
@@ -310,7 +310,7 @@ function aplanarDatosFestivos_(datosDias) {
         lista.push({ fecha: data.fecha, tag: 'Grupos de palets · ' + parsearNombreAgrupacion(seccion.nombre).titulo, tipo: 'cambio', puntual: true,
           gruposPuntuales: true, agrupacion: seccion.nombre, id: 'gp:' + seccion.nombre,
           texto: grupos.length
-            ? 'Solo este día: ' + grupos.map(function (g) {
+            ? 'Solo este día: ' + ordenarGruposPorPosicion_(grupos).map(function (g) {
                 return g.texto + (g.limite != null && g.limite !== '' ? ' (' + g.limite + 'P)' : '') + ' · ' + g.n + (g.n === 1 ? ' tienda' : ' tiendas');
               }).join(' / ')
             : 'Solo este día: sin grupos de palets' });
