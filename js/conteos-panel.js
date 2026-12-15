@@ -2848,6 +2848,7 @@ function mostrarModalConfirmarVerificacion_(seccion, fecha, nave, nombresVacias,
             '<div class="modal-envio-chips">' + nombresVacias.map(function (t) { return '<span class="modal-envio-chip">' + escapeHtml(quitarCodigoTienda(quitarMarcadorNombre(t))) + '</span>'; }).join('') + '</div>' +
           '</div>'
         : '<div class="modal-envio-ok">' + SVG_CHECK_VERIF_ + '<span>Todas las tiendas tienen dato en ' + escapeHtml(nave.etiqueta) + '</span></div>') +
+      '<div class="verif-aviso-real" role="alert">VERIFICA SOLO SI ESTÁS SEGURO DE QUE ES UN CONTEO REAL. <br>SI ES UNA PREVISIÓN, NO.</div>' +
       '<div class="verif-modal-nota">Se guarda el conteo y en Inicio se marcará en verde el check de ' + escapeHtml(nave.etiqueta) + '. Las columnas de las otras naves no se tocan. Si después cambias algún número de ' + escapeHtml(nave.etiqueta) + ', habrá que volver a verificar.</div>' +
     '</div>';
   const actions = document.getElementById('modal-actions');
