@@ -3351,6 +3351,19 @@
   .modal-envio-stat.acento .val { color: var(--amber-dark); }
   .modal-envio-stat.completo { background: #eaf7ef; }
   .modal-envio-stat.completo .val { color: #1f7a45; }
+  /* «Palets a cargar por nave» de la lista de carga (colores de nave de Inicio). */
+  .carga-naves { margin-bottom: 16px; }
+  .carga-naves-titulo { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; color: var(--ink-soft); margin-bottom: 7px; }
+  .carga-naves-fila { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .carga-nave { border-radius: 10px; border-top: 3px solid; padding: 9px 11px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .carga-nave .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; font-weight: 800; }
+  .carga-nave .val { font-size: 20px; font-weight: 800; color: var(--ink); line-height: 1; white-space: nowrap; }
+  .carga-nave .val small { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); }
+  .carga-nave .quitados { font-size: 11px; font-weight: 700; color: var(--danger); white-space: nowrap; }
+  .carga-naves-nota { margin-top: 7px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+  .carga-nave.gaite { background: #e8effc; border-top-color: #1d4ed8; } .carga-nave.gaite .lbl { color: #1d4ed8; }
+  .carga-nave.pta { background: #fdf1de; border-top-color: #b45309; } .carga-nave.pta .lbl { color: #b45309; }
+  .carga-nave.cartama { background: #e6f5ec; border-top-color: #047857; } .carga-nave.cartama .lbl { color: #047857; }
   .modal-maximo-ruta { background: #eef3fb; border: 1px solid #d5e1f3; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 8px; }
   .modal-maximo-ruta .fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .modal-maximo-ruta .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; color: var(--navy); }

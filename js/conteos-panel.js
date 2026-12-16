@@ -502,6 +502,69 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     const t = c.lista.find(function (x) { return x.tienda === nombre; });
     return t && typeof t.quitarSobrestock === 'number' ? t.quitarSobrestock : 0;
   }
+  // Qué se quita de cada casilla de una tienda cuando se cargan `quitar`
+  // palets menos de los contados: [{campo, palets}], en orden. Primero el
+  // SOBRESTOCK que se eligiera quitar al ajustar y luego las casillas
+  // normales (PTA → CART. → 60); si no llega, el resto del sobrestock. Lo
+  // usan la vista «Carga ajustada» y «Palets a cargar por nave».
+  function repartoQuitados_(tr, nombre, quitar) {
+    const ordenNaves = ['pta', 'cart', 'c60'];
+    const ordenSob = ordenNaves.map(function (n) { return CAMPOS_SOBRESTOCK_.find(function (x) { return x.nave === n; }).campo; });
+    const queda = {};
+    const pasos = [];
+    function quitarDe(campos, maximo) {
+      let resto = Math.min(maximo, quitar);
+      campos.forEach(function (campo) {
+        if (resto <= 0) return;
+        const inp = tr.querySelector('input[data-campo="' + campo + '"]');
+        if (!inp || inp.classList.contains('celda-no') || inp.classList.contains('celda-otra-agencia')) return;
+        const v = queda[campo] !== undefined ? queda[campo] : (parseFloat(inp.value) || 0);
+        const q = Math.min(v, resto);
+        if (q <= 0) return;
+        queda[campo] = v - q;
+        pasos.push({ campo: campo, palets: q });
+        resto -= q;
+        quitar -= q;
+      });
+    }
+    quitarDe(ordenSob, quitarSobrestockCarga_(nombre));
+    quitarDe(ordenNaves, Infinity);
+    quitarDe(ordenSob, Infinity);
+    return pasos;
+  }
+  // Palets que se cargan de cada nave (con su sobrestock) para la lista de
+  // carga: { cargar, quitados } por nave, u { cambiado: true } si lo contado
+  // ya no es lo de esa lista (cambió después del envío) y no se puede saber.
+  function navesDeLista_(lista) {
+    if (!Array.isArray(lista)) return null;
+    const cargar = { c60: 0, pta: 0, cart: 0 };
+    const quitados = { c60: 0, pta: 0, cart: 0 };
+    const deLista = {};
+    lista.forEach(function (t) { if (!t.cerrada) deLista[t.tienda] = t; });
+    const filaDe = {};
+    tableWrap.querySelectorAll('table.conteo tbody tr').forEach(function (tr) {
+      if (tr.classList.contains('fila-grupo-header') || tr.classList.contains('fila-sale-excepcion') || tr.classList.contains('fila-cerrada')) return;
+      filaDe[tr.getAttribute('data-nombre') || ''] = tr;
+    });
+    const ahora = {};
+    filasCargaActuales_().forEach(function (f) { if (!f.cerrada) ahora[f.nombre] = f; });
+    let cambiado = false;
+    Object.keys(deLista).forEach(function (nombre) {
+      const t = deLista[nombre], f = ahora[nombre];
+      const contados = Number(t.contados) || 0;
+      if (!f || f.contados !== contados) { if (contados || f) cambiado = true; return; }
+      Object.keys(cargar).forEach(function (n) { cargar[n] += f.naves[n]; });
+      const aCargar = t.cargar === null || t.cargar === undefined ? contados : Number(t.cargar);
+      if (aCargar >= contados) return;
+      repartoQuitados_(filaDe[nombre], nombre, contados - aCargar).forEach(function (p) {
+        const sob = CAMPOS_SOBRESTOCK_.find(function (x) { return x.campo === p.campo; });
+        const nave = sob ? sob.nave : p.campo;
+        cargar[nave] -= p.palets;
+        quitados[nave] += p.palets;
+      });
+    });
+    return cambiado ? { cambiado: true } : { cargar: cargar, quitados: quitados };
+  }
   function cargaEditable_() {
     const c = seccion.carga;
     return !!(c && c.origen !== 'definitivo' && seccion.estado !== 'enviado' && Array.isArray(c.lista));
@@ -840,29 +903,15 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
       if (!totalIn) return;
       const contados = parseFloat(totalIn.value) || 0;
       const cargar = Number(ajustes[nombre]) || 0;
-      let quitar = contados - cargar;
-      const ordenNaves = ['pta', 'cart', 'c60'];
-      const ordenSob = ordenNaves.map(function (n) { return CAMPOS_SOBRESTOCK_.find(function (x) { return x.nave === n; }).campo; });
-      function quitarDe(campos, maximo) {
-        let resto = Math.min(maximo, quitar);
-        campos.forEach(function (campo) {
-          if (resto <= 0) return;
-          const inp = tr.querySelector('input[data-campo="' + campo + '"]');
-          if (!inp || inp.classList.contains('celda-no') || inp.classList.contains('celda-otra-agencia')) return;
-          const v = parseFloat(inp.value) || 0;
-          const q = Math.min(v, resto);
-          if (q <= 0) return;
-          inp.value = v - q;
-          inp.classList.add('celda-ajustada');
-          inp.title = 'Contado: ' + v + ' · se quita' + (q === 1 ? ' 1 palet' : 'n ' + q + ' palets');
-          marcarQuitados_(inp, q);
-          resto -= q;
-          quitar -= q;
-        });
-      }
-      quitarDe(ordenSob, quitarSobrestockCarga_(nombre));
-      quitarDe(ordenNaves, Infinity);
-      quitarDe(ordenSob, Infinity);
+      repartoQuitados_(tr, nombre, contados - cargar).forEach(function (p) {
+        const inp = tr.querySelector('input[data-campo="' + p.campo + '"]');
+        const v = parseFloat(inp.value) || 0;
+        const q = p.palets;
+        inp.value = v - q;
+        inp.classList.add('celda-ajustada');
+        inp.title = 'Contado: ' + v + ' · se quita' + (q === 1 ? ' 1 palet' : 'n ' + q + ' palets');
+        marcarQuitados_(inp, q);
+      });
       totalIn.value = cargar;
       const vis = tr.querySelector('input[data-campo="totalVisual"]');
       let totalVisto = cargar;
@@ -1043,6 +1092,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     mostrarModalListaCarga(info, titulo, fechaTexto, {
       revisar: revisar,
       limites: limites,
+      naves: info ? navesDeLista_(info.lista) : null,
       soloLectura: !puede && !(c && c.origen === 'definitivo') && seccion.estado !== 'enviado',
       onEditar: onEditar,
       onMatriculas: onMatriculas

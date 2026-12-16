@@ -684,6 +684,30 @@ function statsCargaHtml_(totContados, totCargar, totSobra, totOtra) {
   '</div>';
 }
 
+/** Recuadro «Palets por nave»: cuántos palets de los que se cargan salen de
+ *  cada nave (sobrestock incluido). naves = { cargar: {c60, pta, cart},
+ *  quitados: {c60, pta, cart} }; lo quitado al ajustar sale en rojo. Si
+ *  naves.cambiado, no se puede saber y se dice. Los palets que no son de
+ *  ninguna nave (C.EXPRESS) salen aparte, para que la suma cuadre. */
+function navesCargaHtml_(naves, totCargar) {
+  if (!naves) return '';
+  const titulo = '<div class="carga-naves-titulo">Palets a cargar por nave</div>';
+  if (naves.cambiado) {
+    return '<div class="carga-naves">' + titulo + '<div class="carga-naves-nota">El conteo ha cambiado después del envío: no se puede separar por nave.</div></div>';
+  }
+  const sinNave = totCargar - ['c60', 'pta', 'cart'].reduce(function (a, k) { return a + (Number(naves.cargar[k]) || 0); }, 0);
+  const una = function (campo, clase, etiqueta) {
+    const n = Number(naves.cargar[campo]) || 0;
+    const q = Number((naves.quitados || {})[campo]) || 0;
+    return '<div class="carga-nave ' + clase + '"><span class="lbl">' + etiqueta + '</span>' +
+      '<span class="val">' + n + ' <small>' + (n === 1 ? 'palet' : 'palets') + '</small></span>' +
+      (q ? '<span class="quitados" title="Contados: ' + (n + q) + '">\u2212' + q + ' al ajustar</span>' : '') + '</div>';
+  };
+  return '<div class="carga-naves">' + titulo + '<div class="carga-naves-fila">' +
+    una('c60', 'gaite', 'Nave 60') + una('pta', 'pta', 'PTA') + una('cart', 'cartama', 'Cartama') +
+  '</div>' + (sinNave > 0 ? '<div class="carga-naves-nota">+ ' + sinNave + ' de C.EXPRESS</div>' : '') + '</div>';
+}
+
 /** Modales de la carga del camión en dos columnas (pantalla ancha): a la
  *  izquierda las tarjetas, avisos y camiones; a la derecha la tabla de
  *  tiendas. En pantalla estrecha (móvil) se apilan como siempre. */
@@ -961,6 +985,7 @@ function fichasCamionesHtml_(camiones, paletsCamion) {
  *                 cambiar matrícula y remolque sin ajustar la carga
  *   limites:     { 'NOMBRE TIENDA': límite } → columna «Límite» y recuadro
  *                «Máximo de ruta por límite de tiendas» (suma de límites)
+ *   naves:       palets a cargar de cada nave (ver navesCargaHtml_)
  * info.tipo 'contado': nadie ha ajustado todavía; se enseña lo contado.
  */
 function mostrarModalListaCarga(info, titulo, fechaTexto, extra) {
@@ -987,6 +1012,7 @@ function mostrarModalListaCarga(info, titulo, fechaTexto, extra) {
             '<span>El conteo ha cambiado después de fijar la carga. Un responsable con permiso «Ajustar carga» tiene que verificarla.</span></div></div>'
         : '') +
       statsCargaHtml_(tabla.totContados, tabla.totCargar, tabla.totSobra) +
+      navesCargaHtml_(extra.naves, tabla.totCargar) +
       maximoRutaHtml_(tabla) +
       // Camiones con su matrícula a la izquierda; si no hay, se avisa.
       (tabla.camiones.length === 0
