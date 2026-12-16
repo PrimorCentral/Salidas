@@ -646,6 +646,14 @@
   }
   .inicio-card-header h2 { margin: 0; font-size: 14px; color: var(--navy); }
   .inicio-card-fecha { font-size: 13px; font-weight: 700; color: var(--navy); text-transform: capitalize; }
+  /* Etiqueta naranja «ESPECIAL» junto a la fecha (días con conteo especial);
+     mismos colores que «CONTEO ESPECIAL» de Conteos Diarios. */
+  .inicio-especial {
+    display: inline-flex; align-items: center; gap: 5px; align-self: center; flex-shrink: 0; height: 22px; padding: 0 10px;
+    border-radius: 999px; background: var(--amber); color: #fff; font-size: 11px; letter-spacing: .4px;
+    white-space: nowrap; cursor: default;
+  }
+  .inicio-especial b { font-weight: 800; }
   /* Contadores por estado en la línea del título (pulsar = filtrar). Mismos
      colores que las pastillas (.inicio-pill-*). */
   .inicio-contadores { display: flex; flex-wrap: wrap; gap: 5px; margin-right: auto; align-self: center; }
@@ -748,6 +756,12 @@
   /* Para que el botón de naves quepa en la línea del título: la fecha
      cede si falta sitio. */
   .inicio-card-header:has(.inicio-btn-naves) { flex-wrap: nowrap; }
+  /* Día especial con la línea justa (ver ajustarCabecerasInicio_). */
+  .inicio-card-header.compacta { column-gap: 6px; }
+  .inicio-card-header.compacta .inicio-especial { padding: 0 7px; }
+  .inicio-card-header.compacta .inicio-especial svg, .inicio-card-header.compacta .inicio-fecha-anio { display: none; }
+  .inicio-card-header.con-especial.apretada { flex-wrap: wrap; row-gap: 6px; }
+  .inicio-card-header.apretada .inicio-especial { margin-left: auto; }
   .inicio-card-header:has(.inicio-btn-naves) .inicio-card-fecha { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .inicio-card-header:has(.inicio-btn-naves) h2 { flex-shrink: 0; }
   .inicio-card-header:has(.inicio-btn-naves) .inicio-contadores { flex-wrap: nowrap; }
@@ -2009,6 +2023,7 @@
   .modal-horas input { flex: 1; }
   .modal-horas-sep { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
   .modal-campo .modal-campo-ayuda { display: block; }
+  .modal-campo-ayuda-sola { margin-top: -10px; }
   /* Dos .modal-campo lado a lado dentro de un modal (p.ej. Tránsito +
      Límite de palets al dar de alta una tienda), en vez de uno debajo del
      otro a ancho completo. */

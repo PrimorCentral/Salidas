@@ -653,12 +653,34 @@ function diaNormalDeFecha_(fecha) {
   return nombres[new Date(fecha + 'T12:00:00').getDay()];
 }
 
+// Valor de «CONTEO ESPECIAL» en «Empezar desde»: abre el segundo desplegable.
+const BASE_OTRO_ESPECIAL_ = '__especial__';
+
+/** Opciones del desplegable «¿Qué conteo especial?»: primero los de hoy en
+ *  adelante y después los pasados (del más reciente al más antiguo). */
+function opcionesCopiarEspecialHtml_() {
+  const todos = PLANTILLA_ESTADO.especiales || [];
+  const opcion = function (e) {
+    const d = new Date(e.fecha + 'T12:00:00');
+    return '<option value="' + escapeAttr(e.nombre) + '">' +
+      escapeHtml('ESP. ' + fechaCortaEspecial_(e.fecha) + '/' + String(e.fecha).slice(0, 4) + ' · ' + DIAS_SEMANA_ES[d.getDay()]) + '</option>';
+  };
+  const grupo = function (titulo, lista) {
+    return lista.length ? '<optgroup label="' + titulo + '">' + lista.map(opcion).join('') + '</optgroup>' : '';
+  };
+  return '<option value="">Elige un conteo especial…</option>' +
+    grupo('Próximos', todos.filter(function (e) { return !e.pasado; })) +
+    grupo('Pasados', todos.filter(function (e) { return e.pasado; }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }));
+}
+
 function abrirModalNuevoDiaEspecial_() {
   const manana = sumarDias_(hoyStr(), 1);
   // value="" = empezar totalmente vacío (sin rutas ni tiendas).
   const opcionesBase = PLANTILLA_ESTADO.dias.map(function (d) {
     return '<option value="' + escapeAttr(d) + '">' + escapeHtml(d) + '</option>';
-  }).join('') + '<option value="">VACÍO (sin rutas)</option>';
+  }).join('') +
+    ((PLANTILLA_ESTADO.especiales || []).length ? '<option value="' + BASE_OTRO_ESPECIAL_ + '">CONTEO ESPECIAL</option>' : '') +
+    '<option value="">VACÍO (sin rutas)</option>';
 
   document.getElementById('modal-box').classList.remove('ancho', 'medio', 'peligro', 'usuario-form');
   document.getElementById('modal-title').style.display = '';
@@ -676,8 +698,12 @@ function abrirModalNuevoDiaEspecial_() {
     '<div class="modal-campo">' +
       '<label>Empezar desde</label>' +
       '<select id="modal-especial-base">' + opcionesBase + '</select>' +
-      '<span class="modal-campo-ayuda" id="modal-especial-ayuda"></span>' +
     '</div>' +
+    '<div class="modal-campo" id="modal-especial-copiar-campo" style="display:none;">' +
+      '<label>Conteo especial a copiar</label>' +
+      '<select id="modal-especial-copiar">' + opcionesCopiarEspecialHtml_() + '</select>' +
+    '</div>' +
+    '<div class="modal-campo modal-campo-ayuda-sola"><span class="modal-campo-ayuda" id="modal-especial-ayuda"></span></div>' +
     '<div class="modal-campo-ayuda" id="modal-especial-error" style="display:none;color:var(--danger);"></div>';
 
   const actions = document.getElementById('modal-actions');
@@ -693,13 +719,24 @@ function abrirModalNuevoDiaEspecial_() {
   // Mientras no se elija el día a mano, se propone el que le toca a la fecha.
   let baseElegidaAMano = false;
   const ayudaEl = document.getElementById('modal-especial-ayuda');
+  const campoCopiar = document.getElementById('modal-especial-copiar-campo');
   function actualizarAyuda() {
-    ayudaEl.textContent = selectBase.value
+    const deEspecial = selectBase.value === BASE_OTRO_ESPECIAL_;
+    campoCopiar.style.display = deEspecial ? '' : 'none';
+    ayudaEl.textContent = deEspecial
+      ? 'Se copia todo lo de ese día: rutas, tiendas, límites, grupos, casillas, bloqueos, salidas dobles, cambios y notas. Los palets contados no. El conteo especial que copias no se toca.'
+      : selectBase.value
       ? 'Se copian todas sus rutas, tiendas, límites, grupos, notas de carga y casillas. Después lo cambias aquí como quieras, sin tocar el día normal.'
       : 'Se crea sin ninguna ruta: luego las añades con "Añadir ruta nueva".';
   }
   actualizarAyuda();
-  selectBase.onchange = function () { baseElegidaAMano = true; actualizarAyuda(); };
+  selectBase.onchange = function () { baseElegidaAMano = true; errorEl.style.display = 'none'; actualizarAyuda(); };
+  const selectCopiar = document.getElementById('modal-especial-copiar');
+  selectCopiar.onchange = function () { errorEl.style.display = 'none'; };
+  // Día del que se copia: LUNES..DOMINGO, el conteo especial elegido o '' (vacío).
+  function baseElegida() {
+    return selectBase.value === BASE_OTRO_ESPECIAL_ ? selectCopiar.value : selectBase.value;
+  }
   inputFecha.onchange = function () {
     errorEl.style.display = 'none';
     if (!baseElegidaAMano && inputFecha.value) {
@@ -722,15 +759,22 @@ function abrirModalNuevoDiaEspecial_() {
       mostrarError('Ya hay un conteo especial para esa fecha.');
       return;
     }
+    // Sin esto, se crearía vacío.
+    if (selectBase.value === BASE_OTRO_ESPECIAL_ && !selectCopiar.value) {
+      mostrarError('Elige qué conteo especial quieres copiar.');
+      selectCopiar.focus();
+      return;
+    }
+    const base = baseElegida();
     btnCrear.disabled = true;
     btnCrear.textContent = 'Comprobando…';
     // Antes de crearlo: si ese día ya tiene notas, bloqueos o cambios, se
     // avisa y se elige qué hacer con ellos (si no, se quedarían colgados del
     // día normal y no se verían en el conteo especial).
-    llamarApi_('getAnotacionesDiaEspecial', [fecha, selectBase.value])
+    llamarApi_('getAnotacionesDiaEspecial', [fecha, base])
       .then(function (info) {
         if (info && Number(info.total) > 0) {
-          pedirQueHacerConAnotacionesEspecial_(fecha, selectBase.value, info, crear, function () {
+          pedirQueHacerConAnotacionesEspecial_(fecha, base, info, crear, function () {
             btnCrear.disabled = false;
             btnCrear.textContent = 'Crear';
           });
@@ -750,7 +794,7 @@ function abrirModalNuevoDiaEspecial_() {
     const btn = document.getElementById('modal-confirm-btn');
     const textoBtn = anotaciones ? (btn ? btn.textContent : 'Crear') : 'Crear';
     if (btn) { btn.disabled = true; btn.textContent = 'Creando…'; }
-    llamarApi_('crearDiaEspecial', [fecha, selectBase.value, anotaciones])
+    llamarApi_('crearDiaEspecial', [fecha, baseElegida(), anotaciones])
       .then(function (res) {
         cerrarModal();
         const nP = (res && res.pasadas) || 0;

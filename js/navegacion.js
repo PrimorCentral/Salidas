@@ -198,7 +198,24 @@ function pintarTarjetasInicio_(cont, resumen) {
       pintarTarjetasInicio_(cont, INICIO_ULTIMO_RESUMEN_);
     };
   });
+  ajustarCabecerasInicio_();
 }
+
+/** Días con conteo especial: si con «ESPECIAL» la línea del título se queda
+ *  justa, primero se compacta (sin icono y la fecha sin el año) y, si aun así
+ *  no cabe, pasa a dos líneas para que no se corte nada. */
+function ajustarCabecerasInicio_() {
+  document.querySelectorAll('.inicio-card-header.con-especial').forEach(function (h) {
+    const fecha = h.querySelector('.inicio-card-fecha');
+    const noCabe = function () {
+      return h.scrollWidth > h.clientWidth + 1 || (fecha && fecha.scrollWidth > fecha.clientWidth + 1);
+    };
+    h.classList.remove('compacta', 'apretada');
+    if (noCabe()) h.classList.add('compacta');
+    if (noCabe()) h.classList.add('apretada');
+  });
+}
+window.addEventListener('resize', ajustarCabecerasInicio_);
 
 /** Vuelve a pedir el resumen y repinta las tarjetas sin "Cargando…"
  *  (tras cerrar la ventana de la carga, por si ha cambiado el estado). */
@@ -336,10 +353,15 @@ function htmlTarjetaInicio_(titulo, datos, tipo) {
     : '<div class="inicio-card-vacio">No hay rutas para este día.</div>';
   return (
     '<div class="inicio-card inicio-card-' + tipo + '">' +
-      '<div class="inicio-card-header">' +
+      '<div class="inicio-card-header' + (datos.diaEspecial ? ' con-especial' : '') + '">' +
         '<h2>' + escapeHtml(titulo) + '</h2>' +
         contadores +
-        (subtitulo ? '<span class="inicio-card-fecha" title="' + escapeAttr(subtitulo) + '">' + escapeHtml(fechaCortaInicio_(datos.fecha)) + '</span>' : '') +
+        (datos.diaEspecial
+          ? '<span class="inicio-especial" title="Conteo especial: este día no usa la plantilla normal">' +
+              '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>' +
+              '<b>ESPECIAL</b></span>'
+          : '') +
+        (subtitulo ? '<span class="inicio-card-fecha" title="' + escapeAttr(subtitulo) + '">' + escapeHtml(fechaCortaInicio_(datos.fecha)).replace(/(\/\d{4})$/, '<span class="inicio-fecha-anio">$1</span>') + '</span>' : '') +
         htmlBotonNavesInicio_() +
       '</div>' +
       cuerpo +
