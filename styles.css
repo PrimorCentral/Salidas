@@ -2024,6 +2024,36 @@
   .modal-horas-sep { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
   .modal-campo .modal-campo-ayuda { display: block; }
   .modal-campo-ayuda-sola { margin-top: -10px; }
+  /* Nuevo conteo especial: «Conteo especial a copiar» (lista propia que se
+     abre siempre hacia abajo; ver abrirMenuCopiarEspecial_). */
+  .copiar-esp-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box;
+    border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px 9px 14px; background: #fff;
+    font-family: inherit; font-size: 13.5px; color: var(--ink); text-align: left; cursor: pointer;
+  }
+  .copiar-esp-btn:focus, .copiar-esp-btn.abierto { border-color: var(--navy-soft); outline: none; }
+  .copiar-esp-btn.sin-elegir span { color: var(--ink-soft); }
+  .copiar-esp-btn svg { flex: 0 0 auto; transition: transform .15s; }
+  .copiar-esp-btn.abierto svg { transform: rotate(180deg); }
+  .especiales-pasados-menu.copiar-esp-menu {
+    position: fixed; right: auto; z-index: 5; box-sizing: border-box; display: flex; flex-direction: column;
+  }
+  .copiar-esp-menu .ep-buscar { flex: 0 0 auto; }
+  .copiar-esp-menu .ep-buscar input { min-width: 0; }
+  .copiar-esp-menu .ep-lista { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; }
+  .copiar-esp-menu .ep-item {
+    display: flex; justify-content: space-between; align-items: center; width: 100%; border: none; background: none;
+    border-radius: 7px; padding: 7px 8px; font-family: inherit; font-size: 12.5px; color: var(--ink); text-align: left; cursor: pointer;
+  }
+  .copiar-esp-menu .ep-item span { color: var(--ink-soft); font-weight: 500; }
+  .copiar-esp-menu .ep-item:hover, .copiar-esp-menu .ep-item:focus { background: #f4f6f9; outline: none; }
+  .copiar-esp-menu .ep-item.activo { background: #fdf1de; color: var(--amber-dark); }
+  .copiar-esp-menu .ep-mas {
+    display: block; width: 100%; margin-top: 4px; border: none; border-top: 1px solid var(--line); background: none;
+    padding: 9px 8px 6px; font-family: inherit; font-size: 12px; font-weight: 600; color: var(--ink-soft); cursor: pointer;
+  }
+  .copiar-esp-menu .ep-mas:hover { color: var(--navy); }
+  .copiar-esp-menu .ep-mas[hidden] { display: none; }
   /* Dos .modal-campo lado a lado dentro de un modal (p.ej. Tránsito +
      Límite de palets al dar de alta una tienda), en vez de uno debajo del
      otro a ancho completo. */

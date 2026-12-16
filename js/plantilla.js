@@ -656,21 +656,135 @@ function diaNormalDeFecha_(fecha) {
 // Valor de «CONTEO ESPECIAL» en «Empezar desde»: abre el segundo desplegable.
 const BASE_OTRO_ESPECIAL_ = '__especial__';
 
-/** Opciones del desplegable «¿Qué conteo especial?»: primero los de hoy en
- *  adelante y después los pasados (del más reciente al más antiguo). */
-function opcionesCopiarEspecialHtml_() {
+/** 'ESP. 24/12/2026 · jueves' */
+function textoConteoEspecial_(e) {
+  return 'ESP. ' + fechaCortaEspecial_(e.fecha) + '/' + String(e.fecha).slice(0, 4) + ' · ' + DIAS_SEMANA_ES[new Date(e.fecha + 'T12:00:00').getDay()];
+}
+
+/** Lista «Conteo especial a copiar»: buscador por fecha, los próximos
+ *  siempre a la vista y los pasados por meses (los 2 últimos; el resto, con
+ *  «Ver meses anteriores»), como el desplegable «Pasados (n)». */
+function menuCopiarEspecialHtml_(elegido) {
   const todos = PLANTILLA_ESTADO.especiales || [];
-  const opcion = function (e) {
+  const item = function (e) {
     const d = new Date(e.fecha + 'T12:00:00');
-    return '<option value="' + escapeAttr(e.nombre) + '">' +
-      escapeHtml('ESP. ' + fechaCortaEspecial_(e.fecha) + '/' + String(e.fecha).slice(0, 4) + ' · ' + DIAS_SEMANA_ES[d.getDay()]) + '</option>';
+    return '<button type="button" class="ep-item' + (e.nombre === elegido ? ' activo' : '') + '" data-copiar-esp="' + escapeAttr(e.nombre) + '"' +
+      ' data-ep-buscar="' + escapeAttr(fechaCortaEspecial_(e.fecha) + '/' + String(e.fecha).slice(0, 4) + ' ' + e.fecha) + '">' +
+      '<b>ESP. ' + escapeHtml(fechaCortaEspecial_(e.fecha)) + '</b><span>' + escapeHtml(DIAS_SEMANA_ES[d.getDay()]) + '</span></button>';
   };
-  const grupo = function (titulo, lista) {
-    return lista.length ? '<optgroup label="' + titulo + '">' + lista.map(opcion).join('') + '</optgroup>' : '';
+  const grupo = function (titulo, lista, extra) {
+    return lista.length
+      ? '<div class="ep-mes"' + (extra ? ' data-ep-extra hidden' : '') + '><div class="ep-mes-titulo">' + escapeHtml(titulo) + '</div>' + lista.map(item).join('') + '</div>'
+      : '';
   };
-  return '<option value="">Elige un conteo especial…</option>' +
-    grupo('Próximos', todos.filter(function (e) { return !e.pasado; })) +
-    grupo('Pasados', todos.filter(function (e) { return e.pasado; }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }));
+  const meses = [];
+  todos.filter(function (e) { return e.pasado; })
+    .sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; })
+    .forEach(function (e) {
+      const clave = String(e.fecha).slice(0, 7);
+      if (!meses.length || meses[meses.length - 1].clave !== clave) meses.push({ clave: clave, items: [] });
+      meses[meses.length - 1].items.push(e);
+    });
+  const MESES_VISIBLES = 2;
+  const ocultos = meses.slice(MESES_VISIBLES).reduce(function (n, m) { return n + m.items.length; }, 0);
+  return '<div class="ep-buscar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      '<input type="text" placeholder="Buscar fecha… (ej. 28/10)" autocomplete="off"></div>' +
+    '<div class="ep-lista">' +
+      grupo('PRÓXIMOS', todos.filter(function (e) { return !e.pasado; })) +
+      meses.map(function (m, i) {
+        const q = m.clave.split('-');
+        return grupo('PASADOS · ' + (MESES_ES[Number(q[1]) - 1] || '').toUpperCase() + ' ' + q[0], m.items, i >= MESES_VISIBLES);
+      }).join('') +
+      '<div class="ep-vacio" hidden>No hay ningún conteo especial con esa fecha.</div>' +
+      (ocultos ? '<button type="button" class="ep-mas">Ver meses anteriores (' + ocultos + ')</button>' : '') +
+    '</div>';
+}
+
+/** Abre la lista siempre hacia abajo, justo debajo de `btn`. Si no hay sitio
+ *  debajo, sube un poco la ventana en vez de abrirse hacia arriba.
+ *  onElegir(nombre) al pulsar un conteo. */
+function abrirMenuCopiarEspecial_(btn, elegido, onElegir) {
+  const overlay = document.getElementById('modal-overlay');
+  const caja = document.getElementById('modal-box');
+  const menu = document.createElement('div');
+  menu.className = 'especiales-pasados-menu copiar-esp-menu';
+  menu.innerHTML = menuCopiarEspecialHtml_(elegido);
+  overlay.appendChild(menu);
+  btn.classList.add('abierto');
+  btn.setAttribute('aria-expanded', 'true');
+
+  const ALTO = 330;
+  function colocar() {
+    caja.style.transform = '';
+    const falta = ALTO - (window.innerHeight - btn.getBoundingClientRect().bottom - 14);
+    const sube = Math.max(0, Math.min(falta, caja.getBoundingClientRect().top - 10));
+    if (sube) caja.style.transform = 'translateY(-' + Math.round(sube) + 'px)';
+    const r = btn.getBoundingClientRect();
+    menu.style.left = r.left + 'px';
+    menu.style.width = r.width + 'px';
+    menu.style.top = (r.bottom + 4) + 'px';
+    menu.style.maxHeight = Math.max(120, Math.min(ALTO, window.innerHeight - r.bottom - 14)) + 'px';
+  }
+  function cerrar() {
+    document.removeEventListener('mousedown', fuera, true);
+    document.removeEventListener('keydown', tecla, true);
+    window.removeEventListener('resize', colocar);
+    menu.remove();
+    caja.style.transform = '';
+    btn.classList.remove('abierto');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+  function fuera(ev) { if (!menu.contains(ev.target) && !btn.contains(ev.target)) cerrar(); }
+  function tecla(ev) {
+    if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); cerrar(); btn.focus(); return; }
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+    const items = Array.prototype.filter.call(menu.querySelectorAll('.ep-item'), function (x) { return x.offsetParent; });
+    if (!items.length) return;
+    ev.preventDefault();
+    const i = items.indexOf(document.activeElement);
+    items[ev.key === 'ArrowDown' ? Math.min(i + 1, items.length - 1) : Math.max(i - 1, 0)].focus();
+  }
+  document.addEventListener('mousedown', fuera, true);
+  document.addEventListener('keydown', tecla, true);
+  window.addEventListener('resize', colocar);
+
+  menu.querySelectorAll('[data-copiar-esp]').forEach(function (b) {
+    b.onclick = function () { cerrar(); onElegir(b.getAttribute('data-copiar-esp')); btn.focus(); };
+  });
+  const mas = menu.querySelector('.ep-mas');
+  if (mas) mas.onclick = function () {
+    menu.querySelectorAll('[data-ep-extra]').forEach(function (m) { m.hidden = false; m.removeAttribute('data-ep-extra'); });
+    mas.remove();
+  };
+  // El buscador mira también en los meses que no están a la vista.
+  const inp = menu.querySelector('.ep-buscar input');
+  inp.oninput = function () {
+    const q = inp.value.trim().toLowerCase();
+    let alguno = false;
+    menu.querySelectorAll('.ep-mes').forEach(function (m) {
+      let enMes = false;
+      m.querySelectorAll('.ep-item').forEach(function (it) {
+        it.hidden = !!q && it.getAttribute('data-ep-buscar').indexOf(q) === -1;
+        if (!it.hidden) enMes = true;
+      });
+      m.hidden = q ? !enMes : m.hasAttribute('data-ep-extra');
+      if (!m.hidden) alguno = true;
+    });
+    menu.querySelector('.ep-vacio').hidden = alguno;
+    if (mas) mas.hidden = !!q;
+  };
+  inp.onkeydown = function (ev) {
+    if (ev.key !== 'Enter' || !inp.value.trim()) return;
+    const primero = Array.prototype.find.call(menu.querySelectorAll('.ep-item'), function (x) { return x.offsetParent; });
+    if (primero) { ev.preventDefault(); primero.click(); }
+  };
+  colocar();
+  const activo = menu.querySelector('.ep-item.activo');
+  if (activo && activo.closest('[data-ep-extra]') && mas) mas.onclick();
+  if (activo) activo.scrollIntoView({ block: 'nearest' });
+  // En el móvil no se enfoca solo, para que no salte el teclado.
+  if (!window.matchMedia('(pointer: coarse)').matches) inp.focus({ preventScroll: true });
+  return cerrar;
 }
 
 function abrirModalNuevoDiaEspecial_() {
@@ -701,7 +815,7 @@ function abrirModalNuevoDiaEspecial_() {
     '</div>' +
     '<div class="modal-campo" id="modal-especial-copiar-campo" style="display:none;">' +
       '<label>Conteo especial a copiar</label>' +
-      '<select id="modal-especial-copiar">' + opcionesCopiarEspecialHtml_() + '</select>' +
+      '<button type="button" class="copiar-esp-btn" id="modal-especial-copiar" aria-haspopup="true" aria-expanded="false"></button>' +
     '</div>' +
     '<div class="modal-campo modal-campo-ayuda-sola"><span class="modal-campo-ayuda" id="modal-especial-ayuda"></span></div>' +
     '<div class="modal-campo-ayuda" id="modal-especial-error" style="display:none;color:var(--danger);"></div>';
@@ -731,11 +845,27 @@ function abrirModalNuevoDiaEspecial_() {
   }
   actualizarAyuda();
   selectBase.onchange = function () { baseElegidaAMano = true; errorEl.style.display = 'none'; actualizarAyuda(); };
-  const selectCopiar = document.getElementById('modal-especial-copiar');
-  selectCopiar.onchange = function () { errorEl.style.display = 'none'; };
+  const btnCopiar = document.getElementById('modal-especial-copiar');
+  let especialACopiar = ''; // nombre del conteo especial elegido
+  let cerrarMenuCopiar = null;
+  function pintarBtnCopiar() {
+    const e = especialPlantilla_(especialACopiar);
+    btnCopiar.classList.toggle('sin-elegir', !e);
+    btnCopiar.innerHTML = '<span>' + escapeHtml(e ? textoConteoEspecial_(e) : 'Elige un conteo especial…') + '</span>' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  }
+  pintarBtnCopiar();
+  btnCopiar.onclick = function () {
+    if (btnCopiar.classList.contains('abierto')) { cerrarMenuCopiar(); return; }
+    cerrarMenuCopiar = abrirMenuCopiarEspecial_(btnCopiar, especialACopiar, function (nombre) {
+      especialACopiar = nombre;
+      errorEl.style.display = 'none';
+      pintarBtnCopiar();
+    });
+  };
   // Día del que se copia: LUNES..DOMINGO, el conteo especial elegido o '' (vacío).
   function baseElegida() {
-    return selectBase.value === BASE_OTRO_ESPECIAL_ ? selectCopiar.value : selectBase.value;
+    return selectBase.value === BASE_OTRO_ESPECIAL_ ? especialACopiar : selectBase.value;
   }
   inputFecha.onchange = function () {
     errorEl.style.display = 'none';
@@ -760,9 +890,9 @@ function abrirModalNuevoDiaEspecial_() {
       return;
     }
     // Sin esto, se crearía vacío.
-    if (selectBase.value === BASE_OTRO_ESPECIAL_ && !selectCopiar.value) {
+    if (selectBase.value === BASE_OTRO_ESPECIAL_ && !especialACopiar) {
       mostrarError('Elige qué conteo especial quieres copiar.');
-      selectCopiar.focus();
+      btnCopiar.focus();
       return;
     }
     const base = baseElegida();
