@@ -8,6 +8,17 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.33',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: al crear un conteo especial, en «Empezar desde» se puede elegir «CONTEO ESPECIAL» y copiar otro ya creado, próximo o pasado. Se copia todo lo de ese día: rutas, tiendas, límites, grupos, casillas, bloqueos, salidas dobles, cambios y notas. Los palets contados no se copian, y el conteo especial copiado no cambia' },
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: la lista para elegir el conteo especial a copiar tiene buscador por fecha, con los próximos arriba y los pasados por meses' },
+      { tipo: 'nuevo',      texto: 'Inicio: los días con conteo especial llevan la etiqueta naranja «ESPECIAL» junto a la fecha, en la tarjeta de hoy y en la de mañana' },
+      { tipo: 'nuevo',      texto: 'Lista de carga (camioncito): nuevo recuadro «Palets a cargar por nave» con los palets de la nave 60, PTA y Cartama, sobrestock incluido. Con la carga ajustada se ve también, en rojo, lo que se ha quitado de cada nave' },
+      { tipo: 'correccion', texto: 'Rutas y tiendas: al crear un conteo especial no se copiaba la casilla FACTURAR. Ahora se copia como las demás' }
+    ]
+  },
+  {
     version: '2.1.32',
     fecha: '2026-12-15',
     cambios: [
