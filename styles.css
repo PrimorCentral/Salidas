@@ -3597,6 +3597,43 @@
   .modal-carga-ajuste.apretada .modal-palets-ctrl button { width: 21px; height: 21px; }
   .modal-carga-ajuste.apretada .modal-palets-ctrl input { height: 22px; font-size: 13px; }
   .modal-carga-ajuste.apretada .carga-nave-quitado { top: -6px; line-height: 13px; font-size: 10px; }
+  /* Último recurso (portátiles con muchas tiendas): filas de ~20 px. */
+  .modal-carga-ajuste.muy-apretada tbody td { font-size: 12px; line-height: 1.1; }
+  .modal-carga-ajuste.muy-apretada tbody td.tienda { font-size: 11.5px; }
+  .modal-carga-ajuste.muy-apretada .modal-palets-ctrl { gap: 3px; }
+  .modal-carga-ajuste.muy-apretada .modal-palets-ctrl button { width: 19px; height: 19px; font-size: 12px; }
+  .modal-carga-ajuste.muy-apretada .modal-palets-ctrl input { height: 19px; width: 40px; font-size: 12.5px; }
+  .modal-carga-ajuste.muy-apretada .cg-nombre, .modal-carga-ajuste.muy-apretada .cg-aviso { font-size: 9.5px; }
+  .modal-carga-ajuste.muy-apretada .cg-num { font-size: 12.5px; }
+  .modal-carga-ajuste.muy-apretada tr.en-grupo.grupo-ultima td, .modal-carga-ajuste.muy-apretada td.col-grupo[data-gc] { border-bottom-width: 1px; }
+  .modal-carga-ajuste.muy-apretada thead th { line-height: 1.1; }
+  .modal-carga-ajuste.muy-apretada select.sel-camion { height: 20px; font-size: 11.5px; padding-top: 0; padding-bottom: 0; }
+  /* Pantallas bajas (portátiles, zoom 125 %): menos margen alrededor y
+     cabecera, títulos de columnas, TOTAL y botones más finos, para que
+     quepan las tiendas sin desplazar. Solo en «Ajustar carga». */
+  @media (max-height: 820px) {
+    .modal-overlay:has(table.modal-carga-ajuste) { padding: 8px; }
+    .modal-box.ancho:has(table.modal-carga-ajuste) { padding: 14px 18px; max-height: calc(100vh - 16px); }
+    .modal-box:has(table.modal-carga-ajuste) .modal-cerrar-x { top: 10px; right: 10px; }
+    .modal-box:has(table.modal-carga-ajuste) .modal-editar-lapiz { top: 10px; right: 46px; }
+    .modal-box:has(table.modal-carga-ajuste) .modal-envio-cabecera { padding-bottom: 8px; margin-bottom: 10px; align-items: center; }
+    .modal-box:has(table.modal-carga-ajuste) .modal-envio-cabecera-icono { width: 32px; height: 32px; border-radius: 9px; }
+    .modal-box:has(table.modal-carga-ajuste) .modal-envio-cabecera-texto .nombre { font-size: 15.5px; display: inline; }
+    .modal-box:has(table.modal-carga-ajuste) .modal-envio-cabecera-texto .fecha { display: inline; margin-left: 8px; font-size: 12.5px; }
+    .modal-box:has(table.modal-carga-ajuste) .modal-modo-edicion.en-cabecera { font-size: 13px; padding: 4px 12px; }
+    .modal-box:has(table.modal-carga-ajuste) .modal-modo-edicion.en-cabecera svg { width: 13px; height: 13px; }
+    .modal-box:has(table.modal-carga-ajuste) > .modal-actions { margin-top: 8px; }
+    .modal-box:has(table.modal-carga-ajuste) > .modal-actions button { padding: 7px 16px; }
+    .modal-carga-ajuste thead th { padding-top: 5px; padding-bottom: 4px; }
+    .modal-carga-ajuste thead tr.th-naves th { top: 20px; padding-top: 2px; }
+    .modal-carga-ajuste tfoot td { padding-top: 4px; padding-bottom: 4px; }
+    .modal-carga-cols:has(table.modal-carga-ajuste) .modal-carga-izq .modal-envio-stats { margin-bottom: 10px; }
+    .modal-carga-cols:has(table.modal-carga-ajuste) .modal-carga-izq .modal-envio-stat { padding: 8px 10px; gap: 3px; }
+    .modal-carga-cols:has(table.modal-carga-ajuste) .modal-carga-izq .modal-envio-stat .val { font-size: 19px; }
+    .modal-carga-cols:has(table.modal-carga-ajuste) .modal-carga-izq .carga-naves { margin-bottom: 10px; }
+    .modal-carga-cols:has(table.modal-carga-ajuste) .modal-carga-izq .carga-nave { padding: 6px 9px 7px; gap: 3px; }
+    .modal-carga-cols:has(table.modal-carga-ajuste) .modal-carga-izq .carga-nave .val { font-size: 17px; }
+  }
   /* Camiones de la carga (matrícula + remolque) en "Ajustar carga". La
      columna «Camión» solo sale con 2 o más camiones. */
   .modal-camiones { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; background: #fafbfc; }

@@ -2060,8 +2060,9 @@ function mostrarModalAjustarCarga(datos) {
   function encajarTabla_() {
     const sc = tabla.closest('.modal-tabla-scroll');
     if (!sc || !document.body.contains(tabla)) { window.removeEventListener('resize', encajarTabla_); return; }
-    tabla.classList.remove('apretada');
+    tabla.classList.remove('apretada', 'muy-apretada');
     if (sc.scrollHeight > sc.clientHeight + 1) tabla.classList.add('apretada');
+    if (sc.scrollHeight > sc.clientHeight + 1) tabla.classList.add('muy-apretada');
   }
   encajarTabla_();
   window.addEventListener('resize', encajarTabla_);
