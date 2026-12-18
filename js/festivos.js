@@ -255,15 +255,41 @@ function cargarFestivos() {
         const info = infoPorFecha[fecha];
         return info && (info.tieneNotas || info.tieneCierres || info.tieneExcepciones);
       });
-      return Promise.all(fechasConContenido.map(function (fecha) {
-        return llamarApi_('getConteoDia', [fecha]).catch(function () { return null; });
-      })).then(function (datosDias) { return { diasRango: diasRango, datosDias: datosDias }; });
+      // Los días se piden DE UNO EN UNO (no todos a la vez): cada conteo
+      // completo pesa bastante y, lanzados en paralelo, Supabase los corta
+      // por tiempo (statement timeout) y la semana salía vacía sin avisar.
+      // Si uno falla se reintenta una vez; si vuelve a fallar se avisa.
+      const datosDias = [];
+      const fallidas = [];
+      function pedirDia_(fecha, intento) {
+        return llamarApi_('getConteoDia', [fecha]).catch(function (err) {
+          if (intento < 2) {
+            return new Promise(function (r) { setTimeout(r, 600); })
+              .then(function () { return pedirDia_(fecha, intento + 1); });
+          }
+          throw err;
+        });
+      }
+      return fechasConContenido.reduce(function (cadena, fecha) {
+        return cadena.then(function () {
+          if (idSolicitud !== FESTIVOS_ESTADO.idSolicitud) return; // ya se pidió otra semana
+          return pedirDia_(fecha, 1)
+            .then(function (data) { datosDias.push(data); })
+            .catch(function () { fallidas.push(fecha); });
+        });
+      }, Promise.resolve()).then(function () {
+        return { diasRango: diasRango, datosDias: datosDias, fallidas: fallidas };
+      });
     })
     .then(function (resultado) {
       if (idSolicitud !== FESTIVOS_ESTADO.idSolicitud) return; // ya no es la petición vigente
       FESTIVOS_ESTADO.diasRango = resultado.diasRango;
       FESTIVOS_ESTADO.datosCache = resultado.datosDias || [];
       aplicarFiltrosFestivos_();
+      if (resultado.fallidas && resultado.fallidas.length) {
+        mostrarErrorServidor(new Error('No se han podido cargar las anotaciones de: ' +
+          resultado.fallidas.map(formatearFechaCorta_).join(', ') + '. Pulsa «Hoy» o cambia de semana para volver a intentarlo.'));
+      }
     })
     .catch(function (err) {
       if (idSolicitud !== FESTIVOS_ESTADO.idSolicitud) return;
