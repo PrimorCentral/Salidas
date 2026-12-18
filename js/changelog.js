@@ -8,6 +8,13 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.34',
+    fecha: '2026-12-18',
+    cambios: [
+      { tipo: 'correccion', texto: 'Bloqueos y cambios: a veces la semana salía vacía («Sin ninguna anotación» y todo a 0) aunque había notas, bloqueos y cambios guardados. Ahora los días se cargan de uno en uno y, si alguno no se puede cargar, sale un aviso en vez de quedarse vacío' }
+    ]
+  },
+  {
     version: '2.1.33',
     fecha: '2026-12-16',
     cambios: [
