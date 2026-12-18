@@ -478,10 +478,28 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         const inp = tr.querySelector('input[data-campo="' + campo + '"]');
         if (inp && !inp.classList.contains('celda-otra-agencia')) naves[campo] += parseFloat(inp.value) || 0;
       });
+      const navesSob = { c60: 0, pta: 0, cart: 0 };
       CAMPOS_SOBRESTOCK_.forEach(function (x) {
         const inp = tr.querySelector('input[data-campo="' + x.campo + '"]');
-        if (inp && !inp.classList.contains('celda-otra-agencia')) naves[x.nave] += parseFloat(inp.value) || 0;
+        if (inp && !inp.classList.contains('celda-otra-agencia')) {
+          naves[x.nave] += parseFloat(inp.value) || 0;
+          navesSob[x.nave] += parseFloat(inp.value) || 0;
+        }
       });
+      // Grupo de palets de la tienda (si lo tiene): para pintarlo en la
+      // ventana de ajustar carga con su límite.
+      let grupo = null;
+      const gid = tr.getAttribute('data-nota-grupo');
+      if (gid) {
+        const cab = tableWrap.querySelector('tr[data-nota-grupo-header="' + gid + '"] .grupo-header-chip');
+        const lim = parseFloat(tr.getAttribute('data-nota-limite'));
+        grupo = {
+          id: gid,
+          texto: cab ? (cab.getAttribute('data-nota-base') || '') : '',
+          limite: isNaN(lim) ? null : lim,
+          total: tr.getAttribute('data-nota-grupo-tipo') === 'total'
+        };
+      }
       filas.push({
         nombre: nombre,
         contados: isNaN(valor) ? 0 : valor,
@@ -489,7 +507,9 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         otros: vie + dom,
         sobrestock: sobrestock,
         sobrestockTexto: sobPartes.join(', ').replace(/, ([^,]*)$/, ' y $1'),
-        naves: naves
+        naves: naves,
+        navesSob: navesSob,
+        grupo: grupo
       });
     });
     return filas;

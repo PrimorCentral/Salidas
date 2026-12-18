@@ -3534,6 +3534,69 @@
   .modal-carga-ajuste td.nave { width: 84px; font-weight: 800; font-size: 13px; color: var(--amber-dark); white-space: nowrap; }
   .modal-carga-ajuste td.nave.cero { color: #b3b8c2; font-weight: 600; }
   .modal-carga-ajuste td.nave.pasado { color: var(--danger); font-size: 12px; }
+  /* Ajustar carga: contados por nave (60 / PTA / CART.) + TOTAL, con los
+     mismos colores de nave que Inicio y el globo rojo de lo que se quita. */
+  .modal-carga-ajuste thead tr.th-grupo th { padding-bottom: 2px; }
+  .modal-carga-ajuste thead th.th-contados { font-size: 10.5px; letter-spacing: .06em; border-bottom: 1px solid var(--line); }
+  .modal-carga-ajuste thead tr.th-naves th { top: 27px; font-size: 11px; padding-top: 4px; }
+  .modal-carga-ajuste thead th.col-c60 { color: #1d4ed8; }
+  .modal-carga-ajuste thead th.col-pta { color: #b45309; }
+  .modal-carga-ajuste thead th.col-cart { color: #047857; }
+  .modal-carga-ajuste thead th.th-total { color: var(--navy); }
+  .modal-carga-ajuste td.col-nave { width: 50px; padding-left: 4px; padding-right: 4px; font-weight: 700; color: var(--ink); }
+  .modal-carga-ajuste td.col-c60 { background: #f4f7fe; }
+  .modal-carga-ajuste td.col-pta { background: #fefaf2; }
+  .modal-carga-ajuste td.col-cart { background: #f3faf6; }
+  .modal-carga-ajuste td.col-nave.vacia { color: #b3b8c2; font-weight: 500; }
+  .modal-carga-ajuste .carga-nave-num { position: relative; display: inline-block; min-width: 14px; }
+  .modal-carga-ajuste .carga-nave-sob { display: block; font-size: 9.5px; font-weight: 700; color: #6b7280; line-height: 1.1; }
+  .modal-carga-ajuste .carga-nave-quitado { position: absolute; top: -9px; left: calc(100% + 1px); min-width: 20px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10.5px; font-weight: 800; line-height: 15px; text-align: center; box-shadow: 0 0 0 2px #fff; white-space: nowrap; }
+  .modal-carga-ajuste td.contados { font-size: 14.5px; }
+  .modal-carga-ajuste td.limite { color: var(--ink-soft); font-family: var(--mono); }
+  /* Fila de totales al pie (fija abajo al desplazar). */
+  .modal-carga-ajuste tfoot td { background: #f1f3f7; font-weight: 800; color: var(--navy); border-top: 2px solid var(--line); padding-top: 8px; padding-bottom: 8px; }
+  .modal-carga-ajuste tfoot td.col-nave { background: #e9edf4; }
+  .modal-carga-ajuste .carga-tot-quitado { margin-left: 4px; font-size: 10.5px; font-weight: 800; color: var(--danger); }
+  /* Grupos de palets: columna «Grupo» con una celda que abarca sus tiendas
+     (sin filas de más) y barra naranja/roja a la izquierda de esas tiendas. */
+  .modal-carga-ajuste .col-grupo { width: 118px; }
+  .modal-carga-ajuste td.col-grupo { padding: 3px 6px; background: #fff8ec; border-left: 1px solid #f1dfc2; border-right: 1px solid #f1dfc2; vertical-align: middle; text-align: center; }
+  .modal-carga-ajuste td.col-grupo.sin-grupo { background: transparent; border-left-color: transparent; border-right-color: transparent; }
+  .modal-carga-ajuste td.col-grupo[data-gc] { border-bottom: 2px solid var(--amber-dark); }
+  .modal-carga-ajuste .cg { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.15; }
+  .modal-carga-ajuste td.col-grupo[rowspan="1"] .cg { flex-direction: row; gap: 6px; }
+  .modal-carga-ajuste .cg-nombre { font-size: 10.5px; font-weight: 800; color: var(--amber-dark); text-transform: uppercase; letter-spacing: .02em; max-width: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modal-carga-ajuste td.col-grupo:not([rowspan="1"]) .cg-nombre { white-space: normal; overflow: visible; }
+  .modal-carga-ajuste tfoot td.col-grupo { background: #f1f3f7; border-color: transparent; }
+  .modal-carga-ajuste .cg-estado { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+  .modal-carga-ajuste .cg-num { font-size: 14px; font-weight: 800; color: var(--ink); }
+  .modal-carga-ajuste .cg-num small { font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+  .modal-carga-ajuste .cg-aviso { font-size: 10.5px; font-weight: 800; color: var(--ink-soft); }
+  .modal-carga-ajuste td.col-grupo.ok .cg-aviso { color: #1f7a45; }
+  .modal-carga-ajuste td.col-grupo.justo { background: #fbe6c4; }
+  .modal-carga-ajuste td.col-grupo.justo .cg-aviso { color: var(--amber-dark); }
+  .modal-carga-ajuste td.col-grupo.alerta { background: #fbdada; border-bottom-color: var(--danger); border-left-color: #f0b4b4; border-right-color: #f0b4b4; }
+  .modal-carga-ajuste td.col-grupo.alerta .cg-nombre, .modal-carga-ajuste td.col-grupo.alerta .cg-num, .modal-carga-ajuste td.col-grupo.alerta .cg-aviso { color: var(--danger); }
+  .modal-carga-ajuste td.col-grupo.alerta .cg-aviso { background: var(--danger); color: #fff; padding: 0 6px; border-radius: 8px; }
+  .modal-carga-ajuste tr.en-grupo td.tienda { position: relative; padding-left: 13px; }
+  .modal-carga-ajuste tr.en-grupo td.tienda::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--amber); }
+  .modal-carga-ajuste tr.en-grupo.grupo-alerta td.tienda::before { background: var(--danger); }
+  .modal-carga-ajuste tr.en-grupo.grupo-ultima td { border-bottom: 2px solid var(--amber-dark); }
+  .modal-carga-ajuste tr.en-grupo.grupo-alerta.grupo-ultima td { border-bottom-color: var(--danger); }
+  /* Filas bajas: con 20+ tiendas tiene que caber sin desplazar. */
+  .modal-carga-ajuste tbody td { padding-top: 2px; padding-bottom: 2px; }
+  .modal-carga-ajuste tbody td.tienda { font-size: 13px; line-height: 1.2; }
+  .modal-carga-ajuste .modal-palets-ctrl { gap: 4px; }
+  .modal-carga-ajuste .modal-palets-ctrl button { width: 24px; height: 24px; }
+  .modal-carga-ajuste .modal-palets-ctrl input { height: 26px; width: 44px; font-size: 14px; }
+  .modal-carga-ajuste td.contados { font-size: 13.5px; }
+  .modal-carga-ajuste .carga-nave-sob { display: inline; margin-left: 2px; font-size: 9px; }
+  /* Si aun así no cabe, más apretada todavía (lo decide el JS al abrir). */
+  .modal-carga-ajuste.apretada tbody td { padding-top: 0; padding-bottom: 0; }
+  .modal-carga-ajuste.apretada tbody td.tienda { font-size: 12px; }
+  .modal-carga-ajuste.apretada .modal-palets-ctrl button { width: 21px; height: 21px; }
+  .modal-carga-ajuste.apretada .modal-palets-ctrl input { height: 22px; font-size: 13px; }
+  .modal-carga-ajuste.apretada .carga-nave-quitado { top: -6px; line-height: 13px; font-size: 10px; }
   /* Camiones de la carga (matrícula + remolque) en "Ajustar carga". La
      columna «Camión» solo sale con 2 o más camiones. */
   .modal-camiones { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; background: #fafbfc; }

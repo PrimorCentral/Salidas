@@ -1216,16 +1216,65 @@ function mostrarModalAjustarCarga(datos) {
     return reparto[i] ? DIVIDIR : indiceCamionTienda_(guardados, f.nombre);
   });
 
+  // GRUPOS DE PALETS: columna «Grupo» con una celda que abarca todas las
+  // tiendas del grupo (vienen seguidas, igual que en el conteo): nombre,
+  // lo que se carga frente al límite del grupo y cuánto sobra o falta. Sin
+  // filas de más, para que quepa todo sin desplazar (se rehace en refrescar()).
+  const NAVES_COL_ = ['c60', 'pta', 'cart'];
+  const grupos = [];
+  const idxGrupo = {};
+  const grupoDeFila = filasDatos.map(function (f, i) {
+    if (!f.grupo || !f.grupo.id) return -1;
+    let k = idxGrupo[f.grupo.id];
+    if (k === undefined) {
+      k = idxGrupo[f.grupo.id] = grupos.length;
+      grupos.push({ id: f.grupo.id, texto: f.grupo.texto || '', limite: f.grupo.limite, soloTotal: !!f.grupo.total, filas: [] });
+    }
+    grupos[k].filas.push(i);
+    return k;
+  });
+  // Tramos seguidos de un mismo grupo: la celda va en la primera fila.
+  const tramo = filasDatos.map(function () { return 0; }); // nº de filas que abarca (0 = la cubre otra)
+  filasDatos.forEach(function (f, i) {
+    const g = grupoDeFila[i];
+    if (g >= 0 && i > 0 && grupoDeFila[i - 1] === g) return;
+    let n = 1;
+    while (g >= 0 && i + n < filasDatos.length && grupoDeFila[i + n] === g) n++;
+    tramo[i] = n;
+  });
+  function navesFila_(f) {
+    const n = f.naves || { c60: 0, pta: Number(f.contados) || 0, cart: 0 };
+    return { c60: Number(n.c60) || 0, pta: Number(n.pta) || 0, cart: Number(n.cart) || 0 };
+  }
+  function htmlCeldaGrupo_(i) {
+    if (!tramo[i]) return '';
+    const g = grupoDeFila[i];
+    if (g < 0) return '<td class="col-grupo sin-grupo"></td>';
+    const gr = grupos[g];
+    const nombres = gr.filas.map(function (x) { return quitarCodigoTienda(filasDatos[x].nombre); }).join(' + ');
+    return '<td class="col-grupo" rowspan="' + tramo[i] + '" data-gc="' + g + '" title="' + escapeHtml((gr.texto || 'Grupo') + ': ' + nombres) + '">' +
+      '<div class="cg"><span class="cg-nombre">' + escapeHtml(gr.texto || 'Grupo') + '</span><span class="cg-estado" data-ge="' + g + '"></span></div></td>';
+  }
+
   const filas = filasDatos.map(function (f, i) {
-    if (f.cerrada) return '<tr class="cerrada"><td class="tienda">' + escapeHtml(quitarCodigoTienda(f.nombre)) + '</td><td class="num" colspan="5">CERRADA</td></tr>';
+    const g = grupoDeFila[i];
+    const claseGrupo = g >= 0 ? ' en-grupo' + (i + 1 >= filasDatos.length || grupoDeFila[i + 1] !== g ? ' grupo-ultima' : '') + (i === 0 || grupoDeFila[i - 1] !== g ? ' grupo-primera' : '') : '';
+    if (f.cerrada) return '<tr class="cerrada' + claseGrupo + '" data-g-fila="' + g + '"><td class="tienda">' + escapeHtml(quitarCodigoTienda(f.nombre)) + '</td><td class="num" colspan="5">CERRADA</td>' + htmlCeldaGrupo_(i) + '<td colspan="3"></td></tr>';
     const hayLimite = !isNaN(f.limite) && f.limite > 0;
-    return '<tr class="' + (f.cambio ? 'revisar' : '') + '" data-fila="' + i + '">' +
+    const nv = navesFila_(f);
+    const sob = f.navesSob || {};
+    return '<tr class="' + (f.cambio ? 'revisar' : '') + claseGrupo + '" data-fila="' + i + '" data-g-fila="' + g + '">' +
       '<td class="tienda">' + escapeHtml(quitarCodigoTienda(f.nombre)) + (f.cambio ? etiquetaCambioConteo_(f.cambio) : '') +
         (f.sobrestock > 0 ? '<button type="button" class="modal-quitar-tipo" data-tq="' + i + '" hidden></button>' : '') +
         '<span class="modal-otra-sub" data-oas="' + i + '" hidden></span></td>' +
+      NAVES_COL_.map(function (c) {
+        return '<td class="num col-nave col-' + c + (nv[c] ? '' : ' vacia') + '"><span class="carga-nave-num" data-nv="' + i + '-' + c + '">' + nv[c] +
+          (sob[c] > 0 ? '<small class="carga-nave-sob" title="De ellos, ' + sob[c] + ' de sobrestock">S' + sob[c] + '</small>' : '') + '</span></td>';
+      }).join('') +
       '<td class="num contados' + (hayLimite && f.contados + f.otros > f.limite ? ' pasado' : '') + '">' + f.contados +
         (f.otros ? ' <span class="modal-palets-otros">+' + f.otros + ' vie/dom</span>' : '') + '</td>' +
-      '<td class="num">' + (hayLimite ? f.limite : '—') + '</td>' +
+      '<td class="num limite">' + (hayLimite ? f.limite : '—') + '</td>' +
+      htmlCeldaGrupo_(i) +
       '<td class="num"><div class="modal-palets-ctrl">' +
         '<button type="button" data-i="' + i + '" data-d="-1" aria-label="Restar">−</button>' +
         '<input type="number" min="0" step="1" inputmode="numeric" id="carga-tienda-' + i + '" data-i="' + i + '" value="' + f.cargar + '">' +
@@ -1247,6 +1296,7 @@ function mostrarModalAjustarCarga(datos) {
     columnasCarga_(
     estadoCargaHtml_(datos.carga) +
     '<div class="modal-carga-stats"></div>' +
+    '<div class="modal-carga-naves-vivo"></div>' +
     (revisar
       ? '<div class="modal-envio-aviso modal-envio-alerta"><div class="modal-envio-aviso-titulo">' + ICONO_AVISO_16_ +
           '<span>El conteo ha cambiado en ' + cambios.length + (cambios.length === 1 ? ' tienda' : ' tiendas') + ' desde que ' + escapeHtml(quien) +
@@ -1262,8 +1312,15 @@ function mostrarModalAjustarCarga(datos) {
     '</div>' +
     '<p class="modal-palets-intro">Palets que van en el camión por tienda: es lo que saldrá en el email a la agencia. ' +
       (enEnvio ? 'Al confirmar se guarda y sigues con el envío.' : 'Se guarda sin enviar nada.') + '</p>',
-    '<div class="modal-tabla-scroll"><table class="modal-palets-tabla modal-carga-ajuste"><thead><tr><th>Tienda</th><th class="num">Contados</th><th class="num">Límite</th><th class="num">A cargar</th><th class="num" title="Palets de la tienda que no van en este camión">No cargar</th><th class="num col-camion">Camión</th></tr></thead>' +
-    '<tbody>' + filas + '</tbody></table></div>');
+    '<div class="modal-tabla-scroll"><table class="modal-palets-tabla modal-carga-ajuste"><thead>' +
+      '<tr class="th-grupo"><th rowspan="2">Tienda</th><th class="num th-contados" colspan="4">Contados</th><th class="num" rowspan="2">Límite</th><th class="num col-grupo" rowspan="2" title="Grupo de palets: lo que se carga frente al límite del grupo">Grupo</th><th class="num" rowspan="2">A cargar</th><th class="num" rowspan="2" title="Palets de la tienda que no van en este camión">No cargar</th><th class="num col-camion" rowspan="2">Camión</th></tr>' +
+      '<tr class="th-naves"><th class="num col-nave col-c60">60</th><th class="num col-nave col-pta">PTA</th><th class="num col-nave col-cart">CART.</th><th class="num th-total">Total</th></tr>' +
+    '</thead>' +
+    '<tbody>' + filas + '</tbody>' +
+    '<tfoot><tr class="fila-totales"><td class="tienda">TOTAL</td>' +
+      NAVES_COL_.map(function (c) { return '<td class="num col-nave col-' + c + '" data-tt="' + c + '"></td>'; }).join('') +
+      '<td class="num" data-tt="contados"></td><td class="num"></td><td class="col-grupo"></td><td class="num" data-tt="cargar"></td><td class="num" data-tt="nave"></td><td class="num col-camion"></td></tr></tfoot>' +
+    '</table></div>');
 
   const actions = document.getElementById('modal-actions');
   actions.innerHTML =
@@ -1302,6 +1359,23 @@ function mostrarModalAjustarCarga(datos) {
     const normales = Math.max(0, f.contados - f.sobrestock);
     if (tipoQuitar[i] === 'sob') return Math.min(f.sobrestock, quitar);
     return Math.min(f.sobrestock, Math.max(0, quitar - normales));
+  }
+  // Qué se quita de cada nave cuando en la fila i se cargan v palets:
+  // primero el sobrestock que toque (si se eligió quitar sobrestock) y luego
+  // los normales, siempre PTA → CART. → 60.
+  function quitadosPorNave_(i, v) {
+    const f = filasDatos[i];
+    const res = { c60: 0, pta: 0, cart: 0 };
+    let quitar = Math.max(0, f.contados - v);
+    if (!quitar) return res;
+    const nv = navesFila_(f);
+    const sob = f.navesSob || { c60: 0, pta: 0, cart: 0 };
+    const orden = ['pta', 'cart', 'c60'];
+    let deSob = Math.min(quitar, sobrestockQuitado(i, v));
+    orden.forEach(function (c) { const t = Math.min(deSob, Number(sob[c]) || 0); res[c] += t; deSob -= t; quitar -= t; });
+    orden.forEach(function (c) { const t = Math.min(quitar, Math.max(0, nv[c] - (Number(sob[c]) || 0) - res[c])); res[c] += t; quitar -= t; });
+    orden.forEach(function (c) { const t = Math.min(quitar, nv[c] - res[c]); res[c] += t; quitar -= t; });
+    return res;
   }
   // PALETS POR OTRA AGRUPACIÓN: de los palets que no se cargan en una
   // tienda, algunos pueden salir ese día por otra agrupación (otro camión).
@@ -1654,12 +1728,16 @@ function mostrarModalAjustarCarga(datos) {
       const tr = document.createElement('tr');
       tr.className = 'fila-reparto';
       tr.setAttribute('data-r', i);
+      const enGrupo = grupoDeFila[i] >= 0;
+      tr.setAttribute('data-g-fila', grupoDeFila[i]);
       tr.innerHTML = '<td colspan="6"><div class="modal-reparto">' +
         camiones.map(function (c, k) {
           return '<label class="modal-reparto-campo"><span data-rl="' + k + '">Camión ' + (k + 1) + (c.matricula ? ' · ' + escapeHtml(c.matricula) : '') + '</span>' +
             '<input type="number" min="0" step="1" inputmode="numeric" data-ri="' + i + '" data-rk="' + k + '" value="' + (reparto[i][k] || 0) + '"></label>';
         }).join('') +
-        '<span class="modal-reparto-estado" data-re="' + i + '"></span></div></td>';
+        '<span class="modal-reparto-estado" data-re="' + i + '"></span></div></td>' +
+        // La columna Grupo la ocupa la celda del grupo (se alarga abajo).
+        (enGrupo ? '' : '<td class="col-grupo sin-grupo"></td>') + '<td colspan="3"></td>';
       fila.insertAdjacentElement('afterend', tr);
       tr.querySelectorAll('input').forEach(function (inp) {
         inp.oninput = function () {
@@ -1676,6 +1754,20 @@ function mostrarModalAjustarCarga(datos) {
           refrescar();
         };
       });
+    });
+    ajustarCeldasGrupo_();
+  }
+  // Con filas de reparto metidas en medio, la celda de cada grupo tiene que
+  // abarcarlas también.
+  function ajustarCeldasGrupo_() {
+    custom.querySelectorAll('td.col-grupo[data-gc]').forEach(function (td) {
+      let tr = td.parentElement, n = 1;
+      const g = tr.getAttribute('data-g-fila');
+      let sig = tr.nextElementSibling;
+      while (sig && sig.getAttribute('data-g-fila') === g && !sig.querySelector('td[data-gc]')) {
+        n++; sig = sig.nextElementSibling;
+      }
+      td.rowSpan = n;
     });
   }
   function anadirCamion() {
@@ -1800,9 +1892,83 @@ function mostrarModalAjustarCarga(datos) {
       if (tituloOtra) q.title = tituloOtra;
     });
     custom.querySelector('.modal-carga-stats').innerHTML = statsCargaHtml_(totContados, totCargar, Math.max(0, totContados - totCargar - totOtra), totOtra);
-    custom.querySelector('.modal-carga-pasadas').innerHTML = pasadas
+
+    // PALETS POR NAVE: en cada casilla 60/PTA/CART. lo contado y, si se
+    // quita algo, el globo rojo «−N» (mismo orden de siempre: PTA → CART. → 60).
+    const totNaves = { c60: 0, pta: 0, cart: 0 };
+    const cargaNaves = { c60: 0, pta: 0, cart: 0 };
+    const quitNaves = { c60: 0, pta: 0, cart: 0 };
+    filasDatos.forEach(function (f, i) {
+      if (f.cerrada) return;
+      const inp = custom.querySelector('input[data-i="' + i + '"]');
+      const v = inp && inp.value !== '' ? valor(inp) : f.contados;
+      const q = quitadosPorNave_(i, v);
+      const nv = navesFila_(f);
+      NAVES_COL_.forEach(function (c) {
+        totNaves[c] += nv[c];
+        quitNaves[c] += q[c];
+        cargaNaves[c] += Math.max(0, nv[c] - q[c]);
+        const el = custom.querySelector('[data-nv="' + i + '-' + c + '"]');
+        if (!el) return;
+        let globo = el.querySelector('.carga-nave-quitado');
+        if (q[c] > 0) {
+          if (!globo) { globo = document.createElement('span'); globo.className = 'carga-nave-quitado'; el.appendChild(globo); }
+          globo.textContent = '\u2212' + q[c];
+          el.title = 'Contados ' + nv[c] + ' · se cargan ' + (nv[c] - q[c]);
+        } else if (globo) { globo.remove(); el.title = ''; }
+      });
+    });
+    custom.querySelector('.modal-carga-naves-vivo').innerHTML = navesCargaHtml_({ cargar: cargaNaves, quitados: quitNaves }, totCargar);
+    NAVES_COL_.forEach(function (c) {
+      const td = custom.querySelector('[data-tt="' + c + '"]');
+      if (td) td.innerHTML = totNaves[c] + (quitNaves[c] ? '<span class="carga-tot-quitado">\u2212' + quitNaves[c] + '</span>' : '');
+    });
+    custom.querySelector('[data-tt="contados"]').textContent = totContados;
+    custom.querySelector('[data-tt="cargar"]').textContent = totCargar;
+    custom.querySelector('[data-tt="nave"]').textContent = Math.max(0, totContados - totCargar) || '—';
+
+    // GRUPOS DE PALETS: lo que se carga de todas sus tiendas frente al límite del grupo.
+    let gruposPasados = 0;
+    const textosGrupos = [];
+    grupos.forEach(function (g, k) {
+      let suma = 0, contadosG = 0;
+      g.filas.forEach(function (i) {
+        if (filasDatos[i].cerrada) return;
+        const inp = custom.querySelector('input[data-i="' + i + '"]');
+        suma += inp ? valor(inp) : 0;
+        contadosG += filasDatos[i].contados;
+      });
+      const lim = !g.soloTotal && g.limite > 0 ? g.limite : null;
+      const estado = !lim ? '' : suma > lim ? 'alerta' : suma === lim ? 'justo' : 'ok';
+      let html;
+      if (!lim) html = '<span class="cg-num">' + suma + '</span><span class="cg-aviso">sin límite</span>';
+      else {
+        html = '<span class="cg-num" title="A cargar ' + suma + ' de ' + lim + ' (contados ' + contadosG + ')">' + suma + '<small>/' + lim + '</small></span>' +
+          (estado === 'alerta' ? '<span class="cg-aviso">quita ' + (suma - lim) + '</span>'
+            : estado === 'justo' ? '<span class="cg-aviso">justo</span>'
+            : '<span class="cg-aviso">caben ' + (lim - suma) + '</span>');
+        if (estado === 'alerta') {
+          gruposPasados++;
+          textosGrupos.push(escapeHtml(g.texto || 'Grupo') + ': ' + suma + ' de ' + lim + ' (quita ' + (suma - lim) + ')');
+        }
+      }
+      custom.querySelectorAll('[data-ge="' + k + '"]').forEach(function (est) {
+        if (est.getAttribute('data-html') !== html) { est.innerHTML = html; est.setAttribute('data-html', html); }
+      });
+      custom.querySelectorAll('td[data-gc="' + k + '"]').forEach(function (td) {
+        td.classList.toggle('alerta', estado === 'alerta');
+        td.classList.toggle('justo', estado === 'justo');
+        td.classList.toggle('ok', estado === 'ok');
+      });
+      custom.querySelectorAll('tr[data-g-fila="' + k + '"]').forEach(function (tr) { tr.classList.toggle('grupo-alerta', estado === 'alerta'); });
+    });
+
+    const lineasAviso = [];
+    if (pasadas) lineasAviso.push(pasadas + (pasadas === 1 ? ' tienda sigue' : ' tiendas siguen') + ' por encima de su límite');
+    if (gruposPasados) lineasAviso.push((gruposPasados === 1 ? '1 grupo de palets se pasa' : gruposPasados + ' grupos de palets se pasan') + ' de su límite:<br><b>' + textosGrupos.join('<br>') + '</b>');
+    custom.querySelector('.modal-carga-pasadas').innerHTML = lineasAviso.length
       ? '<div class="modal-envio-aviso modal-envio-alerta"><div class="modal-envio-aviso-titulo">' + ICONO_AVISO_16_ +
-          '<span>' + pasadas + (pasadas === 1 ? ' tienda sigue' : ' tiendas siguen') + ' por encima de su límite</span></div></div>'
+          '<span>' + lineasAviso.join('<br>') + '</span></div></div>'
       : '';
     // Totales de cada camión y avisos (falta matrícula / tiendas sin camión).
     let sinMatricula = 0;
@@ -1890,6 +2056,15 @@ function mostrarModalAjustarCarga(datos) {
   custom.querySelector('.modal-camiones-add').onclick = anadirCamion;
   pintarCamiones();
   refrescar();
+  // Si las tiendas no caben sin desplazar, filas más apretadas.
+  function encajarTabla_() {
+    const sc = tabla.closest('.modal-tabla-scroll');
+    if (!sc || !document.body.contains(tabla)) { window.removeEventListener('resize', encajarTabla_); return; }
+    tabla.classList.remove('apretada');
+    if (sc.scrollHeight > sc.clientHeight + 1) tabla.classList.add('apretada');
+  }
+  encajarTabla_();
+  window.addEventListener('resize', encajarTabla_);
 
   document.getElementById('modal-restablecer-btn').onclick = function () {
     inputs.forEach(function (inp) { inp.value = filasDatos[inp.getAttribute('data-i')].contados; });
