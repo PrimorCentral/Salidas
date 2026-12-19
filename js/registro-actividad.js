@@ -58,7 +58,6 @@ function renderAdminRegistroActividad() {
         '</div>' +
         '<label id="ra-fechas-desde"' + (st.rango === 'custom' ? '' : ' hidden') + '>Desde<input type="date" id="admin-actividad-desde" value="' + st.desde + '"></label>' +
         '<label id="ra-fechas-hasta"' + (st.rango === 'custom' ? '' : ' hidden') + '>Hasta<input type="date" id="admin-actividad-hasta" value="' + st.hasta + '"></label>' +
-        '<span id="ra-fechas"' + (st.rango === 'custom' ? '' : ' hidden') + '>' + lstBotonesFiltroHtml('btn-admin-actividad-buscar', null) + '</span>' +
         ['usuarios', 'secciones', 'verbos'].map(function (clave) {
           const titulo = { usuarios: 'Usuarios', secciones: 'Sección', verbos: 'Acción' }[clave];
           return '<div class="lst-filtro">' + titulo +
@@ -72,6 +71,9 @@ function renderAdminRegistroActividad() {
           '<input type="checkbox" id="ra-agrupar-mov"' + (st.agruparMovimientos ? ' checked' : '') + '> Agrupar movimientos de notas</label>' +
         '<span class="lst-hueco"></span>' +
         '<span id="ra-periodo-texto" class="lst-periodo"></span>' +
+        // Buscar a la derecha del todo (solo con «Elegir fechas»), como en Gestor Flota.
+        '<span id="ra-fechas"' + (st.rango === 'custom' ? '' : ' hidden') + '>' +
+          '<button type="button" class="lst-redondo buscar" id="btn-admin-actividad-buscar" title="Buscar" aria-label="Buscar">' + lstIcono('buscar') + '</button></span>' +
       '</div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({

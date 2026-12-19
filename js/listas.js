@@ -20,6 +20,7 @@ const LST_ICONOS_ = {
   refrescar: '<path d="M21 2v6h-6M3 22v-6h6M3.5 9a9 9 0 0 1 15-4L21 8M20.5 15a9 9 0 0 1-15 4L3 16"/>',
   buscar: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   limpiar: '<path d="M18 6 6 18M6 6l12 12"/>',
+  quitarFiltros: '<path d="M3 5h13l-5 6v6l-3 2v-8z"/><path d="M16 14l5 5M21 14l-5 5"/>',
   descargar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   ver: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'
@@ -57,8 +58,10 @@ function lstTotalHtml(n, singular, plural) {
 
 /** Botones redondos Buscar y Limpiar de la caja de filtros. */
 function lstBotonesFiltroHtml(idBuscar, idLimpiar) {
-  return (idBuscar ? '<button type="button" class="lst-redondo buscar" id="' + idBuscar + '" title="Buscar" aria-label="Buscar">' + lstIcono('buscar') + '</button>' : '') +
-    (idLimpiar ? '<button type="button" class="lst-redondo limpiar" id="' + idLimpiar + '" title="Limpiar" aria-label="Limpiar">' + lstIcono('limpiar') + '</button>' : '');
+  // Como en Gestor Flota: a la derecha del todo, primero Limpiar y luego Buscar.
+  return '<span class="lst-hueco"></span>' +
+    (idLimpiar ? '<button type="button" class="lst-redondo limpiar" id="' + idLimpiar + '" title="Limpiar los filtros" aria-label="Limpiar los filtros">' + lstIcono('quitarFiltros') + '</button>' : '') +
+    (idBuscar ? '<button type="button" class="lst-redondo buscar" id="' + idBuscar + '" title="Buscar" aria-label="Buscar">' + lstIcono('buscar') + '</button>' : '');
 }
 
 /** Botón redondo azul del menú de la fila (sus datos van en data-*). */
