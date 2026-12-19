@@ -68,19 +68,28 @@ function renderAdminRegistroActividad() {
             '</div>' +
           '</div>';
         }).join('') +
+        '<label class="lst-check" title="Junta en una línea cuando una nota se pasa de un sitio a otro (se añade en uno y se borra en otro en menos de un minuto)">' +
+          '<input type="checkbox" id="ra-agrupar-mov"' + (st.agruparMovimientos ? ' checked' : '') + '> Agrupar movimientos de notas</label>' +
+        '<span class="lst-hueco"></span>' +
+        '<span id="ra-periodo-texto" class="lst-periodo"></span>' +
       '</div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Registro de actividad',
+          info: 'Histórico de solo lectura de lo que se hace en la app. Se guardan los últimos 6 meses. Hasta 3000 registros por búsqueda: si hay más, acota las fechas.',
           botones: [{ id: 'btn-admin-actividad-refrescar', txt: 'Refrescar', title: 'Volver a pedir los datos con las fechas actuales' }],
           buscador: { id: 'admin-actividad-buscar', placeholder: 'Buscar tienda, matrícula, nota…', valor: st.texto },
           totalId: 'admin-actividad-total'
         }) +
-        '<div class="lst-nota"><span id="ra-periodo-texto" class="lst-fuerte"></span><span>Histórico de solo lectura de lo que se hace en la app. Se guardan los últimos 6 meses.</span></div>' +
         '<div id="admin-actividad-resultado"></div>' +
       '</div>' +
     '</div>';
 
+  document.getElementById('ra-agrupar-mov').addEventListener('change', function (e) {
+    st.agruparMovimientos = e.target.checked;
+    st.pagina = 1;
+    if (st.datos) pintarRegistroActividad_();
+  });
   document.getElementById('btn-admin-actividad-refrescar').onclick = function () { cargarRegistroActividad_(true); };
   document.getElementById('btn-admin-actividad-buscar').onclick = function () { cargarRegistroActividad_(); };
   document.getElementById('admin-actividad-desde').addEventListener('change', function (e) { if (e.target.value) st.desde = e.target.value; });
@@ -303,20 +312,9 @@ function normalizarBusquedaActividad_(s) {
 /** Línea con los filtros que están puestos, cada uno con su × para
  *  quitarlo, y un "Quitar todos". */
 function htmlFiltrosActivosActividad_() {
-  const st = ADMIN_ACTIVIDAD_ESTADO;
-  const pills = [];
-  st.usuarios.forEach(function (u) { pills.push(['usuarios', u, u]); });
-  st.secciones.forEach(function (s) { pills.push(['secciones', s, s]); });
-  st.verbos.forEach(function (v) { pills.push(['verbos', v, v]); });
-  if (st.texto) pills.push(['texto', st.texto, '«' + st.texto + '»']);
-  if (!pills.length) return '';
-  return '<div class="lst-nota ra-activos">' +
-    '<span class="ra-filtro-etq">Filtrando por</span>' +
-    pills.map(function (p) {
-      return '<span class="ra-activo">' + escapeHtml(p[2]) + '<button type="button" data-ra-quitar="' + p[0] + '" data-ra-valor="' + escapeAttr(p[1]) + '" title="Quitar este filtro">×</button></span>';
-    }).join('') +
-    '<button type="button" class="ra-activos-limpiar" id="ra-quitar-todos">Quitar todos</button>' +
-  '</div>';
+  // Sin franja de «Filtrando por» debajo de la barra (una sola barra, como en
+  // Gestor Flota): los filtros ya se ven en sus desplegables y en el buscador.
+  return '';
 }
 
 function mostrarPromptRegistroActividad_() {
@@ -560,13 +558,6 @@ function pintarRegistroActividad_() {
 
   cont.innerHTML =
     htmlFiltrosActivosActividad_() +
-    '<div class="lst-nota">' +
-      '<span>' + (totalPaginas > 1 ? 'Mostrando ' + (inicio + 1) + '–' + (inicio + pagina.length) + ' de ' + lista.length : lista.length + (lista.length === 1 ? ' registro' : ' registros')) +
-        (datos.length >= 3000 ? ' · se muestran los 3000 más recientes, acota las fechas para ver el resto' : '') + '</span>' +
-      '<span class="lst-hueco"></span>' +
-      '<label title="Junta en una línea cuando una nota se pasa de un sitio a otro (se añade en uno y se borra en otro en menos de un minuto)">' +
-        '<input type="checkbox" id="ra-agrupar-mov"' + (st.agruparMovimientos ? ' checked' : '') + '> Agrupar movimientos de notas</label>' +
-    '</div>' +
     '<div class="lst-tabla ra-tabla-scroll"><table class="ra-tabla">' +
       CABECERA_ACTIVIDAD_ +
       '<tbody>' + filas + '</tbody>' +
@@ -575,11 +566,6 @@ function pintarRegistroActividad_() {
 
   enlazarFiltrosActivosActividad_(cont);
   ajustarAlturaTablaActividad_();
-  document.getElementById('ra-agrupar-mov').addEventListener('change', function (e) {
-    st.agruparMovimientos = e.target.checked;
-    st.pagina = 1;
-    pintarRegistroActividad_();
-  });
 
   cont.querySelectorAll('[data-ra-pagina]').forEach(function (btn) {
     btn.addEventListener('click', function () {

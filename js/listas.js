@@ -31,12 +31,14 @@ function lstIcono(nombre, tam) {
 }
 
 /** Barra oscura de la lista.
- *  op = { titulo, mas: { id, title } | null, cuentasId, botones: [{ id, txt, title }],
+ *  op = { titulo, info, mas: { id, title } | null, cuentasId, botones: [{ id, txt, title }],
  *         buscador: { id, placeholder, valor } | null, totalId } */
 function lstBarraHtml(op) {
   return '<div class="lst-barra">' +
     (op.mas ? '<button type="button" class="lst-mas" id="' + op.mas.id + '" title="' + escapeAttr(op.mas.title || 'Añadir') + '" aria-label="' + escapeAttr(op.mas.title || 'Añadir') + '">+</button>' : '') +
     '<h2>' + escapeHtml(op.titulo) + '</h2>' +
+    // La explicación de la lista va en un ⓘ (sale al pasar el ratón), sin franjas debajo de la barra.
+    (op.info ? '<span class="lst-info" tabindex="0" title="' + escapeAttr(op.info) + '" aria-label="' + escapeAttr(op.info) + '">i</span>' : '') +
     (op.cuentasId ? '<div class="lst-cuentas" id="' + op.cuentasId + '"></div>' : '') +
     '<span class="lst-hueco"></span>' +
     (op.botones || []).map(function (b) {

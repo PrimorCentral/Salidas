@@ -28,6 +28,7 @@ function renderAdminColaEmails() {
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Cola de avisos a tiendas',
+          info: 'Los avisos se envían solos, como mucho 30 por minuto, para no saturar el correo. Una vez buscada, la lista se refresca sola cada 10 segundos.',
           cuentasId: 'cola-emails-cuentas',
           botones: [
             { id: 'btn-cola-emails-reintentar-todos', txt: 'Reintentar todos los errores' },
@@ -35,7 +36,6 @@ function renderAdminColaEmails() {
           ],
           totalId: 'cola-emails-total'
         }) +
-        '<div class="lst-nota">Los avisos se envían solos, como mucho 30 por minuto, para no saturar el correo. La lista se refresca sola cada 10 segundos.</div>' +
         '<div class="lst-tabla" id="cola-emails-resultado"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
       '</div>' +
     '</div>';

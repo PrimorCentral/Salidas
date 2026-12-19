@@ -6656,3 +6656,8 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 #lst-ficha-cerrar { border-color: transparent; background: rgba(255,255,255,.1); }
 .lst-ficha-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .lst-ficha-cuerpo { padding: 20px 22px 24px; }
+/* ⓘ junto al título de la lista: la explicación sale al pasar el ratón (sin franja debajo de la barra) */
+.lst-info { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; flex-shrink: 0; border: 1.5px solid rgba(255,255,255,.55); border-radius: 50%; font: italic 700 11px/1 Georgia, serif; color: #dfe3ec; cursor: help; }
+.lst-info:hover, .lst-info:focus-visible { border-color: #fff; color: #fff; outline: none; }
+.lst-filtros .lst-check { flex-direction: row; align-items: center; gap: 6px; align-self: center; margin-top: 16px; font-size: 12.5px; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.lst-periodo { align-self: center; margin-top: 16px; font-size: 12.5px; font-weight: 700; color: #1f2430; }

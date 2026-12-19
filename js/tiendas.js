@@ -437,6 +437,8 @@ function renderConfigTiendas() {
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Configuración tiendas',
+          info: 'El nombre, el límite de palets y el tránsito vienen de GIDT y se actualizan solos: cámbialos allí (también las altas y bajas). Aquí se editan el email, las notas y los días de entrega.' +
+            (tienePermiso('tiendas') ? '' : ' Solo lectura: entra con la contraseña de administrador para poder editar, borrar o enviar avisos.'),
           cuentasId: 'tiendas-config-cuentas',
           botones: [
             { id: 'btn-exportar-pdf-tiendas', txt: 'PDF', title: 'Exporta la lista visible (respeta el buscador y los filtros) a PDF' },
@@ -446,11 +448,6 @@ function renderConfigTiendas() {
           buscador: { id: 'tiendas-config-buscar', placeholder: 'Buscar tienda o email…' },
           totalId: 'tiendas-config-total'
         }) +
-        '<div class="lst-nota">' +
-          '<span>El <b>nombre</b>, el <b>límite de palets</b> y el <b>tránsito</b> vienen de <b>GIDT</b> y se actualizan solos: cámbialos allí (también las altas y bajas). Aquí se editan el email, las notas y los días de entrega.</span>' +
-        '</div>' +
-        (tienePermiso('tiendas') ? '' :
-          '<div class="lst-nota aviso">Solo lectura: entra con la contraseña de administrador para poder editar, borrar o enviar avisos.</div>') +
         '<div class="lst-tabla" id="tiendas-config-lista"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
       '</div>' +
     '</div>';

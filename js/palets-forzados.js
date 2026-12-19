@@ -42,11 +42,11 @@ function renderAdminPaletsForzados() {
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Palets forzados',
+          info: 'Cada vez que se han dado palets en una casilla que traía «NO» (avisos confirmados a mano en el conteo del día). Solo lectura.',
           botones: [{ id: 'btn-admin-palets-refrescar', txt: 'Refrescar', title: 'Volver a pedir los datos con las fechas actuales' }],
           buscador: { id: 'admin-palets-buscar', placeholder: 'Buscar tienda…' },
           totalId: 'admin-palets-total'
         }) +
-        '<div class="lst-nota">Cada vez que se han dado palets en una casilla que traía «NO» (avisos confirmados a mano en el conteo del día). Solo lectura.</div>' +
         '<div class="lst-tabla" id="admin-palets-resultado"></div>' +
       '</div>' +
     '</div>';

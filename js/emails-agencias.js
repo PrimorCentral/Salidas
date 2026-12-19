@@ -70,6 +70,8 @@ function renderConfigEmails() {
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Configuración agencias',
+          info: 'Emails de la agencia de transporte de cada agrupación: unos para Enviar previsión y otros para Enviar definitivo (pueden ser los mismos), y los de Facturación para contabilidad.' +
+            (tienePermiso('agencias') ? '' : ' Solo lectura: entra con la contraseña de administrador para poder editar o borrar.'),
           mas: tienePermiso('agencias') ? { id: 'btn-nueva-agrupacion-config', title: 'Nueva agencia (todavía sin ruta asignada)' } : null,
           cuentasId: 'emails-config-cuentas',
           botones: [
@@ -80,9 +82,6 @@ function renderConfigEmails() {
           buscador: { id: 'emails-config-buscar', placeholder: 'Buscar agrupación o email…' },
           totalId: 'emails-config-total'
         }) +
-        '<div class="lst-nota"><span>Emails de la agencia de transporte de cada agrupación: unos para <b>Enviar previsión</b> y otros para <b>Enviar definitivo</b> (pueden ser los mismos), y los de <b>Facturación</b> para contabilidad.</span></div>' +
-        (tienePermiso('agencias') ? '' :
-          '<div class="lst-nota aviso">Solo lectura: entra con la contraseña de administrador para poder editar o borrar.</div>') +
         '<div class="lst-tabla" id="emails-config-lista"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
       '</div>' +
     '</div>';
