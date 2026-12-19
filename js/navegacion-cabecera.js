@@ -52,16 +52,39 @@ document.querySelectorAll('.topbar-nav > .topbar-nav-item').forEach(function (bt
 
 // Botones con desplegable (Configuración): al pulsarlos solo se abre/cierra
 // la lista de subpáginas debajo; no se navega hasta elegir una de la lista.
+// Con el ratón (como en Gestor Flota) se abren solos al pasar por encima y
+// se cierran al salir, con una pequeña espera para poder bajar a la lista
+// sin que se cierre. En pantallas táctiles y con el teclado, al pulsar.
+let relojDropdownTopbar_ = null;
 document.querySelectorAll('.topbar-nav-dropdown').forEach(function (wrap) {
   const toggle = wrap.querySelector('.topbar-nav-item-dropdown');
   toggle.addEventListener('click', function (e) {
     e.stopPropagation();
     const yaAbierto = wrap.classList.contains('abierto');
+    // Abierto al pasar el ratón: el clic no lo cierra (se quedaría cerrado
+    // con el ratón encima).
+    if (yaAbierto && wrap.dataset.porRaton === '1') return;
     cerrarDropdownsTopbar();
     if (!yaAbierto) {
       wrap.classList.add('abierto');
       toggle.setAttribute('aria-expanded', 'true');
     }
+  });
+  wrap.addEventListener('pointerenter', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(relojDropdownTopbar_);
+    if (wrap.classList.contains('abierto')) return;
+    cerrarDropdownsTopbar();
+    wrap.classList.add('abierto');
+    wrap.dataset.porRaton = '1';
+    toggle.setAttribute('aria-expanded', 'true');
+  });
+  wrap.addEventListener('pointerleave', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(relojDropdownTopbar_);
+    relojDropdownTopbar_ = setTimeout(function () {
+      if (wrap.dataset.porRaton === '1') cerrarDropdownsTopbar();
+    }, 180);
   });
 });
 // Clic fuera del desplegable (o tras elegir una opción) lo cierra.
@@ -70,6 +93,7 @@ document.addEventListener('click', cerrarDropdownsTopbar);
 function cerrarDropdownsTopbar() {
   document.querySelectorAll('.topbar-nav-dropdown.abierto').forEach(function (wrap) {
     wrap.classList.remove('abierto');
+    delete wrap.dataset.porRaton;
     wrap.querySelector('.topbar-nav-item-dropdown').setAttribute('aria-expanded', 'false');
   });
 }

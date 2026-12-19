@@ -58,40 +58,28 @@ function renderConfigEmails() {
   EMAILS_CONFIG_ESTADO.soloSinEmail = false;
   EMAILS_CONFIG_ESTADO.filtroTexto = '';
 
+  // Mismo estilo que las listas de Gestor Flota (js/listas.js). Los emails
+  // de cada agencia se editan desde el menú de su fila.
   cont.innerHTML =
-    '<div class="vista-card">' +
-      '<div class="emails-config-fijo">' +
-        '<div class="vista-card-header">' +
-          '<h2>Configuración agencias <span class="tiendas-config-total" id="emails-config-total"></span><span class="tiendas-config-total nueva-toggle" id="emails-config-nueva" title="Mostrar solo las agrupaciones nuevas (falta email)"></span><span class="tiendas-config-total sinuso-toggle" id="emails-config-sinuso" title="Mostrar solo las agrupaciones sin uso"></span><span class="tiendas-config-total sinemail-toggle" id="emails-config-sinemail" title="Mostrar solo las agrupaciones sin ningún email configurado"></span></h2>' +
-          '<div class="vista-card-header-acciones">' +
-            (tienePermiso('agencias') ?
-              '<button type="button" class="btn-sincronizar-agrupaciones" id="btn-nueva-agrupacion-config" title="Da de alta una agencia/agrupación nueva (todavía sin ruta asignada)">' +
-                '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>' +
-                'Nueva agencia</button>' : '') +
-            '<button type="button" class="btn-sincronizar-agrupaciones" id="btn-exportar-pdf-emails" title="Exporta la lista visible (respeta el buscador y los filtros) a PDF">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>' +
-              'PDF</button>' +
-            '<button type="button" class="btn-sincronizar-agrupaciones" id="btn-exportar-excel-emails" title="Exporta la lista visible (respeta el buscador y los filtros) a Excel (CSV)">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>' +
-              'Excel</button>' +
-            '<button type="button" class="btn-sincronizar-agrupaciones" id="btn-sincronizar-agrupaciones" title="Vuelve a recorrer todas las hojas de día y añade las agrupaciones nuevas / marca las que ya no se usan">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6M3 22v-6h6M3.5 9a9 9 0 0 1 15-4L21 8M20.5 15a9 9 0 0 1-15 4L3 16"/></svg>' +
-              'Buscar y sincronizar cambios de agrupaciónes</button>' +
-            '</div>' +
-        '</div>' +
-        '<p>Configuración de emails de la agencia de transporte de cada agrupación (ruta): unos para "Enviar Previsión" y otros para "Enviar Definitivo" — pueden ser los mismos o distintos.</p>' +
-        '<div class="emails-config-solo-lectura">' +
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>' +
-          'Solo lectura: entra con la contraseña de administrador para poder editar o borrar.' +
-        '</div>' +
-        '<div class="emails-config-toolbar">' +
-          '<div class="emails-config-busqueda">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
-            '<input type="text" id="emails-config-buscar" placeholder="Buscar agrupación o email…">' +
-          '</div>' +
-        '</div>' +
+    '<div class="lst-pagina">' +
+      '<div class="lst-caja">' +
+        lstBarraHtml({
+          titulo: 'Configuración agencias',
+          mas: tienePermiso('agencias') ? { id: 'btn-nueva-agrupacion-config', title: 'Nueva agencia (todavía sin ruta asignada)' } : null,
+          cuentasId: 'emails-config-cuentas',
+          botones: [
+            { id: 'btn-exportar-pdf-emails', txt: 'PDF', title: 'Exporta la lista visible (respeta el buscador y los filtros) a PDF' },
+            { id: 'btn-exportar-excel-emails', txt: 'Excel', title: 'Exporta la lista visible (respeta el buscador y los filtros) a Excel (CSV)' },
+            { id: 'btn-sincronizar-agrupaciones', txt: 'Sincronizar agrupaciones', title: 'Vuelve a recorrer todas las hojas de día y añade las agrupaciones nuevas / marca las que ya no se usan' }
+          ],
+          buscador: { id: 'emails-config-buscar', placeholder: 'Buscar agrupación o email…' },
+          totalId: 'emails-config-total'
+        }) +
+        '<div class="lst-nota"><span>Emails de la agencia de transporte de cada agrupación: unos para <b>Enviar previsión</b> y otros para <b>Enviar definitivo</b> (pueden ser los mismos), y los de <b>Facturación</b> para contabilidad.</span></div>' +
+        (tienePermiso('agencias') ? '' :
+          '<div class="lst-nota aviso">Solo lectura: entra con la contraseña de administrador para poder editar o borrar.</div>') +
+        '<div class="lst-tabla" id="emails-config-lista"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
       '</div>' +
-      '<div id="emails-config-lista"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
     '</div>';
 
   document.getElementById('btn-sincronizar-agrupaciones').onclick = sincronizarAgrupacionesDesdeApp_;
@@ -121,64 +109,39 @@ function renderConfigEmails() {
  *  ninguna aunque no esté marcada como "Nueva"). Los tres badges son
  *  clicables y excluyentes entre sí. */
 function actualizarTotalEmailsConfig_() {
-  const elTotal = document.getElementById('emails-config-total');
-  const elSinUso = document.getElementById('emails-config-sinuso');
-  const elNueva = document.getElementById('emails-config-nueva');
-  const elSinEmail = document.getElementById('emails-config-sinemail');
-  if (!elTotal || !elSinUso || !elNueva || !elSinEmail) return;
+  const elCuentas = document.getElementById('emails-config-cuentas');
+  if (!elCuentas) return;
+  const st = EMAILS_CONFIG_ESTADO;
 
-  const total = EMAILS_CONFIG_ESTADO.datos.length;
-  elTotal.textContent = total + (total === 1 ? ' agrupación' : ' agrupaciones');
-
-  const sinUso = EMAILS_CONFIG_ESTADO.datos.filter(function (it) {
-    return /^SIN USO/i.test(it.estado || '');
-  }).length;
-  const nueva = EMAILS_CONFIG_ESTADO.datos.filter(function (it) {
-    return /^NUEVA/i.test(it.estado || '');
-  }).length;
-  const sinEmail = EMAILS_CONFIG_ESTADO.datos.filter(function (it) {
+  const sinUso = st.datos.filter(function (it) { return /^SIN USO/i.test(it.estado || ''); }).length;
+  const nueva = st.datos.filter(function (it) { return /^NUEVA/i.test(it.estado || ''); }).length;
+  const sinEmail = st.datos.filter(function (it) {
     return (!it.emails || !it.emails.length) && (!it.emailsPrevision || !it.emailsPrevision.length);
   }).length;
+  if (sinUso === 0) st.soloSinUso = false;
+  if (nueva === 0) st.soloNueva = false;
+  if (sinEmail === 0) st.soloSinEmail = false;
 
-  elSinUso.textContent = sinUso + ' sin uso';
-  elNueva.textContent = nueva + ' nueva' + (nueva === 1 ? '' : 's');
-  elSinEmail.textContent = sinEmail + ' sin email';
-  if (sinUso === 0) EMAILS_CONFIG_ESTADO.soloSinUso = false;
-  if (nueva === 0) EMAILS_CONFIG_ESTADO.soloNueva = false;
-  if (sinEmail === 0) EMAILS_CONFIG_ESTADO.soloSinEmail = false;
-  elSinUso.classList.toggle('activo', EMAILS_CONFIG_ESTADO.soloSinUso);
-  elNueva.classList.toggle('activo', EMAILS_CONFIG_ESTADO.soloNueva);
-  elSinEmail.classList.toggle('activo', EMAILS_CONFIG_ESTADO.soloSinEmail);
-
-  elSinUso.onclick = function () {
-    EMAILS_CONFIG_ESTADO.soloSinUso = !EMAILS_CONFIG_ESTADO.soloSinUso;
-    if (EMAILS_CONFIG_ESTADO.soloSinUso) { EMAILS_CONFIG_ESTADO.soloNueva = false; EMAILS_CONFIG_ESTADO.soloSinEmail = false; }
-    elSinUso.classList.toggle('activo', EMAILS_CONFIG_ESTADO.soloSinUso);
-    elNueva.classList.remove('activo');
-    elSinEmail.classList.remove('activo');
-    pintarListaEmails_();
-    ajustarAlturaListaScrollable_('emails-config-lista');
+  // Cuentas de la barra: al pulsarlas se ven solo esas (excluyentes entre sí).
+  const cuenta = function (clave, n, texto, tipo, activo, titulo) {
+    return '<button type="button" class="lst-cuenta' + (activo ? ' activo' : '') + '" data-cuenta="' + clave + '" title="' + titulo + '">' +
+      '<span class="lst-p ' + tipo + '">' + n + ' ' + texto + '</span></button>';
   };
-
-  elNueva.onclick = function () {
-    EMAILS_CONFIG_ESTADO.soloNueva = !EMAILS_CONFIG_ESTADO.soloNueva;
-    if (EMAILS_CONFIG_ESTADO.soloNueva) { EMAILS_CONFIG_ESTADO.soloSinUso = false; EMAILS_CONFIG_ESTADO.soloSinEmail = false; }
-    elNueva.classList.toggle('activo', EMAILS_CONFIG_ESTADO.soloNueva);
-    elSinUso.classList.remove('activo');
-    elSinEmail.classList.remove('activo');
-    pintarListaEmails_();
-    ajustarAlturaListaScrollable_('emails-config-lista');
-  };
-
-  elSinEmail.onclick = function () {
-    EMAILS_CONFIG_ESTADO.soloSinEmail = !EMAILS_CONFIG_ESTADO.soloSinEmail;
-    if (EMAILS_CONFIG_ESTADO.soloSinEmail) { EMAILS_CONFIG_ESTADO.soloSinUso = false; EMAILS_CONFIG_ESTADO.soloNueva = false; }
-    elSinEmail.classList.toggle('activo', EMAILS_CONFIG_ESTADO.soloSinEmail);
-    elSinUso.classList.remove('activo');
-    elNueva.classList.remove('activo');
-    pintarListaEmails_();
-    ajustarAlturaListaScrollable_('emails-config-lista');
-  };
+  elCuentas.innerHTML =
+    cuenta('soloNueva', nueva, 'nueva' + (nueva === 1 ? '' : 's'), 'aviso', st.soloNueva, 'Mostrar solo las agrupaciones nuevas (falta email)') +
+    cuenta('soloSinUso', sinUso, 'sin uso', '', st.soloSinUso, 'Mostrar solo las agrupaciones sin uso') +
+    cuenta('soloSinEmail', sinEmail, 'sin email', 'mal', st.soloSinEmail, 'Mostrar solo las agrupaciones sin ningún email configurado');
+  elCuentas.querySelectorAll('[data-cuenta]').forEach(function (b) {
+    b.onclick = function () {
+      const clave = b.getAttribute('data-cuenta');
+      const activar = !st[clave];
+      st.soloSinUso = false; st.soloNueva = false; st.soloSinEmail = false;
+      st[clave] = activar;
+      actualizarTotalEmailsConfig_();
+      pintarListaEmails_();
+      ajustarAlturaListaScrollable_('emails-config-lista');
+    };
+  });
 }
 
 /** Exporta a PDF la lista de agrupaciones visible en ese momento (respeta
@@ -321,23 +284,84 @@ function pintarListaEmails_() {
   if (!listaEl) return;
 
   const items = obtenerAgrupacionesConfigFiltradas_();
+  const totalEl = document.getElementById('emails-config-total');
+  if (totalEl) totalEl.innerHTML = lstTotalHtml(items.length, 'agrupación', 'agrupaciones');
 
+  const cab = '<thead><tr><th class="lst-m"><span class="sr-only">Menú</span></th><th>Agrupación</th><th>Estado</th><th>Emails definitivo</th><th>Emails previsión</th><th>Facturación</th><th>Aparece en</th><th class="lst-num">Tiendas</th><th>Notas</th></tr></thead>';
   if (!items.length) {
-    listaEl.innerHTML =
-      '<div class="emails-config-vacio">' +
-        '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>' +
-        (EMAILS_CONFIG_ESTADO.soloSinUso
-          ? 'Ninguna agrupación sin uso coincide con la búsqueda.'
-          : (EMAILS_CONFIG_ESTADO.soloNueva
-            ? 'Ninguna agrupación nueva coincide con la búsqueda.'
-            : (EMAILS_CONFIG_ESTADO.soloSinEmail
-              ? 'Ninguna agrupación sin email coincide con la búsqueda.'
-              : (EMAILS_CONFIG_ESTADO.datos.length ? 'Ninguna agrupación coincide con la búsqueda.' : 'Todavía no hay agrupaciones en Config_Agrupaciones. Usa "Sincronizar con hojas de día" para traerlas.')))) +
-      '</div>';
+    listaEl.innerHTML = '<table>' + cab + '<tbody>' + lstFilaVaciaHtml(9,
+      EMAILS_CONFIG_ESTADO.soloSinUso ? 'Ninguna agrupación sin uso coincide con la búsqueda.'
+        : EMAILS_CONFIG_ESTADO.soloNueva ? 'Ninguna agrupación nueva coincide con la búsqueda.'
+        : EMAILS_CONFIG_ESTADO.soloSinEmail ? 'Ninguna agrupación sin email coincide con la búsqueda.'
+        : EMAILS_CONFIG_ESTADO.datos.length ? 'Ninguna agrupación coincide con la búsqueda.'
+        : 'Todavía no hay agrupaciones en Config_Agrupaciones. Usa "Sincronizar agrupaciones" para traerlas.') + '</tbody></table>';
     return;
   }
 
-  listaEl.innerHTML = items.map(function (it, idx) {
+  const celdaLista = function (arr) {
+    const t = (arr || []).join(', ');
+    return '<td class="lst-largo" title="' + escapeAttr(t) + '">' + (t ? escapeHtml(t) : '<span class="lst-gris">—</span>') + '</td>';
+  };
+  listaEl.innerHTML = '<table>' + cab + '<tbody>' + items.map(function (it, idx) {
+    const esNueva = /^NUEVA/i.test(it.estado || '');
+    const esSinUso = /^SIN USO/i.test(it.estado || '');
+    const esSinEmail = !esNueva && (!it.emails || !it.emails.length) && (!it.emailsPrevision || !it.emailsPrevision.length);
+    const estado = esNueva ? lstPuntoHtml('Nueva — falta email', 'aviso')
+      : esSinUso ? lstPuntoHtml('Sin uso', '')
+      : esSinEmail ? lstPuntoHtml('Sin email', 'mal')
+      : lstPuntoHtml('Configurada', 'ok');
+    const nTiendas = TIENDAS_POR_AGRUPACION_CONFIG_[it.agrupacion] || 0;
+    return '<tr>' +
+      '<td class="lst-m">' + lstBotonMenuHtml(' data-agrup-i="' + idx + '"') + '</td>' +
+      '<td class="lst-nom" title="' + escapeAttr(it.agrupacion) + '"><button type="button" class="lst-link lst-fuerte" data-agrup-abrir="' + idx + '">' + escapeHtml(it.agrupacion) + '</button></td>' +
+      '<td>' + estado + '</td>' +
+      celdaLista(it.emails) +
+      celdaLista(it.emailsPrevision) +
+      celdaLista(it.emailsFacturacion) +
+      celdaLista(it.dias) +
+      '<td class="lst-num">' + nTiendas + '</td>' +
+      '<td class="lst-largo" title="' + escapeAttr(it.notas || '') + '">' + escapeHtml(it.notas || '') + '</td>' +
+    '</tr>';
+  }).join('') + '</tbody></table>';
+
+  listaEl.querySelectorAll('[data-agrup-abrir]').forEach(function (btn) {
+    btn.onclick = function () { const it = items[+btn.getAttribute('data-agrup-abrir')]; if (it) abrirModalEditarAgrupacionConfig_(it); };
+  });
+  listaEl.querySelectorAll('[data-agrup-i]').forEach(function (btn) {
+    btn.onclick = function () {
+      const it = items[+btn.getAttribute('data-agrup-i')];
+      if (!it) return;
+      const puede = tienePermiso('agencias');
+      const enUso = (it.dias || []).length > 0;
+      lstAbrirMenuFila(btn, [
+        { txt: puede ? 'Editar emails' : 'Ver emails', icono: puede ? 'email' : 'ver', hacer: function () { abrirModalEditarAgrupacionConfig_(it); } },
+        puede && { txt: enUso ? 'No se puede eliminar: aparece en alguna hoja de día' : 'Eliminar de la configuración', icono: 'borrar', peligro: !enUso, desactivado: enUso,
+          hacer: function () { confirmarEliminarAgrupacionConfig_(it.agrupacion); } }
+      ]);
+    };
+  });
+}
+
+/** Ficha «Editar emails» de una agencia (como en Gestor Flota: botones solo
+ *  de icono arriba), con el formulario de siempre. */
+function abrirModalEditarAgrupacionConfig_(it) {
+  const idSeguro = 'ecm';
+  const cuerpo = lstAbrirFicha({
+    sup: 'Agencia',
+    titulo: it.agrupacion,
+    html: htmlFichaAgrupacionConfig_(it, idSeguro),
+    guardar: tienePermiso('agencias') ? function (btn) {
+      lstFichaGuardando(btn, true);
+      guardarEmailAgrupacion_(it.agrupacion, idSeguro, btn, function () { cerrarModal(); }, function () { lstFichaGuardando(btn, false); });
+    } : null
+  });
+  const pie = cuerpo.querySelector('.emails-config-pie');
+  if (pie) pie.remove();
+}
+
+/** Formulario de una agencia (el de siempre): se enseña en la ventana de
+ *  «Editar emails» que se abre desde el menú de la fila. */
+function htmlFichaAgrupacionConfig_(it, idSeguro) {
     const esNueva = /^NUEVA/i.test(it.estado || '');
     const esSinUso = /^SIN USO/i.test(it.estado || '');
     const esSinEmail = !esNueva && (!it.emails || !it.emails.length) && (!it.emailsPrevision || !it.emailsPrevision.length);
@@ -346,7 +370,6 @@ function pintarListaEmails_() {
       ? '<span class="emails-config-badge nueva">Nueva — falta email</span>'
       : (esSinUso ? '<span class="emails-config-badge sinuso">Sin uso</span>'
         : (esSinEmail ? '<span class="emails-config-badge sinemail">Sin email</span>' : ''));
-    const idSeguro = 'ec' + idx;
     const dias = it.dias || [];
     const nTiendas = TIENDAS_POR_AGRUPACION_CONFIG_[it.agrupacion] || 0;
     const filaDias =
@@ -399,17 +422,9 @@ function pintarListaEmails_() {
         '</div>' +
       '</div>'
     );
-  }).join('');
-
-  listaEl.querySelectorAll('[data-guardar]').forEach(function (btn) {
-    btn.onclick = function () { guardarEmailAgrupacion_(btn.getAttribute('data-guardar'), btn.getAttribute('data-id'), btn); };
-  });
-  listaEl.querySelectorAll('[data-borrar]').forEach(function (btn) {
-    btn.onclick = function () { confirmarEliminarAgrupacionConfig_(btn.getAttribute('data-borrar')); };
-  });
 }
 
-function guardarEmailAgrupacion_(agrupacion, idSeguro, btn) {
+function guardarEmailAgrupacion_(agrupacion, idSeguro, btn, alTerminar, alFallar) {
   const emailsTexto = document.getElementById(idSeguro + '_emails').value;
   const emailsPrevisionTexto = document.getElementById(idSeguro + '_emailsPrevision').value;
   const notas = document.getElementById(idSeguro + '_notas').value;
@@ -426,11 +441,13 @@ function guardarEmailAgrupacion_(agrupacion, idSeguro, btn) {
       if (cambiaFact) return llamarApi_('guardarEmailsFacturacion', [agrupacion, emailsFacturacionTexto]);
     })
     .then(function () {
+      if (alTerminar) alTerminar();
       mostrarToast('Emails guardados');
       cargarAgrupacionesConfig_();
     })
     .catch(function (err) {
       btn.disabled = false;
+      if (alFallar) alFallar();
       mostrarErrorServidor(err);
     });
 }

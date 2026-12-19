@@ -2722,6 +2722,7 @@ function cerrarModal() {
   document.getElementById('modal-box').classList.remove('sin-permiso');
   document.getElementById('modal-box').classList.remove('usuario-form');
   document.getElementById('modal-box').classList.remove('gestor-obs');
+  document.getElementById('modal-box').classList.remove('lst-editar');
   document.getElementById('modal-box').classList.remove('orden-retirada-modal');
   document.getElementById('modal-box').classList.remove('acerca-de');
   document.getElementById('modal-box').classList.remove('cambio-obligatorio');

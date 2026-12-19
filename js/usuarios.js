@@ -112,27 +112,19 @@ function renderAdminUsuarios() {
 
   ADMIN_USUARIOS_ESTADO.filtroTexto = '';
 
+  // Mismo estilo que las listas de Gestor Flota (js/listas.js).
   cont.innerHTML =
-    '<div class="vista-card">' +
-      '<div class="vista-card-header">' +
-        '<h2>Usuarios</h2>' +
-        '<div class="vista-card-header-acciones">' +
-          '<button type="button" class="btn-admin-refrescar" id="btn-admin-usuarios-refrescar" title="Volver a consultar la lista ahora mismo">' +
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6M3 22v-6h6M3.5 9a9 9 0 0 1 15-4L21 8M20.5 15a9 9 0 0 1-15 4L3 16"/></svg>' +
-            'Refrescar</button>' +
-          '<button type="button" class="btn-anadir-obs" id="btn-admin-usuarios-anadir">' +
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>' +
-            'Añadir usuario</button>' +
-        '</div>' +
+    '<div class="lst-pagina">' +
+      '<div class="lst-caja">' +
+        lstBarraHtml({
+          titulo: 'Usuarios',
+          mas: { id: 'btn-admin-usuarios-anadir', title: 'Añadir usuario' },
+          botones: [{ id: 'btn-admin-usuarios-refrescar', txt: 'Refrescar', title: 'Volver a consultar la lista ahora mismo' }],
+          buscador: { id: 'admin-usuarios-buscar', placeholder: 'Buscar usuario o nombre…' },
+          totalId: 'admin-usuarios-total'
+        }) +
+        '<div class="lst-tabla" id="admin-usuarios-resultado"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
       '</div>' +
-      '<p>Quién puede entrar en la app: usuario y contraseña de acceso, el nombre completo que se muestra arriba a la derecha, y si es administrador u operario.</p>' +
-      '<div class="emails-config-toolbar">' +
-        '<div class="emails-config-busqueda">' +
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
-          '<input type="text" id="admin-usuarios-buscar" placeholder="Buscar por usuario o nombre…">' +
-        '</div>' +
-      '</div>' +
-      '<div id="admin-usuarios-resultado"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
     '</div>';
 
   document.getElementById('btn-admin-usuarios-refrescar').onclick = function () { cargarUsuariosAdmin_(true); };
@@ -153,6 +145,7 @@ function renderAdminUsuarios() {
   } else {
     cargarUsuariosAdmin_();
   }
+  lstAjustarAltura('admin-usuarios-resultado');
 }
 
 function cargarUsuariosAdmin_(esRefrescoManual) {
@@ -203,70 +196,51 @@ function pintarTablaUsuarios_() {
     return texto.indexOf(filtro) !== -1;
   });
 
+  const totalEl = document.getElementById('admin-usuarios-total');
+  const totalAdmin = datos.filter(function (it) { return it.rol === 'admin' && it.activo; }).length;
+  if (totalEl) {
+    totalEl.innerHTML = lstTotalHtml(items.length, 'usuario', 'usuarios');
+    totalEl.title = totalAdmin + (totalAdmin === 1 ? ' administrador activo' : ' administradores activos');
+  }
+
+  const cab = '<thead><tr><th class="lst-m"><span class="sr-only">Menú</span></th><th>Nombre completo</th><th>Usuario</th><th>Rol</th><th>Nave</th><th>Estado</th><th>Creado</th></tr></thead>';
   if (!items.length) {
-    cont.innerHTML =
-      '<div class="emails-config-vacio">' +
-        '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/></svg>' +
-        (datos.length ? 'Ningún usuario coincide con la búsqueda.' : 'No hay usuarios todavía.') +
-      '</div>';
+    cont.innerHTML = '<table>' + cab + '<tbody>' +
+      lstFilaVaciaHtml(7, datos.length ? 'Ningún usuario coincide con la búsqueda.' : 'No hay usuarios todavía.') + '</tbody></table>';
     return;
   }
 
-  const totalAdmin = datos.filter(function (it) { return it.rol === 'admin' && it.activo; }).length;
-
   cont.innerHTML =
-    '<div class="admin-resumen">' + items.length + (items.length === 1 ? ' usuario' : ' usuarios') +
-      ' · ' + totalAdmin + (totalAdmin === 1 ? ' administrador activo' : ' administradores activos') + '</div>' +
-    '<div class="admin-tabla-wrap"><table class="admin-tabla usuarios-tabla">' +
-      '<thead><tr><th>Nombre completo</th><th>Usuario</th><th>Rol</th><th>Nave</th><th>Estado</th><th>Creado</th><th></th></tr></thead>' +
+    '<table class="usuarios-tabla">' + cab +
       '<tbody>' + items.map(function (it) {
         return '<tr>' +
-          '<td class="usuarios-col-nombre">' + escapeHtml(it.nombreCompleto || '—') + '</td>' +
+          '<td class="lst-m">' + lstBotonMenuHtml(' data-usuario-id="' + escapeAttr(it.id) + '"') + '</td>' +
+          '<td class="lst-nom lst-fuerte" title="' + escapeAttr(it.nombreCompleto || '') + '">' + escapeHtml(it.nombreCompleto || '—') + '</td>' +
           '<td>' + escapeHtml(it.usuario) +
-            (it.permisos && it.permisos.usuario_externo ? ' <span class="usuarios-badge-externo" title="Usuario externo: puede entrar desde fuera del centro de trabajo">🌍 Externo</span>' : '') +
+            (it.permisos && it.permisos.usuario_externo ? ' <span class="lst-etq azul" title="Usuario externo: puede entrar desde fuera del centro de trabajo">Externo</span>' : '') +
           '</td>' +
-          '<td><span class="usuarios-badge-rol ' + it.rol + '">' + (it.rol === 'admin' ? 'Administrador' : 'Operario') + '</span></td>' +
-          '<td>' + (it.nave && it.rol !== 'admin' ? '<span class="usuarios-badge-nave">' + escapeHtml(it.nave) + '</span>' : '<span class="usuarios-sin-nave">—</span>') + '</td>' +
-          '<td><span class="usuarios-badge-estado ' + (it.activo ? 'activo' : 'inactivo') + '"><span class="badge-dot"></span>' + (it.activo ? 'Activo' : 'Inactivo') + '</span></td>' +
+          '<td>' + (it.rol === 'admin' ? '<span class="lst-etq ambar">Administrador</span>' : 'Operario') + '</td>' +
+          '<td>' + (it.nave && it.rol !== 'admin' ? escapeHtml(it.nave) : '<span class="lst-gris">—</span>') + '</td>' +
+          '<td>' + lstPuntoHtml(it.activo ? 'Activo' : 'Inactivo', it.activo ? 'ok' : '') + '</td>' +
           '<td>' + escapeHtml(it.creadoEn || '') + '</td>' +
-          '<td><div class="usuarios-fila-acciones">' +
-            (esUsuarioProtegidoIntocable_(it) ?
-              '<button type="button" class="usuarios-btn-icono" title="Este usuario no se puede modificar" disabled>' +
-                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
-              '</button>'
-            :
-              '<button type="button" class="usuarios-btn-icono" title="Editar" data-editar="' + escapeAttr(it.id) + '">' +
-                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' +
-              '</button>' +
-              '<button type="button" class="usuarios-btn-icono" title="Cambiar contraseña" data-password="' + escapeAttr(it.id) + '">' +
-                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="M16 7l3 3"/><path d="M19 4l3 3"/></svg>' +
-              '</button>' +
-              '<button type="button" class="usuarios-btn-icono peligro" title="Eliminar" data-eliminar="' + escapeAttr(it.id) + '">' +
-                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg>' +
-              '</button>'
-            ) +
-          '</div></td>' +
         '</tr>';
       }).join('') +
       '</tbody>' +
-    '</table></div>';
+    '</table>';
 
-  cont.querySelectorAll('[data-editar]').forEach(function (btn) {
+  cont.querySelectorAll('[data-usuario-id]').forEach(function (btn) {
     btn.onclick = function () {
-      const usuario = ADMIN_USUARIOS_ESTADO.datos.find(function (u) { return u.id === btn.getAttribute('data-editar'); });
-      if (usuario) abrirModalUsuario_(usuario);
-    };
-  });
-  cont.querySelectorAll('[data-password]').forEach(function (btn) {
-    btn.onclick = function () {
-      const usuario = ADMIN_USUARIOS_ESTADO.datos.find(function (u) { return u.id === btn.getAttribute('data-password'); });
-      if (usuario) abrirModalPasswordUsuario_(usuario);
-    };
-  });
-  cont.querySelectorAll('[data-eliminar]').forEach(function (btn) {
-    btn.onclick = function () {
-      const usuario = ADMIN_USUARIOS_ESTADO.datos.find(function (u) { return u.id === btn.getAttribute('data-eliminar'); });
-      if (usuario) confirmarEliminarUsuario_(usuario);
+      const usuario = ADMIN_USUARIOS_ESTADO.datos.find(function (u) { return u.id === btn.getAttribute('data-usuario-id'); });
+      if (!usuario) return;
+      if (esUsuarioProtegidoIntocable_(usuario)) {
+        lstAbrirMenuFila(btn, [{ txt: 'Este usuario no se puede modificar', icono: 'candado', desactivado: true }]);
+        return;
+      }
+      lstAbrirMenuFila(btn, [
+        { txt: 'Editar usuario', icono: 'editar', hacer: function () { abrirModalUsuario_(usuario); } },
+        { txt: 'Cambiar contraseña', icono: 'clave', hacer: function () { abrirModalPasswordUsuario_(usuario); } },
+        { txt: 'Eliminar usuario', icono: 'borrar', peligro: true, hacer: function () { confirmarEliminarUsuario_(usuario); } }
+      ]);
     };
   });
 }

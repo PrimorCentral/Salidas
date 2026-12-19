@@ -31,30 +31,24 @@ function renderAdminPaletsForzados() {
   if (!ADMIN_PALETS_ESTADO.fechaFin) ADMIN_PALETS_ESTADO.fechaFin = hoyStr();
   ADMIN_PALETS_ESTADO.filtroTexto = '';
 
+  // Mismo estilo que las listas de Gestor Flota (js/listas.js).
   cont.innerHTML =
-    '<div class="vista-card">' +
-      '<div class="vista-card-header">' +
-        '<h2>Palets forzados</h2>' +
-        '<div class="vista-card-header-acciones">' +
-          '<button type="button" class="btn-admin-refrescar" id="btn-admin-palets-refrescar" title="Volver a pedir los datos con las fechas actuales">' +
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6M3 22v-6h6M3.5 9a9 9 0 0 1 15-4L21 8M20.5 15a9 9 0 0 1-15 4L3 16"/></svg>' +
-            'Refrescar</button>' +
-        '</div>' +
+    '<div class="lst-pagina">' +
+      '<div class="lst-filtros">' +
+        '<label>Desde<input type="date" id="admin-palets-desde" value="' + ADMIN_PALETS_ESTADO.fechaIni + '"></label>' +
+        '<label>Hasta<input type="date" id="admin-palets-hasta" value="' + ADMIN_PALETS_ESTADO.fechaFin + '"></label>' +
+        lstBotonesFiltroHtml('btn-admin-palets-buscar', null) +
       '</div>' +
-      '<p>Registro de cada vez que se han dado palets en una casilla que traía "NO" (avisos confirmados a mano en el conteo del día). Es un histórico de solo lectura: no se puede editar ni borrar desde aquí.</p>' +
-      '<div class="admin-filtros">' +
-        '<div class="admin-filtro-campo"><label>Desde</label><input type="date" id="admin-palets-desde" value="' + ADMIN_PALETS_ESTADO.fechaIni + '"></div>' +
-        '<div class="admin-filtro-campo"><label>Hasta</label><input type="date" id="admin-palets-hasta" value="' + ADMIN_PALETS_ESTADO.fechaFin + '"></div>' +
-        '<div class="admin-filtro-campo admin-filtro-busqueda">' +
-          '<label>Buscar tienda</label>' +
-          '<div class="emails-config-busqueda">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
-            '<input type="text" id="admin-palets-buscar" placeholder="Nombre de la tienda…">' +
-          '</div>' +
-        '</div>' +
-        '<button type="button" class="btn-admin-buscar" id="btn-admin-palets-buscar">Buscar</button>' +
+      '<div class="lst-caja">' +
+        lstBarraHtml({
+          titulo: 'Palets forzados',
+          botones: [{ id: 'btn-admin-palets-refrescar', txt: 'Refrescar', title: 'Volver a pedir los datos con las fechas actuales' }],
+          buscador: { id: 'admin-palets-buscar', placeholder: 'Buscar tienda…' },
+          totalId: 'admin-palets-total'
+        }) +
+        '<div class="lst-nota">Cada vez que se han dado palets en una casilla que traía «NO» (avisos confirmados a mano en el conteo del día). Solo lectura.</div>' +
+        '<div class="lst-tabla" id="admin-palets-resultado"></div>' +
       '</div>' +
-      '<div id="admin-palets-resultado"></div>' +
     '</div>';
 
   document.getElementById('btn-admin-palets-refrescar').onclick = function () { cargarPaletsForzadosAdmin_(true); };
@@ -92,11 +86,11 @@ function renderAdminPaletsForzados() {
 function mostrarPromptBusquedaPalets_() {
   const cont = document.getElementById('admin-palets-resultado');
   if (!cont) return;
-  cont.innerHTML =
-    '<div class="emails-config-vacio">' +
-      '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
-      'Elige el rango de fechas y pulsa "Buscar" para consultar el registro.' +
-    '</div>';
+  cont.innerHTML = '<table>' + CABECERA_PALETS_FORZADOS_ + '<tbody>' +
+    lstFilaVaciaHtml(7, 'Elige el rango de fechas y pulsa el botón de buscar para consultar el registro.') + '</tbody></table>';
+  const totalEl = document.getElementById('admin-palets-total');
+  if (totalEl) totalEl.innerHTML = '';
+  lstAjustarAltura('admin-palets-resultado');
 }
 
 function cargarPaletsForzadosAdmin_(esRefrescoManual) {
@@ -120,6 +114,8 @@ function cargarPaletsForzadosAdmin_(esRefrescoManual) {
     });
 }
 
+const CABECERA_PALETS_FORZADOS_ = '<thead><tr><th>Fecha</th><th>Día</th><th>Tienda</th><th>Columna</th><th class="lst-num">Palets</th><th>Usuario</th><th>Registrado</th></tr></thead>';
+
 function pintarTablaPaletsForzados_() {
   const cont = document.getElementById('admin-palets-resultado');
   if (!cont) return;
@@ -127,31 +123,31 @@ function pintarTablaPaletsForzados_() {
 
   const filtro = ADMIN_PALETS_ESTADO.filtroTexto;
   const items = datos.filter(function (it) { return !filtro || it.tienda.toLowerCase().indexOf(filtro) !== -1; });
+  const totalEl = document.getElementById('admin-palets-total');
+  if (totalEl) totalEl.innerHTML = lstTotalHtml(items.length, 'registro', 'registros');
 
   if (!items.length) {
-    cont.innerHTML =
-      '<div class="emails-config-vacio">' +
-        '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>' +
-        (datos.length ? 'Ninguna coincide con la búsqueda.' : 'No hay palets forzados registrados en ese rango de fechas.') +
-      '</div>';
+    cont.innerHTML = '<table>' + CABECERA_PALETS_FORZADOS_ + '<tbody>' +
+      lstFilaVaciaHtml(7, datos.length ? 'Ninguna coincide con la búsqueda.' : 'No hay palets forzados registrados en ese rango de fechas.') + '</tbody></table>';
+    lstAjustarAltura('admin-palets-resultado');
     return;
   }
 
+  // Solo lectura: sin menú en las filas.
   cont.innerHTML =
-    '<div class="admin-resumen">' + items.length + (items.length === 1 ? ' registro' : ' registros') + '</div>' +
-    '<div class="admin-tabla-wrap"><table class="admin-tabla">' +
-      '<thead><tr><th>Fecha</th><th>Día</th><th>Tienda</th><th>Columna</th><th class="admin-col-palets">Palets</th><th>Usuario</th><th>Registrado</th></tr></thead>' +
+    '<table>' + CABECERA_PALETS_FORZADOS_ +
       '<tbody>' + items.map(function (it) {
         return '<tr>' +
           '<td>' + escapeHtml(formatearFechaCorta_(it.fecha)) + '</td>' +
           '<td>' + escapeHtml(it.dia) + '</td>' +
-          '<td class="admin-col-tienda">' + escapeHtml(it.tienda) + '</td>' +
+          '<td class="lst-nom lst-fuerte" title="' + escapeAttr(it.tienda) + '">' + escapeHtml(it.tienda) + '</td>' +
           '<td>' + escapeHtml(it.columna) + '</td>' +
-          '<td class="admin-col-palets">' + escapeHtml(String(it.palets)) + '</td>' +
+          '<td class="lst-num lst-fuerte">' + escapeHtml(String(it.palets)) + '</td>' +
           '<td>' + escapeHtml(it.usuario || '—') + '</td>' +
           '<td>' + escapeHtml(it.fechaHora) + '</td>' +
         '</tr>';
       }).join('') +
       '</tbody>' +
-    '</table></div>';
+    '</table>';
+  lstAjustarAltura('admin-palets-resultado');
 }

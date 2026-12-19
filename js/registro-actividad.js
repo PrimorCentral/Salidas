@@ -45,50 +45,40 @@ function renderAdminRegistroActividad() {
   // Al entrar no hay ningún periodo marcado: se busca al pulsar uno.
   if (!st.desde || !st.hasta) { const f = fechasDeRangoActividad_('hoy'); st.desde = f[0]; st.hasta = f[1]; }
 
+  // Mismo estilo que las listas de Gestor Flota (js/listas.js).
   cont.innerHTML =
-    '<div class="vista-card">' +
-      '<div class="vista-card-header">' +
-        '<h2>Registro de actividad</h2>' +
-        '<div class="vista-card-header-acciones">' +
-          '<button type="button" class="btn-admin-refrescar" id="btn-admin-actividad-refrescar" title="Volver a pedir los datos con las fechas actuales">' +
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6M3 22v-6h6M3.5 9a9 9 0 0 1 15-4L21 8M20.5 15a9 9 0 0 1-15 4L3 16"/></svg>' +
-            'Refrescar</button>' +
-        '</div>' +
-      '</div>' +
-      '<p>Quién ha hecho qué en la app: conteos, envíos y desbloqueos, bloqueos y cambios, plantilla (rutas y tiendas), usuarios, emails de tiendas y de agencias. Es un histórico de solo lectura y se guardan los últimos 6 meses.</p>' +
-      '<div class="ra-filtros">' +
-        // Fila 1: periodo
-        '<div class="ra-filtro-fila">' +
-          '<span class="ra-filtro-etq">Periodo</span>' +
-          '<div class="ra-chips" id="ra-rangos">' +
+    '<div class="lst-pagina">' +
+      '<div class="lst-filtros">' +
+        '<div class="lst-filtro">Periodo' +
+          '<div class="lst-chips" id="ra-rangos">' +
             RANGOS_ACTIVIDAD_.map(function (r) {
-              return '<button type="button" class="ra-chip' + (st.rango === r.id ? ' activo' : '') + '" data-ra-rango="' + r.id + '">' + escapeHtml(r.texto) + '</button>';
+              return '<button type="button" class="lst-chip' + (st.rango === r.id ? ' activo' : '') + '" data-ra-rango="' + r.id + '">' + escapeHtml(r.texto) + '</button>';
             }).join('') +
           '</div>' +
-          '<div class="ra-fechas" id="ra-fechas"' + (st.rango === 'custom' ? '' : ' hidden') + '>' +
-            '<input type="date" id="admin-actividad-desde" value="' + st.desde + '" title="Desde">' +
-            '<span>a</span>' +
-            '<input type="date" id="admin-actividad-hasta" value="' + st.hasta + '" title="Hasta">' +
-            '<button type="button" class="btn-admin-buscar" id="btn-admin-actividad-buscar">Buscar</button>' +
-          '</div>' +
-          '<span class="ra-periodo-texto" id="ra-periodo-texto"></span>' +
         '</div>' +
-        // Fila 2: usuarios, sección y acción (varios en cada uno) + buscador
-        '<div class="ra-filtro-fila">' +
-          '<span class="ra-filtro-etq">Filtrar</span>' +
-          ['usuarios', 'secciones', 'verbos'].map(function (clave) {
-            return '<div class="ra-multi" id="ra-multi-' + clave + '">' +
+        '<label id="ra-fechas-desde"' + (st.rango === 'custom' ? '' : ' hidden') + '>Desde<input type="date" id="admin-actividad-desde" value="' + st.desde + '"></label>' +
+        '<label id="ra-fechas-hasta"' + (st.rango === 'custom' ? '' : ' hidden') + '>Hasta<input type="date" id="admin-actividad-hasta" value="' + st.hasta + '"></label>' +
+        '<span id="ra-fechas"' + (st.rango === 'custom' ? '' : ' hidden') + '>' + lstBotonesFiltroHtml('btn-admin-actividad-buscar', null) + '</span>' +
+        ['usuarios', 'secciones', 'verbos'].map(function (clave) {
+          const titulo = { usuarios: 'Usuarios', secciones: 'Sección', verbos: 'Acción' }[clave];
+          return '<div class="lst-filtro">' + titulo +
+            '<div class="ra-multi" id="ra-multi-' + clave + '">' +
               '<button type="button" class="ra-multi-btn" id="ra-multi-' + clave + '-btn" data-ra-multi="' + clave + '"></button>' +
               '<div class="ra-multi-menu" id="ra-multi-' + clave + '-menu" hidden></div>' +
-            '</div>';
-          }).join('') +
-          '<div class="emails-config-busqueda ra-buscar">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
-            '<input type="text" id="admin-actividad-buscar" placeholder="Buscar tienda, agrupación, matrícula, texto de una nota…" value="' + escapeHtml(st.texto) + '">' +
-          '</div>' +
-        '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('') +
       '</div>' +
-      '<div id="admin-actividad-resultado"></div>' +
+      '<div class="lst-caja">' +
+        lstBarraHtml({
+          titulo: 'Registro de actividad',
+          botones: [{ id: 'btn-admin-actividad-refrescar', txt: 'Refrescar', title: 'Volver a pedir los datos con las fechas actuales' }],
+          buscador: { id: 'admin-actividad-buscar', placeholder: 'Buscar tienda, matrícula, nota…', valor: st.texto },
+          totalId: 'admin-actividad-total'
+        }) +
+        '<div class="lst-nota"><span id="ra-periodo-texto" class="lst-fuerte"></span><span>Histórico de solo lectura de lo que se hace en la app. Se guardan los últimos 6 meses.</span></div>' +
+        '<div id="admin-actividad-resultado"></div>' +
+      '</div>' +
     '</div>';
 
   document.getElementById('btn-admin-actividad-refrescar').onclick = function () { cargarRegistroActividad_(true); };
@@ -102,7 +92,7 @@ function renderAdminRegistroActividad() {
     btn.onclick = function () {
       st.rango = btn.getAttribute('data-ra-rango');
       document.querySelectorAll('[data-ra-rango]').forEach(function (b) { b.classList.toggle('activo', b === btn); });
-      document.getElementById('ra-fechas').hidden = st.rango !== 'custom';
+      ['ra-fechas', 'ra-fechas-desde', 'ra-fechas-hasta'].forEach(function (id) { document.getElementById(id).hidden = st.rango !== 'custom'; });
       if (st.rango === 'custom') { document.getElementById('admin-actividad-desde').focus(); return; }
       const f = fechasDeRangoActividad_(st.rango);
       st.desde = f[0]; st.hasta = f[1];
@@ -320,7 +310,7 @@ function htmlFiltrosActivosActividad_() {
   st.verbos.forEach(function (v) { pills.push(['verbos', v, v]); });
   if (st.texto) pills.push(['texto', st.texto, '«' + st.texto + '»']);
   if (!pills.length) return '';
-  return '<div class="ra-activos">' +
+  return '<div class="lst-nota ra-activos">' +
     '<span class="ra-filtro-etq">Filtrando por</span>' +
     pills.map(function (p) {
       return '<span class="ra-activo">' + escapeHtml(p[2]) + '<button type="button" data-ra-quitar="' + p[0] + '" data-ra-valor="' + escapeAttr(p[1]) + '" title="Quitar este filtro">×</button></span>';
@@ -332,11 +322,10 @@ function htmlFiltrosActivosActividad_() {
 function mostrarPromptRegistroActividad_() {
   const cont = document.getElementById('admin-actividad-resultado');
   if (!cont) return;
-  cont.innerHTML =
-    '<div class="emails-config-vacio">' +
-      '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
-      'Elige un periodo (Hoy, Ayer, Últimos 7 días…) para consultar el registro.' +
-    '</div>';
+  cont.innerHTML = '<div class="lst-tabla ra-tabla-scroll"><table>' + CABECERA_ACTIVIDAD_ + '<tbody>' +
+    lstFilaVaciaHtml(5, 'Elige un periodo (Hoy, Ayer, Últimos 7 días…) para consultar el registro.') + '</tbody></table></div>';
+  const totalEl = document.getElementById('admin-actividad-total');
+  if (totalEl) totalEl.innerHTML = '';
 }
 
 function enRegistroActividad_() {
@@ -497,6 +486,8 @@ function agruparMovimientosActividad_(items) {
   return out;
 }
 
+const CABECERA_ACTIVIDAD_ = '<thead><tr><th>Hora</th><th>Quién</th><th>Qué hizo</th><th>Dónde</th><th>Sección</th></tr></thead>';
+
 function filaActividadHtml_(it) {
   const cuando = it.hora + (it.hora_fin ? '–' + it.hora_fin : '');
   let q, d;
@@ -512,13 +503,13 @@ function filaActividadHtml_(it) {
   const detalle = it.detalle ? (esNota ? '«' + it.detalle + '»' : it.detalle) : '';
   return '<tr>' +
     '<td class="ra-hora">' + escapeHtml(cuando) + '</td>' +
-    '<td class="ra-quien">' + escapeHtml(it.nombre || '—') + '</td>' +
-    '<td class="ra-que">' +
+    '<td class="ra-quien lst-fuerte">' + escapeHtml(it.nombre || '—') + '</td>' +
+    '<td class="ra-que lst-texto">' +
       (q.verbo ? '<span class="ra-verbo ra-v-' + q.clase + '">' + escapeHtml(q.verbo) + '</span>' : '') +
       escapeHtml(q.resto) +
       (detalle ? '<div class="ra-sub">' + escapeHtml(detalle) + '</div>' : '') +
     '</td>' +
-    '<td class="ra-donde">' + escapeHtml(d.linea) + (d.sub ? '<div class="ra-sub">' + escapeHtml(d.sub) + '</div>' : '') + '</td>' +
+    '<td class="ra-donde lst-texto">' + escapeHtml(d.linea) + (d.sub ? '<div class="ra-sub">' + escapeHtml(d.sub) + '</div>' : '') + '</td>' +
     '<td class="ra-sec"><span class="ra-seccion ' + claseSeccionActividad_(it.seccion) + '">' + escapeHtml(it.seccion) + '</span></td>' +
   '</tr>';
 }
@@ -532,13 +523,15 @@ function pintarRegistroActividad_() {
   const datos = st.datos || [];
   const lista = baseActividad_().filter(function (it) { return pasaFiltrosActividad_(it); });
 
+  const totalEl = document.getElementById('admin-actividad-total');
+  if (totalEl) totalEl.innerHTML = lstTotalHtml(lista.length, 'registro', 'registros');
+
   if (!lista.length) {
     cont.innerHTML = htmlFiltrosActivosActividad_() +
-      '<div class="emails-config-vacio">' +
-        '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>' +
-        (datos.length ? 'Ningún registro coincide con los filtros.' : 'No hay actividad registrada en esas fechas.') +
-      '</div>';
+      '<div class="lst-tabla ra-tabla-scroll"><table>' + CABECERA_ACTIVIDAD_ + '<tbody>' +
+      lstFilaVaciaHtml(5, datos.length ? 'Ningún registro coincide con los filtros.' : 'No hay actividad registrada en esas fechas.') + '</tbody></table></div>';
     enlazarFiltrosActivosActividad_(cont);
+    ajustarAlturaTablaActividad_();
     return;
   }
 
@@ -559,7 +552,7 @@ function pintarRegistroActividad_() {
     if (it.dia !== diaActual) {
       diaActual = it.dia;
       const largo = formatearFechaLarga(it.dia);
-      filas += '<tr class="ra-fila-dia"><td colspan="5"><span>' + escapeHtml(largo.charAt(0).toUpperCase() + largo.slice(1)) + '</span>' +
+      filas += '<tr class="lst-fila-grupo"><td colspan="5"><span>' + escapeHtml(largo.charAt(0).toUpperCase() + largo.slice(1)) + '</span>' +
         '<span class="ra-fila-dia-n">' + porDia[it.dia] + (porDia[it.dia] === 1 ? ' acción' : ' acciones') + '</span></td></tr>';
     }
     filas += filaActividadHtml_(it);
@@ -567,15 +560,15 @@ function pintarRegistroActividad_() {
 
   cont.innerHTML =
     htmlFiltrosActivosActividad_() +
-    '<div class="admin-resumen ra-resumen">' +
-      '<span>' + lista.length + (lista.length === 1 ? ' registro' : ' registros') +
-        (totalPaginas > 1 ? ' · mostrando ' + (inicio + 1) + '–' + (inicio + pagina.length) : '') +
+    '<div class="lst-nota">' +
+      '<span>' + (totalPaginas > 1 ? 'Mostrando ' + (inicio + 1) + '–' + (inicio + pagina.length) + ' de ' + lista.length : lista.length + (lista.length === 1 ? ' registro' : ' registros')) +
         (datos.length >= 3000 ? ' · se muestran los 3000 más recientes, acota las fechas para ver el resto' : '') + '</span>' +
-      '<label class="ra-agrupar" title="Junta en una línea cuando una nota se pasa de un sitio a otro (se añade en uno y se borra en otro en menos de un minuto)">' +
+      '<span class="lst-hueco"></span>' +
+      '<label title="Junta en una línea cuando una nota se pasa de un sitio a otro (se añade en uno y se borra en otro en menos de un minuto)">' +
         '<input type="checkbox" id="ra-agrupar-mov"' + (st.agruparMovimientos ? ' checked' : '') + '> Agrupar movimientos de notas</label>' +
     '</div>' +
-    '<div class="admin-tabla-wrap ra-tabla-scroll"><table class="admin-tabla admin-tabla-actividad">' +
-      '<thead><tr><th>Hora</th><th>Quién</th><th>Qué hizo</th><th>Dónde</th><th>Sección</th></tr></thead>' +
+    '<div class="lst-tabla ra-tabla-scroll"><table class="ra-tabla">' +
+      CABECERA_ACTIVIDAD_ +
       '<tbody>' + filas + '</tbody>' +
     '</table></div>' +
     htmlPaginacionActividad_(st.pagina, totalPaginas);
@@ -650,10 +643,10 @@ window.addEventListener('resize', function () {
 function htmlPaginacionActividad_(actual, total) {
   if (total <= 1) return '';
   function boton(texto, destino, titulo, deshabilitado) {
-    return '<button type="button" class="ra-pag-btn"' + (deshabilitado ? ' disabled' : ' data-ra-pagina="' + destino + '"') +
+    return '<button type="button" class="ra-pag-btn lst-btn"' + (deshabilitado ? ' disabled' : ' data-ra-pagina="' + destino + '"') +
       ' title="' + titulo + '">' + texto + '</button>';
   }
-  return '<div class="ra-paginacion">' +
+  return '<div class="ra-paginacion lst-pie">' +
     boton('«', 1, 'Primera página', actual === 1) +
     boton('‹ Anterior', actual - 1, 'Página anterior', actual === 1) +
     '<span class="ra-pag-info">Página ' + actual + ' de ' + total + '</span>' +

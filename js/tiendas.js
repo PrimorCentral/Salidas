@@ -423,43 +423,31 @@ function renderConfigTiendas() {
   TIENDAS_CONFIG_ESTADO.soloSinEmail = false;
   TIENDAS_CONFIG_ESTADO.filtroTexto = '';
 
+  // Mismo estilo que las listas de Gestor Flota (js/listas.js). El nombre,
+  // el límite y el tránsito llegan solos desde GIDT (gidt_aplicar_tienda):
+  // aquí solo se ven; el email, las notas y los días se editan desde el
+  // menú de cada fila.
   cont.innerHTML =
-    '<div class="vista-card">' +
-      '<div class="emails-config-fijo">' +
-        '<div class="vista-card-header">' +
-          '<h2>Configuración tiendas <span class="tiendas-config-total" id="tiendas-config-total"></span><span class="tiendas-config-total nueva-toggle" id="tiendas-config-nueva" title="Mostrar solo las tiendas nuevas (falta email)"></span><span class="tiendas-config-total sinuso-toggle" id="tiendas-config-sinuso" title="Mostrar solo las tiendas sin uso"></span><span class="tiendas-config-total sinemail-toggle" id="tiendas-config-sinemail" title="Mostrar solo las tiendas sin ningún email configurado"></span></h2>' +
-          '<div class="vista-card-header-acciones">' +
-            '<button type="button" class="btn-sincronizar-agrupaciones" id="btn-exportar-pdf-tiendas" title="Exporta la lista visible (respeta el buscador y los filtros) a PDF">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>' +
-              'PDF</button>' +
-            '<button type="button" class="btn-sincronizar-agrupaciones" id="btn-exportar-excel-tiendas" title="Exporta la lista visible (respeta el buscador y los filtros) a Excel (CSV)">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>' +
-              'Excel</button>' +
-            '<button type="button" class="btn-sincronizar-agrupaciones" id="btn-sincronizar-tiendas" title="Vuelve a recorrer todas las hojas de día y añade las tiendas nuevas / marca las que ya no se usan">' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6M3 22v-6h6M3.5 9a9 9 0 0 1 15-4L21 8M20.5 15a9 9 0 0 1-15 4L3 16"/></svg>' +
-              'Buscar y sincronizar cambios de tiendas</button>' +
-          '</div>' +
-        '</div>' +
-        '<p>Email de cada tienda, usado para avisarle por correo de los palets que va a recibir cuando se hace el barrido del día. Marca con L M X J V S D los días de la semana en que cada tienda recibe entrega, para que la fecha prevista del aviso sea correcta.</p>' +
-        // Número, nombre, límite y tránsito llegan solos desde GIDT (ver
-        // gidt_aplicar_tienda en el backend): aquí solo se ven.
-        '<div class="tiendas-aviso-gidt">' +
-          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6M3 22v-6h6M3.5 9a9 9 0 0 1 15-4L21 8M20.5 15a9 9 0 0 1-15 4L3 16"/></svg>' +
-          '<span>El <b>nombre</b>, el <b>límite de palets</b> y el <b>tránsito</b> de cada tienda vienen de <b>GIDT</b> y se actualizan solos: cámbialos allí. Las altas y bajas de tiendas también se hacen en GIDT. Aquí se editan el email, las notas y los días de entrega.</span>' +
+    '<div class="lst-pagina">' +
+      '<div class="lst-caja">' +
+        lstBarraHtml({
+          titulo: 'Configuración tiendas',
+          cuentasId: 'tiendas-config-cuentas',
+          botones: [
+            { id: 'btn-exportar-pdf-tiendas', txt: 'PDF', title: 'Exporta la lista visible (respeta el buscador y los filtros) a PDF' },
+            { id: 'btn-exportar-excel-tiendas', txt: 'Excel', title: 'Exporta la lista visible (respeta el buscador y los filtros) a Excel (CSV)' },
+            { id: 'btn-sincronizar-tiendas', txt: 'Sincronizar tiendas', title: 'Vuelve a recorrer todas las hojas de día y añade las tiendas nuevas / marca las que ya no se usan' }
+          ],
+          buscador: { id: 'tiendas-config-buscar', placeholder: 'Buscar tienda o email…' },
+          totalId: 'tiendas-config-total'
+        }) +
+        '<div class="lst-nota">' +
+          '<span>El <b>nombre</b>, el <b>límite de palets</b> y el <b>tránsito</b> vienen de <b>GIDT</b> y se actualizan solos: cámbialos allí (también las altas y bajas). Aquí se editan el email, las notas y los días de entrega.</span>' +
         '</div>' +
         (tienePermiso('tiendas') ? '' :
-          '<div class="emails-config-solo-lectura">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>' +
-            'Solo lectura: entra con la contraseña de administrador para poder editar, borrar o enviar avisos.' +
-          '</div>') +
-        '<div class="emails-config-toolbar">' +
-          '<div class="emails-config-busqueda">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
-            '<input type="text" id="tiendas-config-buscar" placeholder="Buscar tienda o email…">' +
-          '</div>' +
-        '</div>' +
+          '<div class="lst-nota aviso">Solo lectura: entra con la contraseña de administrador para poder editar, borrar o enviar avisos.</div>') +
+        '<div class="lst-tabla" id="tiendas-config-lista"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
       '</div>' +
-      '<div id="tiendas-config-lista"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
     '</div>';
 
   const btnNuevaTienda = document.getElementById('btn-nueva-tienda-config');
@@ -490,64 +478,37 @@ function renderConfigTiendas() {
  *  clicables: alternan un filtro que muestra solo esas tiendas, y son
  *  excluyentes entre sí. */
 function actualizarTotalTiendasConfig_() {
-  const elTotal = document.getElementById('tiendas-config-total');
-  const elSinUso = document.getElementById('tiendas-config-sinuso');
-  const elNueva = document.getElementById('tiendas-config-nueva');
-  const elSinEmail = document.getElementById('tiendas-config-sinemail');
-  if (!elTotal || !elSinUso || !elNueva || !elSinEmail) return;
+  const elCuentas = document.getElementById('tiendas-config-cuentas');
+  if (!elCuentas) return;
+  const st = TIENDAS_CONFIG_ESTADO;
 
-  const total = TIENDAS_CONFIG_ESTADO.datos.length;
-  elTotal.textContent = total + (total === 1 ? ' tienda' : ' tiendas');
+  const sinUso = st.datos.filter(function (it) { return /^SIN USO/i.test(it.estado || ''); }).length;
+  const nueva = st.datos.filter(function (it) { return /^NUEVA/i.test(it.estado || ''); }).length;
+  const sinEmail = st.datos.filter(function (it) { return !it.email || !it.email.trim(); }).length;
+  if (sinUso === 0) st.soloSinUso = false;
+  if (nueva === 0) st.soloNueva = false;
+  if (sinEmail === 0) st.soloSinEmail = false;
 
-  const sinUso = TIENDAS_CONFIG_ESTADO.datos.filter(function (it) {
-    return /^SIN USO/i.test(it.estado || '');
-  }).length;
-  const nueva = TIENDAS_CONFIG_ESTADO.datos.filter(function (it) {
-    return /^NUEVA/i.test(it.estado || '');
-  }).length;
-  const sinEmail = TIENDAS_CONFIG_ESTADO.datos.filter(function (it) {
-    return !it.email || !it.email.trim();
-  }).length;
-
-  elSinUso.textContent = sinUso + ' sin uso';
-  elNueva.textContent = nueva + ' nueva' + (nueva === 1 ? '' : 's');
-  elSinEmail.textContent = sinEmail + ' sin email';
-  if (sinUso === 0) TIENDAS_CONFIG_ESTADO.soloSinUso = false;
-  if (nueva === 0) TIENDAS_CONFIG_ESTADO.soloNueva = false;
-  if (sinEmail === 0) TIENDAS_CONFIG_ESTADO.soloSinEmail = false;
-  elSinUso.classList.toggle('activo', TIENDAS_CONFIG_ESTADO.soloSinUso);
-  elNueva.classList.toggle('activo', TIENDAS_CONFIG_ESTADO.soloNueva);
-  elSinEmail.classList.toggle('activo', TIENDAS_CONFIG_ESTADO.soloSinEmail);
-
-  elSinUso.onclick = function () {
-    TIENDAS_CONFIG_ESTADO.soloSinUso = !TIENDAS_CONFIG_ESTADO.soloSinUso;
-    if (TIENDAS_CONFIG_ESTADO.soloSinUso) { TIENDAS_CONFIG_ESTADO.soloNueva = false; TIENDAS_CONFIG_ESTADO.soloSinEmail = false; }
-    elSinUso.classList.toggle('activo', TIENDAS_CONFIG_ESTADO.soloSinUso);
-    elNueva.classList.remove('activo');
-    elSinEmail.classList.remove('activo');
-    pintarListaTiendas_();
-    ajustarAlturaListaScrollable_('tiendas-config-lista');
+  // Cuentas de la barra: al pulsarlas se ven solo esas (excluyentes entre sí).
+  const cuenta = function (clave, n, texto, tipo, activo, titulo) {
+    return '<button type="button" class="lst-cuenta' + (activo ? ' activo' : '') + '" data-cuenta="' + clave + '" title="' + titulo + '">' +
+      '<span class="lst-p ' + tipo + '">' + n + ' ' + texto + '</span></button>';
   };
-
-  elNueva.onclick = function () {
-    TIENDAS_CONFIG_ESTADO.soloNueva = !TIENDAS_CONFIG_ESTADO.soloNueva;
-    if (TIENDAS_CONFIG_ESTADO.soloNueva) { TIENDAS_CONFIG_ESTADO.soloSinUso = false; TIENDAS_CONFIG_ESTADO.soloSinEmail = false; }
-    elNueva.classList.toggle('activo', TIENDAS_CONFIG_ESTADO.soloNueva);
-    elSinUso.classList.remove('activo');
-    elSinEmail.classList.remove('activo');
-    pintarListaTiendas_();
-    ajustarAlturaListaScrollable_('tiendas-config-lista');
-  };
-
-  elSinEmail.onclick = function () {
-    TIENDAS_CONFIG_ESTADO.soloSinEmail = !TIENDAS_CONFIG_ESTADO.soloSinEmail;
-    if (TIENDAS_CONFIG_ESTADO.soloSinEmail) { TIENDAS_CONFIG_ESTADO.soloSinUso = false; TIENDAS_CONFIG_ESTADO.soloNueva = false; }
-    elSinEmail.classList.toggle('activo', TIENDAS_CONFIG_ESTADO.soloSinEmail);
-    elSinUso.classList.remove('activo');
-    elNueva.classList.remove('activo');
-    pintarListaTiendas_();
-    ajustarAlturaListaScrollable_('tiendas-config-lista');
-  };
+  elCuentas.innerHTML =
+    cuenta('soloNueva', nueva, 'nueva' + (nueva === 1 ? '' : 's'), 'aviso', st.soloNueva, 'Mostrar solo las tiendas nuevas (falta email)') +
+    cuenta('soloSinUso', sinUso, 'sin uso', '', st.soloSinUso, 'Mostrar solo las tiendas sin uso') +
+    cuenta('soloSinEmail', sinEmail, 'sin email', 'mal', st.soloSinEmail, 'Mostrar solo las tiendas sin ningún email configurado');
+  elCuentas.querySelectorAll('[data-cuenta]').forEach(function (b) {
+    b.onclick = function () {
+      const clave = b.getAttribute('data-cuenta');
+      const activar = !st[clave];
+      st.soloSinUso = false; st.soloNueva = false; st.soloSinEmail = false;
+      st[clave] = activar;
+      actualizarTotalTiendasConfig_();
+      pintarListaTiendas_();
+      ajustarAlturaListaScrollable_('tiendas-config-lista');
+    };
+  });
 }
 
 /** Exporta a PDF la lista de tiendas visible en ese momento (respeta el
@@ -660,23 +621,104 @@ function pintarListaTiendas_() {
   if (!listaEl) return;
 
   const items = obtenerTiendasConfigFiltradas_();
+  TIENDAS_CONFIG_ESTADO.visibles = items;
+  const totalEl = document.getElementById('tiendas-config-total');
+  if (totalEl) totalEl.innerHTML = lstTotalHtml(items.length, 'tienda', 'tiendas');
 
+  const cab = '<thead><tr><th class="lst-m"><span class="sr-only">Menú</span></th><th>Tienda</th><th>Estado</th><th>Email</th><th>Días de entrega</th><th>Tránsito</th><th class="lst-num">Límite</th><th>Agrupación</th><th>Notas</th></tr></thead>';
   if (!items.length) {
-    listaEl.innerHTML =
-      '<div class="emails-config-vacio">' +
-        '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>' +
-        (TIENDAS_CONFIG_ESTADO.soloSinUso
-          ? 'Ninguna tienda sin uso coincide con la búsqueda.'
-          : (TIENDAS_CONFIG_ESTADO.soloNueva
-            ? 'Ninguna tienda nueva coincide con la búsqueda.'
-            : (TIENDAS_CONFIG_ESTADO.soloSinEmail
-              ? 'Ninguna tienda sin email coincide con la búsqueda.'
-              : (TIENDAS_CONFIG_ESTADO.datos.length ? 'Ninguna tienda coincide con la búsqueda.' : 'Todavía no hay tiendas en Config_Tiendas. Usa "Buscar y sincronizar cambios de tiendas" para traerlas de las hojas de día.')))) +
-      '</div>';
+    listaEl.innerHTML = '<table>' + cab + '<tbody>' + lstFilaVaciaHtml(9,
+      TIENDAS_CONFIG_ESTADO.soloSinUso ? 'Ninguna tienda sin uso coincide con la búsqueda.'
+        : TIENDAS_CONFIG_ESTADO.soloNueva ? 'Ninguna tienda nueva coincide con la búsqueda.'
+        : TIENDAS_CONFIG_ESTADO.soloSinEmail ? 'Ninguna tienda sin email coincide con la búsqueda.'
+        : TIENDAS_CONFIG_ESTADO.datos.length ? 'Ninguna tienda coincide con la búsqueda.'
+        : 'Todavía no hay tiendas en Config_Tiendas. Usa "Sincronizar tiendas" para traerlas de las hojas de día.') + '</tbody></table>';
     return;
   }
 
-  listaEl.innerHTML = items.map(function (it, idx) {
+  const LETRAS = [['lunes', 'L'], ['martes', 'M'], ['miercoles', 'X'], ['jueves', 'J'], ['viernes', 'V'], ['sabado', 'S'], ['domingo', 'D']];
+  listaEl.innerHTML = '<table>' + cab + '<tbody>' + items.map(function (it, idx) {
+    const esNueva = /^NUEVA/i.test(it.estado || '');
+    const esSinUso = /^SIN USO/i.test(it.estado || '');
+    const esSinEmail = !esNueva && !(it.email && it.email.trim());
+    const estado = esNueva ? lstPuntoHtml('Nueva — falta email', 'aviso')
+      : esSinUso ? lstPuntoHtml('Sin uso', '')
+      : esSinEmail ? lstPuntoHtml('Sin email', 'mal')
+      : lstPuntoHtml('Configurada', 'ok');
+    const dias = it.dias || {};
+    const agrup = (it.agrupaciones || []).join(', ');
+    const especial = it.limiteEspecialActivo && Array.isArray(it.limitesEspeciales) && it.limitesEspeciales.length;
+    return '<tr data-i="' + idx + '">' +
+      '<td class="lst-m">' + lstBotonMenuHtml(' data-tienda-i="' + idx + '"') + '</td>' +
+      '<td class="lst-nom" title="' + escapeAttr(it.tienda) + '"><button type="button" class="lst-link lst-fuerte" data-tienda-abrir="' + idx + '">' + escapeHtml(it.tienda) + '</button></td>' +
+      '<td>' + estado + '</td>' +
+      '<td class="lst-largo" title="' + escapeAttr(it.email || '') + '">' + (it.email ? escapeHtml(it.email) : '<span class="lst-gris">—</span>') + '</td>' +
+      '<td><span class="lst-dias">' + LETRAS.map(function (d) {
+        return '<span class="' + (dias[d[0]] ? 'on' : '') + '" title="' + (dias[d[0]] ? 'Recibe entrega en ' : 'No recibe entrega en ') + d[0] + '">' + d[1] + '</span>';
+      }).join('') + '</span></td>' +
+      '<td>' + escapeHtml(transitoTextoTienda_(it.transito)) + '</td>' +
+      '<td class="lst-num">' + (it.limite != null ? escapeHtml(String(Number(it.limite))) : '<span class="lst-gris">Sin límite</span>') +
+        (especial ? ' <span class="lst-etq ambar" title="Tiene un límite especial (GIDT)">★</span>' : '') + '</td>' +
+      '<td class="lst-largo" title="' + escapeAttr(agrup) + '">' + (agrup ? escapeHtml(agrup) : '<span class="lst-gris">—</span>') + '</td>' +
+      '<td class="lst-largo" title="' + escapeAttr(it.notas || '') + '">' + escapeHtml(it.notas || '') + '</td>' +
+    '</tr>';
+  }).join('') + '</tbody></table>';
+
+  listaEl.querySelectorAll('[data-tienda-abrir]').forEach(function (btn) {
+    btn.onclick = function () { const it = items[+btn.getAttribute('data-tienda-abrir')]; if (it) abrirModalEditarTiendaConfig_(it); };
+  });
+  listaEl.querySelectorAll('[data-tienda-i]').forEach(function (btn) {
+    btn.onclick = function () {
+      const it = items[+btn.getAttribute('data-tienda-i')];
+      if (!it) return;
+      lstAbrirMenuFila(btn, [
+        { txt: tienePermiso('tiendas') ? 'Editar email, notas y días' : 'Ver ficha de la tienda', icono: tienePermiso('tiendas') ? 'editar' : 'ver', hacer: function () { abrirModalEditarTiendaConfig_(it); } }
+      ]);
+    };
+  });
+}
+
+/** Ficha «Editar tienda» (como en Gestor Flota: botones solo de icono arriba):
+ *  el formulario de siempre (email, notas, días de entrega; tránsito y límite
+ *  solo se ven). Los días se guardan al pulsarlos, como antes; el email y las
+ *  notas, con el botón verde de guardar. */
+function abrirModalEditarTiendaConfig_(it) {
+  const idSeguro = 'tcm';
+  const puede = tienePermiso('tiendas');
+  const cuerpo = lstAbrirFicha({
+    sup: 'Tienda',
+    titulo: it.tienda,
+    html: htmlFichaTiendaConfig_(it, idSeguro),
+    guardar: puede ? function (btn) {
+      lstFichaGuardando(btn, true);
+      llamarApi_('guardarEmailTienda', [it.tienda, document.getElementById(idSeguro + '_email').value, document.getElementById(idSeguro + '_notas').value])
+        .then(function () { cerrarModal(); mostrarToast('Guardado'); cargarTiendasConfig_(); })
+        .catch(function (err) { lstFichaGuardando(btn, false); mostrarErrorServidor(err); });
+    } : null
+  });
+  const pie = cuerpo.querySelector('.emails-config-pie');
+  if (pie) pie.remove();
+
+  cuerpo.querySelectorAll('[data-dia-tienda]').forEach(function (btn) {
+    btn.onclick = function () {
+      const activarAhora = !btn.classList.contains('activo');
+      btn.disabled = true;
+      llamarApi_(activarAhora ? 'activarDiaEntregaTienda' : 'desactivarDiaEntregaTienda', [it.tienda, btn.getAttribute('data-dia')])
+        .then(function () {
+          btn.disabled = false;
+          btn.classList.toggle('activo', activarAhora);
+          if (!it.dias) it.dias = {};
+          it.dias[btn.getAttribute('data-dia')] = activarAhora;
+          cargarTiendasConfig_();
+        })
+        .catch(function (err) { btn.disabled = false; mostrarErrorServidor(err); });
+    };
+  });
+}
+
+/** Formulario de una tienda (el de siempre): se enseña en la ventana de
+ *  «Editar tienda» que se abre desde el menú de la fila. */
+function htmlFichaTiendaConfig_(it, idSeguro) {
     const esNueva = /^NUEVA/i.test(it.estado || '');
     const esSinUso = /^SIN USO/i.test(it.estado || '');
     const esSinEmail = !esNueva && !(it.email && it.email.trim());
@@ -685,7 +727,6 @@ function pintarListaTiendas_() {
       ? '<span class="emails-config-badge nueva">Nueva — falta email</span>'
       : (esSinUso ? '<span class="emails-config-badge sinuso">Sin uso</span>'
         : (esSinEmail ? '<span class="emails-config-badge sinemail">Sin email</span>' : ''));
-    const idSeguro = 'tc' + idx;
     const dias = it.dias || {};
     const DIAS_FILA = [
       { clave: 'lunes', letra: 'L' },
@@ -765,28 +806,6 @@ function pintarListaTiendas_() {
         '</div>' +
       '</div>'
     );
-  }).join('');
-
-  listaEl.querySelectorAll('[data-guardar]').forEach(function (btn) {
-    btn.onclick = function () { guardarEmailTienda_(btn.getAttribute('data-guardar'), btn.getAttribute('data-id'), btn); };
-  });
-  listaEl.querySelectorAll('[data-borrar]').forEach(function (btn) {
-    btn.onclick = function () {
-      if (btn.disabled) return;
-      confirmarEliminarTiendaConfig_(btn.getAttribute('data-borrar'));
-    };
-  });
-  listaEl.querySelectorAll('[data-renombrar]').forEach(function (btn) {
-    btn.onclick = function () { abrirModalRenombrarTiendaConfig_(btn.getAttribute('data-renombrar')); };
-  });
-  listaEl.querySelectorAll('[data-dia-tienda]').forEach(function (btn) {
-    btn.onclick = function () {
-      toggleDiaEntregaTienda_(btn.getAttribute('data-dia-tienda'), btn.getAttribute('data-dia'), btn);
-    };
-  });
-  listaEl.querySelectorAll('[data-transito-tienda]').forEach(function (sel) {
-    sel.onchange = function () { guardarTransitoTienda_(sel.getAttribute('data-transito-tienda'), sel); };
-  });
 }
 
 /** Opciones del selector de tránsito en "Configuración tiendas". Sustituye

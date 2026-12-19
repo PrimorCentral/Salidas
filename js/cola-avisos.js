@@ -18,22 +18,25 @@ function renderAdminColaEmails() {
 
   ADMIN_COLA_EMAILS_ESTADO.filtroEstado = 'encola';
 
+  // Mismo estilo que las listas de Gestor Flota (js/listas.js).
   cont.innerHTML =
-    '<div class="vista-card">' +
-      '<div class="vista-card-header">' +
-        '<h2>Cola de avisos a tiendas</h2>' +
-        '<div class="vista-card-header-acciones">' +
-          '<button type="button" class="btn-admin-refrescar" id="btn-cola-emails-refrescar" title="Volver a consultar la cola ahora mismo">' +
-            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6M3 22v-6h6M3.5 9a9 9 0 0 1 15-4L21 8M20.5 15a9 9 0 0 1-15 4L3 16"/></svg>' +
-            'Refrescar</button>' +
-        '</div>' +
+    '<div class="lst-pagina">' +
+      '<div class="lst-filtros">' +
+        '<label>Fecha (vacío = todas)<input type="date" id="cola-emails-fecha" value="' + escapeAttr(ADMIN_COLA_EMAILS_ESTADO.fecha) + '"></label>' +
       '</div>' +
-      '<p>Los avisos de palets a tiendas se encolan aquí y se envían solos, a un ritmo máximo de 30 por minuto, para no saturar el correo. Esta pantalla se refresca sola cada 10 segundos mientras la tengas abierta.</p>' +
-      '<div class="admin-filtros">' +
-        '<div class="admin-filtro-campo"><label>Fecha (vacío = todas)</label><input type="date" id="cola-emails-fecha" value="' + escapeAttr(ADMIN_COLA_EMAILS_ESTADO.fecha) + '"></div>' +
-        '<button type="button" class="btn-sincronizar-agrupaciones" id="btn-cola-emails-reintentar-todos">Reintentar todos los errores</button>' +
+      '<div class="lst-caja">' +
+        lstBarraHtml({
+          titulo: 'Cola de avisos a tiendas',
+          cuentasId: 'cola-emails-cuentas',
+          botones: [
+            { id: 'btn-cola-emails-reintentar-todos', txt: 'Reintentar todos los errores' },
+            { id: 'btn-cola-emails-refrescar', txt: 'Refrescar', title: 'Volver a consultar la cola ahora mismo' }
+          ],
+          totalId: 'cola-emails-total'
+        }) +
+        '<div class="lst-nota">Los avisos se envían solos, como mucho 30 por minuto, para no saturar el correo. La lista se refresca sola cada 10 segundos.</div>' +
+        '<div class="lst-tabla" id="cola-emails-resultado"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
       '</div>' +
-      '<div id="cola-emails-resultado"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
     '</div>';
 
   document.getElementById('btn-cola-emails-refrescar').onclick = function () { cargarColaEmailsAdmin_(true); };
@@ -53,6 +56,7 @@ function renderAdminColaEmails() {
       return;
     }
     if (document.hidden) return; // ventana oculta: no gastar peticiones de balde
+    if (typeof LST_MENU_ !== 'undefined' && LST_MENU_) return; // con el menú de una fila abierto, se espera
     cargarColaEmailsAdmin_();
   }, 10000);
 }
@@ -110,66 +114,75 @@ function pintarColaEmails_() {
       ? todasLasFilas.filter(function (f) { return f.estado === 'pendiente' || f.estado === 'enviando'; })
       : todasLasFilas.filter(function (f) { return f.estado === filtroEfectivo; }));
 
-  let html =
-    '<div class="admin-resumen">' +
-      '<span class="cola-emails-chip pendiente' + ((filtroEfectivo === 'pendiente' || filtroEfectivo === 'encola') ? ' activo' : '') + '" data-filtro-estado="pendiente">' + resumen.pendiente + ' pendientes</span>' +
-      '<span class="cola-emails-chip enviando' + ((filtroEfectivo === 'enviando' || filtroEfectivo === 'encola') ? ' activo' : '') + '" data-filtro-estado="enviando">' + resumen.enviando + ' enviándose</span>' +
-      '<span class="cola-emails-chip enviado' + (filtroEfectivo === 'enviado' ? ' activo' : '') + '" data-filtro-estado="enviado">' + resumen.enviado + ' enviados</span>' +
-      '<span class="cola-emails-chip error' + (filtroEfectivo === 'error' ? ' activo' : '') + '" data-filtro-estado="error">' + resumen.error + ' con error</span>' +
-    '</div>';
+  // Cuentas de la barra: al pulsarlas filtran (como antes los chips).
+  const cuentasEl = document.getElementById('cola-emails-cuentas');
+  if (cuentasEl) {
+    const cuenta = function (estado, n, texto, tipo, activo) {
+      return '<button type="button" class="lst-cuenta' + (activo ? ' activo' : '') + '" data-filtro-estado="' + estado + '">' +
+        '<span class="lst-p ' + tipo + '">' + n + ' ' + texto + '</span></button>';
+    };
+    cuentasEl.innerHTML =
+      cuenta('pendiente', resumen.pendiente, 'pendientes', 'aviso', filtroEfectivo === 'pendiente' || filtroEfectivo === 'encola') +
+      cuenta('enviando', resumen.enviando, 'enviándose', 'info', filtroEfectivo === 'enviando' || filtroEfectivo === 'encola') +
+      cuenta('enviado', resumen.enviado, 'enviados', 'ok', filtroEfectivo === 'enviado') +
+      cuenta('error', resumen.error, 'con error', 'mal', filtroEfectivo === 'error');
+    cuentasEl.querySelectorAll('[data-filtro-estado]').forEach(function (chip) {
+      chip.onclick = function () {
+        const estado = chip.getAttribute('data-filtro-estado');
+        ADMIN_COLA_EMAILS_ESTADO.filtroEstado = (ADMIN_COLA_EMAILS_ESTADO.filtroEstado === estado) ? null : estado;
+        pintarColaEmails_();
+      };
+    });
+  }
+  const totalEl = document.getElementById('cola-emails-total');
+  if (totalEl) totalEl.innerHTML = lstTotalHtml(filas.length, 'correo', 'correos');
 
+  const cab = '<thead><tr><th class="lst-m"><span class="sr-only">Menú</span></th><th>Tienda</th><th>Email</th><th class="lst-num">Palets</th><th>Conteo</th><th>Fecha envío</th><th>Fecha llegada palets</th><th>Estado</th><th class="lst-num">Intentos</th></tr></thead>';
+  let html;
   if (!todasLasFilas.length) {
-    html +=
-      '<div class="emails-config-vacio">' +
-        '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>' +
-        'No hay correos en la cola' + (ADMIN_COLA_EMAILS_ESTADO.fecha ? ' para esta fecha.' : ' todavía.') +
-      '</div>';
+    html = '<table>' + cab + '<tbody>' + lstFilaVaciaHtml(9, 'No hay correos en la cola' + (ADMIN_COLA_EMAILS_ESTADO.fecha ? ' para esta fecha.' : ' todavía.')) + '</tbody></table>';
   } else if (!filas.length) {
-    html +=
-      '<div class="emails-config-vacio">' +
-        '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>' +
-        'No hay ningún correo ' + COLA_EMAILS_ETIQUETAS_FILTRO_SINGULAR_[filtroEfectivo] + (ADMIN_COLA_EMAILS_ESTADO.fecha ? ' para esta fecha.' : '.') +
-      '</div>';
+    html = '<table>' + cab + '<tbody>' + lstFilaVaciaHtml(9, 'No hay ningún correo ' + COLA_EMAILS_ETIQUETAS_FILTRO_SINGULAR_[filtroEfectivo] + (ADMIN_COLA_EMAILS_ESTADO.fecha ? ' para esta fecha.' : '.')) + '</tbody></table>';
   } else {
-    html +=
-      '<table class="cola-emails-tabla">' +
-        '<thead><tr><th>Tienda</th><th>Email</th><th>Palets</th><th>Conteo</th><th>Fecha envío</th><th>Fecha llegada palets</th><th>Estado</th><th>Intentos</th><th></th></tr></thead>' +
-        '<tbody>' +
-        filas.map(pintarFilaColaEmail_).join('') +
-        '</tbody>' +
-      '</table>';
+    html = '<table class="cola-emails-tabla">' + cab + '<tbody>' + filas.map(pintarFilaColaEmail_).join('') + '</tbody></table>';
   }
 
+  // Se conserva el scroll al refrescarse sola cada 10 s.
+  const scroll = cont.scrollTop;
   cont.innerHTML = html;
+  cont.scrollTop = scroll;
+  lstAjustarAltura('cola-emails-resultado');
 
-  cont.querySelectorAll('[data-filtro-estado]').forEach(function (chip) {
-    chip.onclick = function () {
-      const estado = chip.getAttribute('data-filtro-estado');
-      ADMIN_COLA_EMAILS_ESTADO.filtroEstado = (ADMIN_COLA_EMAILS_ESTADO.filtroEstado === estado) ? null : estado;
-      pintarColaEmails_();
+  cont.querySelectorAll('[data-cola-id]').forEach(function (btn) {
+    btn.onclick = function () {
+      const id = btn.getAttribute('data-cola-id');
+      const f = todasLasFilas.find(function (x) { return String(x.id) === id; });
+      if (!f) return;
+      lstAbrirMenuFila(btn, [
+        f.estado === 'error'
+          ? { txt: 'Reintentar envío', icono: 'reintentar', hacer: function () { reintentarEmailCola_(id); } }
+          : { txt: 'Solo se pueden reintentar los que tienen error', icono: 'reintentar', desactivado: true }
+      ]);
     };
-  });
-
-  cont.querySelectorAll('[data-reintentar-id]').forEach(function (btn) {
-    btn.onclick = function () { reintentarEmailCola_(btn.getAttribute('data-reintentar-id')); };
   });
 }
 
 function pintarFilaColaEmail_(f) {
   const etiquetas = { pendiente: 'Pendiente', enviando: 'Enviando…', enviado: 'Enviado', error: 'Error' };
+  const tipos = { pendiente: 'aviso', enviando: 'info', enviado: 'ok', error: 'mal' };
   return (
     '<tr>' +
-      '<td>' + escapeHtml(f.tienda) + '</td>' +
-      '<td>' + escapeHtml(f.email) + '</td>' +
-      '<td>' + escapeHtml(String(f.totalPalets)) + '</td>' +
+      '<td class="lst-m">' + lstBotonMenuHtml(' data-cola-id="' + escapeAttr(String(f.id)) + '"') + '</td>' +
+      '<td class="lst-nom lst-fuerte" title="' + escapeAttr(f.tienda) + '">' + escapeHtml(f.tienda) + '</td>' +
+      '<td class="lst-largo" title="' + escapeAttr(f.email) + '">' + escapeHtml(f.email) + '</td>' +
+      '<td class="lst-num">' + escapeHtml(String(f.totalPalets)) + '</td>' +
       '<td>' + escapeHtml(fechaDDMMYYYY_(f.fecha)) + '</td>' +
-      '<td>' + (f.enviadoEn ? escapeHtml(fechaHoraDDMMYYYY_(f.enviadoEn)) : '<span class="cola-emails-sin-fecha">—</span>') + '</td>' +
+      '<td>' + (f.enviadoEn ? escapeHtml(fechaHoraDDMMYYYY_(f.enviadoEn)) : '<span class="lst-gris">—</span>') + '</td>' +
       '<td>' + escapeHtml(fechaDDMMYYYY_(f.fechaEntrega)) + '</td>' +
-      '<td><span class="cola-emails-estado ' + f.estado + '">' + etiquetas[f.estado] + '</span>' +
-        (f.estado === 'error' && f.error ? '<div class="cola-emails-error-detalle" title="' + escapeAttr(f.error) + '">' + escapeHtml(f.error) + '</div>' : '') +
+      '<td' + (f.estado === 'error' && f.error ? ' title="' + escapeAttr(f.error) + '"' : '') + '>' + lstPuntoHtml(etiquetas[f.estado] || f.estado, tipos[f.estado]) +
+        (f.estado === 'error' && f.error ? '<div class="lst-sub lst-mal" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(f.error) + '</div>' : '') +
       '</td>' +
-      '<td>' + escapeHtml(String(f.intentos)) + '</td>' +
-      '<td>' + (f.estado === 'error' ? '<button type="button" class="btn-sincronizar-agrupaciones" data-reintentar-id="' + f.id + '">Reintentar</button>' : '') + '</td>' +
+      '<td class="lst-num">' + escapeHtml(String(f.intentos)) + '</td>' +
     '</tr>'
   );
 }
