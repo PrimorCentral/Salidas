@@ -13,7 +13,7 @@
  * / eliminar_usuario) protege además que siempre quede al menos un
  * administrador activo, así que no hace falta duplicar esa comprobación
  * aquí en el cliente. */
-let ADMIN_USUARIOS_ESTADO = { datos: null, filtroTexto: '' };
+let ADMIN_USUARIOS_ESTADO = { datos: null, filtroTexto: '', buscado: false, rol: '', activo: '' };
 
 /** Catálogo de permisos finos que se le pueden dar a un Operario. Cada
  *  "clave" tiene que coincidir exactamente con la que usa verificar_permiso
@@ -113,8 +113,15 @@ function renderAdminUsuarios() {
   ADMIN_USUARIOS_ESTADO.filtroTexto = '';
 
   // Mismo estilo que las listas de Gestor Flota (js/listas.js).
+  const st = ADMIN_USUARIOS_ESTADO;
   cont.innerHTML =
     '<div class="lst-pagina">' +
+      // Como en Gestor Flota: no se busca sola, hasta pulsar «Buscar».
+      '<div class="lst-filtros">' +
+        '<label>Rol<select id="admin-usuarios-rol"><option value="">Todos</option><option value="admin">Administrador</option><option value="operario">Operario</option></select></label>' +
+        '<label>Estado<select id="admin-usuarios-activo"><option value="">Todos</option><option value="1">Activo</option><option value="0">Inactivo</option></select></label>' +
+        lstBotonesFiltroHtml('btn-admin-usuarios-buscar', 'btn-admin-usuarios-limpiar') +
+      '</div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Usuarios',
@@ -127,7 +134,24 @@ function renderAdminUsuarios() {
       '</div>' +
     '</div>';
 
-  document.getElementById('btn-admin-usuarios-refrescar').onclick = function () { cargarUsuariosAdmin_(true); };
+  document.getElementById('admin-usuarios-rol').value = st.rol;
+  document.getElementById('admin-usuarios-activo').value = st.activo;
+  const buscarUsuarios = function () {
+    st.rol = document.getElementById('admin-usuarios-rol').value;
+    st.activo = document.getElementById('admin-usuarios-activo').value;
+    st.buscado = true;
+    cargarUsuariosAdmin_();
+  };
+  document.getElementById('btn-admin-usuarios-buscar').onclick = buscarUsuarios;
+  document.getElementById('btn-admin-usuarios-limpiar').onclick = function () {
+    st.rol = ''; st.activo = ''; st.buscado = false; st.filtroTexto = '';
+    document.getElementById('admin-usuarios-rol').value = '';
+    document.getElementById('admin-usuarios-activo').value = '';
+    document.getElementById('admin-usuarios-buscar').value = '';
+    pintarTablaUsuarios_();
+  };
+  document.getElementById('admin-usuarios-buscar').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !st.buscado) buscarUsuarios(); });
+  document.getElementById('btn-admin-usuarios-refrescar').onclick = function () { if (st.buscado) cargarUsuariosAdmin_(true); else buscarUsuarios(); };
   document.getElementById('btn-admin-usuarios-anadir').onclick = function () { abrirModalUsuario_(null); };
 
   let temporizadorBusquedaUsuarios = null;
@@ -140,11 +164,9 @@ function renderAdminUsuarios() {
     }, 200);
   });
 
-  if (ADMIN_USUARIOS_ESTADO.datos) {
-    pintarTablaUsuarios_();
-  } else {
-    cargarUsuariosAdmin_();
-  }
+  // Si ya se había buscado en esta sesión, se pone al día; si no, vacía.
+  if (st.buscado) cargarUsuariosAdmin_();
+  else pintarTablaUsuarios_();
   lstAjustarAltura('admin-usuarios-resultado');
 }
 
@@ -187,10 +209,20 @@ function esUsuarioProtegidoIntocable_(usuario) {
 function pintarTablaUsuarios_() {
   const cont = document.getElementById('admin-usuarios-resultado');
   if (!cont) return;
-  const datos = ADMIN_USUARIOS_ESTADO.datos || [];
+  const st = ADMIN_USUARIOS_ESTADO;
+  const cab0 = '<thead><tr><th class="lst-m"><span class="sr-only">Menú</span></th><th>Nombre completo</th><th>Usuario</th><th>Rol</th><th>Nave</th><th>Estado</th><th>Creado</th></tr></thead>';
+  if (!st.buscado) {
+    cont.innerHTML = '<table>' + cab0 + '<tbody>' + lstFilaVaciaHtml(7, 'Elige los filtros y pulsa «Buscar».') + '</tbody></table>';
+    const t = document.getElementById('admin-usuarios-total');
+    if (t) t.innerHTML = '';
+    return;
+  }
+  const datos = st.datos || [];
 
-  const filtro = ADMIN_USUARIOS_ESTADO.filtroTexto;
+  const filtro = st.filtroTexto;
   const items = datos.filter(function (it) {
+    if (st.rol && it.rol !== st.rol) return false;
+    if (st.activo !== '' && !!it.activo !== (st.activo === '1')) return false;
     if (!filtro) return true;
     const texto = (it.usuario + ' ' + (it.nombreCompleto || '')).toLowerCase();
     return texto.indexOf(filtro) !== -1;

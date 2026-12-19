@@ -37,7 +37,7 @@ function renderAdminPaletsForzados() {
       '<div class="lst-filtros">' +
         '<label>Desde<input type="date" id="admin-palets-desde" value="' + ADMIN_PALETS_ESTADO.fechaIni + '"></label>' +
         '<label>Hasta<input type="date" id="admin-palets-hasta" value="' + ADMIN_PALETS_ESTADO.fechaFin + '"></label>' +
-        lstBotonesFiltroHtml('btn-admin-palets-buscar', null) +
+        lstBotonesFiltroHtml('btn-admin-palets-buscar', 'btn-admin-palets-limpiar') +
       '</div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
@@ -53,6 +53,16 @@ function renderAdminPaletsForzados() {
 
   document.getElementById('btn-admin-palets-refrescar').onclick = function () { cargarPaletsForzadosAdmin_(true); };
   document.getElementById('btn-admin-palets-buscar').onclick = function () { cargarPaletsForzadosAdmin_(); };
+  document.getElementById('btn-admin-palets-limpiar').onclick = function () {
+    ADMIN_PALETS_ESTADO.fechaIni = fechaHaceDiasJs_(30);
+    ADMIN_PALETS_ESTADO.fechaFin = hoyStr();
+    ADMIN_PALETS_ESTADO.datos = null;
+    ADMIN_PALETS_ESTADO.filtroTexto = '';
+    document.getElementById('admin-palets-desde').value = ADMIN_PALETS_ESTADO.fechaIni;
+    document.getElementById('admin-palets-hasta').value = ADMIN_PALETS_ESTADO.fechaFin;
+    document.getElementById('admin-palets-buscar').value = '';
+    mostrarPromptBusquedaPalets_();
+  };
 
   document.getElementById('admin-palets-desde').addEventListener('change', function (e) {
     if (!e.target.value) return;
@@ -87,7 +97,7 @@ function mostrarPromptBusquedaPalets_() {
   const cont = document.getElementById('admin-palets-resultado');
   if (!cont) return;
   cont.innerHTML = '<table>' + CABECERA_PALETS_FORZADOS_ + '<tbody>' +
-    lstFilaVaciaHtml(7, 'Elige el rango de fechas y pulsa el botón de buscar para consultar el registro.') + '</tbody></table>';
+    lstFilaVaciaHtml(7, 'Elige las fechas y pulsa «Buscar».') + '</tbody></table>';
   const totalEl = document.getElementById('admin-palets-total');
   if (totalEl) totalEl.innerHTML = '';
   lstAjustarAltura('admin-palets-resultado');

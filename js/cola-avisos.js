@@ -10,7 +10,7 @@
  * estado, filtro por fecha y reintento manual de los que hayan quedado
  * en error (tras 5 intentos automáticos fallidos).
  */
-let ADMIN_COLA_EMAILS_ESTADO = { datos: null, fecha: hoyStr(), refrescoAuto: null, filtroEstado: 'encola' };
+let ADMIN_COLA_EMAILS_ESTADO = { datos: null, fecha: hoyStr(), refrescoAuto: null, filtroEstado: 'encola', buscado: false };
 
 function renderAdminColaEmails() {
   const cont = document.getElementById('admin-contenido');
@@ -23,6 +23,7 @@ function renderAdminColaEmails() {
     '<div class="lst-pagina">' +
       '<div class="lst-filtros">' +
         '<label>Fecha (vacío = todas)<input type="date" id="cola-emails-fecha" value="' + escapeAttr(ADMIN_COLA_EMAILS_ESTADO.fecha) + '"></label>' +
+        lstBotonesFiltroHtml('btn-cola-emails-buscar', 'btn-cola-emails-limpiar') +
       '</div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
@@ -39,22 +40,35 @@ function renderAdminColaEmails() {
       '</div>' +
     '</div>';
 
-  document.getElementById('btn-cola-emails-refrescar').onclick = function () { cargarColaEmailsAdmin_(true); };
-  document.getElementById('cola-emails-fecha').addEventListener('change', function (e) {
-    ADMIN_COLA_EMAILS_ESTADO.fecha = e.target.value || '';
+  const st = ADMIN_COLA_EMAILS_ESTADO;
+  // Como en Gestor Flota: no se busca sola al entrar, hasta pulsar «Buscar».
+  // Una vez buscada, se refresca sola cada 10 s mientras esté abierta.
+  const buscarCola = function () {
+    st.fecha = document.getElementById('cola-emails-fecha').value || '';
+    st.buscado = true;
+    st.datos = null;
     cargarColaEmailsAdmin_();
-  });
+  };
+  document.getElementById('btn-cola-emails-buscar').onclick = buscarCola;
+  document.getElementById('btn-cola-emails-limpiar').onclick = function () {
+    st.fecha = hoyStr(); st.buscado = false; st.datos = null; st.filtroEstado = 'encola';
+    document.getElementById('cola-emails-fecha').value = st.fecha;
+    pintarColaEmails_();
+  };
+  document.getElementById('btn-cola-emails-refrescar').onclick = function () { if (st.buscado) cargarColaEmailsAdmin_(true); else buscarCola(); };
   document.getElementById('btn-cola-emails-reintentar-todos').onclick = function () { reintentarTodosErroresColaEmails_(); };
 
-  cargarColaEmailsAdmin_();
+  if (st.buscado) cargarColaEmailsAdmin_();
+  else pintarColaEmails_();
 
-  if (ADMIN_COLA_EMAILS_ESTADO.refrescoAuto) clearInterval(ADMIN_COLA_EMAILS_ESTADO.refrescoAuto);
-  ADMIN_COLA_EMAILS_ESTADO.refrescoAuto = setInterval(function () {
+  if (st.refrescoAuto) clearInterval(st.refrescoAuto);
+  st.refrescoAuto = setInterval(function () {
     if (ESTADO.vista !== 'administracion' || ESTADO_ADMIN.seccionActiva !== 'cola-emails') {
-      clearInterval(ADMIN_COLA_EMAILS_ESTADO.refrescoAuto);
-      ADMIN_COLA_EMAILS_ESTADO.refrescoAuto = null;
+      clearInterval(st.refrescoAuto);
+      st.refrescoAuto = null;
       return;
     }
+    if (!st.buscado) return; // hasta que no se busque, nada
     if (document.hidden) return; // ventana oculta: no gastar peticiones de balde
     if (typeof LST_MENU_ !== 'undefined' && LST_MENU_) return; // con el menú de una fila abierto, se espera
     cargarColaEmailsAdmin_();
@@ -104,6 +118,13 @@ const COLA_EMAILS_ETIQUETAS_FILTRO_SINGULAR_ = {
 function pintarColaEmails_() {
   const cont = document.getElementById('cola-emails-resultado');
   if (!cont) return;
+  if (!ADMIN_COLA_EMAILS_ESTADO.buscado) {
+    const c = document.getElementById('cola-emails-cuentas'); if (c) c.innerHTML = '';
+    const t = document.getElementById('cola-emails-total'); if (t) t.innerHTML = '';
+    cont.innerHTML = '<table><thead><tr><th class="lst-m"><span class="sr-only">Menú</span></th><th>Tienda</th><th>Email</th><th class="lst-num">Palets</th><th>Conteo</th><th>Fecha envío</th><th>Fecha llegada palets</th><th>Estado</th><th class="lst-num">Intentos</th></tr></thead><tbody>' +
+      lstFilaVaciaHtml(9, 'Elige la fecha y pulsa «Buscar».') + '</tbody></table>';
+    return;
+  }
   const datos = ADMIN_COLA_EMAILS_ESTADO.datos;
   const resumen = (datos && datos.resumen) || { pendiente: 0, enviando: 0, enviado: 0, error: 0 };
   const todasLasFilas = (datos && datos.filas) || [];

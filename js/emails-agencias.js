@@ -62,6 +62,11 @@ function renderConfigEmails() {
   // de cada agencia se editan desde el menú de su fila.
   cont.innerHTML =
     '<div class="lst-pagina">' +
+      // Como en Gestor Flota: no se busca sola, hasta pulsar «Buscar».
+      '<div class="lst-filtros">' +
+        '<label>Estado<select id="emails-config-estado"><option value="">Todas</option><option value="soloNueva">Nuevas (falta email)</option><option value="soloSinUso">Sin uso</option><option value="soloSinEmail">Sin email</option></select></label>' +
+        lstBotonesFiltroHtml('btn-emails-config-buscar', 'btn-emails-config-limpiar') +
+      '</div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Configuración agencias',
@@ -98,7 +103,25 @@ function renderConfigEmails() {
     }, 200);
   });
 
-  cargarAgrupacionesConfig_();
+  const st = EMAILS_CONFIG_ESTADO;
+  const selEstado = document.getElementById('emails-config-estado');
+  const leerEstado = function () {
+    st.soloNueva = false; st.soloSinUso = false; st.soloSinEmail = false;
+    if (selEstado.value) st[selEstado.value] = true;
+  };
+  const buscar = function () { leerEstado(); st.buscado = true; cargarAgrupacionesConfig_(); };
+  document.getElementById('btn-emails-config-buscar').onclick = buscar;
+  document.getElementById('btn-emails-config-limpiar').onclick = function () {
+    selEstado.value = ''; leerEstado(); st.buscado = false; st.filtroTexto = '';
+    const q = document.querySelector('#config-contenido .lst-q'); if (q) q.value = '';
+    pintarListaEmails_(); actualizarTotalEmailsConfig_();
+  };
+  const q = document.querySelector('#config-contenido .lst-q');
+  if (q) q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !st.buscado) buscar(); });
+
+  // Si ya se había buscado en esta sesión, se pone al día; si no, vacía.
+  if (st.buscado) cargarAgrupacionesConfig_();
+  else { pintarListaEmails_(); actualizarTotalEmailsConfig_(); }
   ajustarAlturaListaScrollable_('emails-config-lista');
   window.addEventListener('resize', ajustarAlturasListasConfig_debounced_);
 }
@@ -112,6 +135,9 @@ function actualizarTotalEmailsConfig_() {
   const elCuentas = document.getElementById('emails-config-cuentas');
   if (!elCuentas) return;
   const st = EMAILS_CONFIG_ESTADO;
+  const selE = document.getElementById('emails-config-estado');
+  if (selE) selE.value = st.soloNueva ? 'soloNueva' : st.soloSinUso ? 'soloSinUso' : st.soloSinEmail ? 'soloSinEmail' : '';
+  if (!st.buscado) { elCuentas.innerHTML = ''; return; }
 
   const sinUso = st.datos.filter(function (it) { return /^SIN USO/i.test(it.estado || ''); }).length;
   const nueva = st.datos.filter(function (it) { return /^NUEVA/i.test(it.estado || ''); }).length;
@@ -279,15 +305,22 @@ function obtenerAgrupacionesConfigFiltradas_() {
   });
 }
 
+const CAB_AGRUP_CONFIG_ = '<thead><tr><th class="lst-m"><span class="sr-only">Menú</span></th><th>Agrupación</th><th>Estado</th><th>Emails definitivo</th><th>Emails previsión</th><th>Facturación</th><th>Aparece en</th><th class="lst-num">Tiendas</th><th>Notas</th></tr></thead>';
+
 function pintarListaEmails_() {
   const listaEl = document.getElementById('emails-config-lista');
   if (!listaEl) return;
+  if (!EMAILS_CONFIG_ESTADO.buscado) {
+    const t = document.getElementById('emails-config-total'); if (t) t.innerHTML = '';
+    listaEl.innerHTML = '<table>' + CAB_AGRUP_CONFIG_ + '<tbody>' + lstFilaVaciaHtml(9, 'Elige los filtros y pulsa «Buscar».') + '</tbody></table>';
+    return;
+  }
 
   const items = obtenerAgrupacionesConfigFiltradas_();
   const totalEl = document.getElementById('emails-config-total');
   if (totalEl) totalEl.innerHTML = lstTotalHtml(items.length, 'agrupación', 'agrupaciones');
 
-  const cab = '<thead><tr><th class="lst-m"><span class="sr-only">Menú</span></th><th>Agrupación</th><th>Estado</th><th>Emails definitivo</th><th>Emails previsión</th><th>Facturación</th><th>Aparece en</th><th class="lst-num">Tiendas</th><th>Notas</th></tr></thead>';
+  const cab = CAB_AGRUP_CONFIG_;
   if (!items.length) {
     listaEl.innerHTML = '<table>' + cab + '<tbody>' + lstFilaVaciaHtml(9,
       EMAILS_CONFIG_ESTADO.soloSinUso ? 'Ninguna agrupación sin uso coincide con la búsqueda.'
