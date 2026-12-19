@@ -25,11 +25,11 @@ function renderAdminColaEmails() {
         '<label>Fecha (vacío = todas)<input type="date" id="cola-emails-fecha" value="' + escapeAttr(ADMIN_COLA_EMAILS_ESTADO.fecha) + '"></label>' +
         lstBotonesFiltroHtml('btn-cola-emails-buscar', 'btn-cola-emails-limpiar') +
       '</div>' +
+      '<div class="lst-pestanas" role="tablist" id="cola-emails-cuentas"></div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Cola de avisos a tiendas',
           info: 'Los avisos se envían solos, como mucho 30 por minuto, para no saturar el correo. Una vez buscada, la lista se refresca sola cada 10 segundos.',
-          cuentasId: 'cola-emails-cuentas',
           botones: [
             { id: 'btn-cola-emails-reintentar-todos', txt: 'Reintentar todos los errores' },
             { id: 'btn-cola-emails-refrescar', txt: 'Refrescar', title: 'Volver a consultar la cola ahora mismo' }
@@ -135,22 +135,18 @@ function pintarColaEmails_() {
       ? todasLasFilas.filter(function (f) { return f.estado === 'pendiente' || f.estado === 'enviando'; })
       : todasLasFilas.filter(function (f) { return f.estado === filtroEfectivo; }));
 
-  // Cuentas de la barra: al pulsarlas filtran (como antes los chips).
+  // Pestañas encima de la lista (como en Gestor Flota).
   const cuentasEl = document.getElementById('cola-emails-cuentas');
   if (cuentasEl) {
-    const cuenta = function (estado, n, texto, tipo, activo) {
-      return '<button type="button" class="lst-cuenta' + (activo ? ' activo' : '') + '" data-filtro-estado="' + estado + '">' +
-        '<span class="lst-p ' + tipo + '">' + n + ' ' + texto + '</span></button>';
-    };
-    cuentasEl.innerHTML =
-      cuenta('pendiente', resumen.pendiente, 'pendientes', 'aviso', filtroEfectivo === 'pendiente' || filtroEfectivo === 'encola') +
-      cuenta('enviando', resumen.enviando, 'enviándose', 'info', filtroEfectivo === 'enviando' || filtroEfectivo === 'encola') +
-      cuenta('enviado', resumen.enviado, 'enviados', 'ok', filtroEfectivo === 'enviado') +
-      cuenta('error', resumen.error, 'con error', 'mal', filtroEfectivo === 'error');
-    cuentasEl.querySelectorAll('[data-filtro-estado]').forEach(function (chip) {
-      chip.onclick = function () {
-        const estado = chip.getAttribute('data-filtro-estado');
-        ADMIN_COLA_EMAILS_ESTADO.filtroEstado = (ADMIN_COLA_EMAILS_ESTADO.filtroEstado === estado) ? null : estado;
+    cuentasEl.innerHTML = lstPestanasHtml([
+      { clave: 'encola', txt: 'En cola', n: resumen.pendiente + resumen.enviando, activo: filtroEfectivo === 'encola' || filtroEfectivo === 'pendiente' || filtroEfectivo === 'enviando' },
+      { clave: 'enviado', txt: 'Enviados', n: resumen.enviado, activo: filtroEfectivo === 'enviado' },
+      { clave: 'error', txt: 'Con error', n: resumen.error, activo: filtroEfectivo === 'error', rojo: true },
+      { clave: '', txt: 'Todos', n: todasLasFilas.length, activo: !filtroEfectivo }
+    ]);
+    cuentasEl.querySelectorAll('[data-pest]').forEach(function (b) {
+      b.onclick = function () {
+        ADMIN_COLA_EMAILS_ESTADO.filtroEstado = b.getAttribute('data-pest') || null;
         pintarColaEmails_();
       };
     });

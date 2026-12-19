@@ -67,13 +67,13 @@ function renderConfigEmails() {
         '<label>Estado<select id="emails-config-estado"><option value="">Todas</option><option value="soloNueva">Nuevas (falta email)</option><option value="soloSinUso">Sin uso</option><option value="soloSinEmail">Sin email</option></select></label>' +
         lstBotonesFiltroHtml('btn-emails-config-buscar', 'btn-emails-config-limpiar') +
       '</div>' +
+      '<div class="lst-pestanas" role="tablist" id="emails-config-cuentas"></div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Configuración agencias',
           info: 'Emails de la agencia de transporte de cada agrupación: unos para Enviar previsión y otros para Enviar definitivo (pueden ser los mismos), y los de Facturación para contabilidad.' +
             (tienePermiso('agencias') ? '' : ' Solo lectura: entra con la contraseña de administrador para poder editar o borrar.'),
           mas: tienePermiso('agencias') ? { id: 'btn-nueva-agrupacion-config', title: 'Nueva agencia (todavía sin ruta asignada)' } : null,
-          cuentasId: 'emails-config-cuentas',
           botones: [
             { id: 'btn-exportar-pdf-emails', txt: 'PDF', title: 'Exporta la lista visible (respeta el buscador y los filtros) a PDF' },
             { id: 'btn-exportar-excel-emails', txt: 'Excel', title: 'Exporta la lista visible (respeta el buscador y los filtros) a Excel (CSV)' },
@@ -147,21 +147,19 @@ function actualizarTotalEmailsConfig_() {
   if (nueva === 0) st.soloNueva = false;
   if (sinEmail === 0) st.soloSinEmail = false;
 
-  // Cuentas de la barra: al pulsarlas se ven solo esas (excluyentes entre sí).
-  const cuenta = function (clave, n, texto, tipo, activo, titulo) {
-    return '<button type="button" class="lst-cuenta' + (activo ? ' activo' : '') + '" data-cuenta="' + clave + '" title="' + titulo + '">' +
-      '<span class="lst-p ' + tipo + '">' + n + ' ' + texto + '</span></button>';
-  };
-  elCuentas.innerHTML =
-    cuenta('soloNueva', nueva, 'nueva' + (nueva === 1 ? '' : 's'), 'aviso', st.soloNueva, 'Mostrar solo las agrupaciones nuevas (falta email)') +
-    cuenta('soloSinUso', sinUso, 'sin uso', '', st.soloSinUso, 'Mostrar solo las agrupaciones sin uso') +
-    cuenta('soloSinEmail', sinEmail, 'sin email', 'mal', st.soloSinEmail, 'Mostrar solo las agrupaciones sin ningún email configurado');
-  elCuentas.querySelectorAll('[data-cuenta]').forEach(function (b) {
+  // Pestañas encima de la lista (como en Gestor Flota): al pulsarlas se ven solo esas.
+  const ninguna = !st.soloNueva && !st.soloSinUso && !st.soloSinEmail;
+  elCuentas.innerHTML = lstPestanasHtml([
+    { clave: '', txt: 'Todas', n: st.datos.length, activo: ninguna },
+    { clave: 'soloNueva', txt: 'Nuevas', n: nueva, activo: st.soloNueva, rojo: true },
+    { clave: 'soloSinUso', txt: 'Sin uso', n: sinUso, activo: st.soloSinUso },
+    { clave: 'soloSinEmail', txt: 'Sin email', n: sinEmail, activo: st.soloSinEmail, rojo: true }
+  ]);
+  elCuentas.querySelectorAll('[data-pest]').forEach(function (b) {
     b.onclick = function () {
-      const clave = b.getAttribute('data-cuenta');
-      const activar = !st[clave];
+      const clave = b.getAttribute('data-pest');
       st.soloSinUso = false; st.soloNueva = false; st.soloSinEmail = false;
-      st[clave] = activar;
+      if (clave) st[clave] = true;
       actualizarTotalEmailsConfig_();
       pintarListaEmails_();
       ajustarAlturaListaScrollable_('emails-config-lista');

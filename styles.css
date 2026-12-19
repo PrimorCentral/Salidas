@@ -6661,3 +6661,14 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 .lst-info:hover, .lst-info:focus-visible { border-color: #fff; color: #fff; outline: none; }
 .lst-filtros .lst-check { flex-direction: row; align-items: center; gap: 6px; align-self: center; margin-top: 16px; font-size: 12.5px; letter-spacing: 0; text-transform: none; cursor: pointer; }
 .lst-periodo { align-self: center; margin-top: 16px; font-size: 12.5px; font-weight: 700; color: #1f2430; }
+/* Pestañas encima de la lista (como «Por vehículo · Por chofer · Avisos» de Gestor Flota) */
+.lst-pestanas { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: -12px; padding: 0 2px; border-bottom: 2px solid #d5dbe4; flex-shrink: 0; }
+.lst-pestanas:empty { display: none; }
+.lst-pestanas [role="tab"] { display: inline-flex; align-items: center; gap: 7px; height: 32px; margin-bottom: -2px; padding: 0 16px; border: none; border-radius: 4px 4px 0 0; background: #3d4654; color: #dfe4ec; font: 700 13px var(--lst-fuente); cursor: pointer; }
+.lst-pestanas [role="tab"]:hover { background: #4b5566; color: #fff; }
+.lst-pestanas [role="tab"][aria-selected="true"] { background: #fff; color: #0E1726; box-shadow: inset 0 0 0 1px #d5dbe4; border-bottom: 2px solid #fff; }
+.lst-pestanas [role="tab"] em { min-width: 8px; padding: 0 6px; border-radius: 9px; background: rgba(255,255,255,.18); color: inherit; font-style: normal; font-size: 11.5px; text-align: center; }
+.lst-pestanas [role="tab"][aria-selected="true"] em { background: #e3e7ee; color: #3d4452; }
+.lst-pestanas [role="tab"] em.rojo { background: #d93636; color: #fff; }
+.lst-pestanas [role="tab"]:focus-visible { outline: 2px solid #1466d8; outline-offset: 1px; }
+.lst-pestanas + .lst-caja { border-top-left-radius: 0; }

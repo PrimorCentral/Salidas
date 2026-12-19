@@ -434,12 +434,12 @@ function renderConfigTiendas() {
         '<label>Estado<select id="tiendas-config-estado"><option value="">Todas</option><option value="soloNueva">Nuevas (falta email)</option><option value="soloSinUso">Sin uso</option><option value="soloSinEmail">Sin email</option></select></label>' +
         lstBotonesFiltroHtml('btn-tiendas-config-buscar', 'btn-tiendas-config-limpiar') +
       '</div>' +
+      '<div class="lst-pestanas" role="tablist" id="tiendas-config-cuentas"></div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
           titulo: 'Configuración tiendas',
           info: 'El nombre, el límite de palets y el tránsito vienen de GIDT y se actualizan solos: cámbialos allí (también las altas y bajas). Aquí se editan el email, las notas y los días de entrega.' +
             (tienePermiso('tiendas') ? '' : ' Solo lectura: entra con la contraseña de administrador para poder editar, borrar o enviar avisos.'),
-          cuentasId: 'tiendas-config-cuentas',
           botones: [
             { id: 'btn-exportar-pdf-tiendas', txt: 'PDF', title: 'Exporta la lista visible (respeta el buscador y los filtros) a PDF' },
             { id: 'btn-exportar-excel-tiendas', txt: 'Excel', title: 'Exporta la lista visible (respeta el buscador y los filtros) a Excel (CSV)' },
@@ -512,21 +512,19 @@ function actualizarTotalTiendasConfig_() {
   if (nueva === 0) st.soloNueva = false;
   if (sinEmail === 0) st.soloSinEmail = false;
 
-  // Cuentas de la barra: al pulsarlas se ven solo esas (excluyentes entre sí).
-  const cuenta = function (clave, n, texto, tipo, activo, titulo) {
-    return '<button type="button" class="lst-cuenta' + (activo ? ' activo' : '') + '" data-cuenta="' + clave + '" title="' + titulo + '">' +
-      '<span class="lst-p ' + tipo + '">' + n + ' ' + texto + '</span></button>';
-  };
-  elCuentas.innerHTML =
-    cuenta('soloNueva', nueva, 'nueva' + (nueva === 1 ? '' : 's'), 'aviso', st.soloNueva, 'Mostrar solo las tiendas nuevas (falta email)') +
-    cuenta('soloSinUso', sinUso, 'sin uso', '', st.soloSinUso, 'Mostrar solo las tiendas sin uso') +
-    cuenta('soloSinEmail', sinEmail, 'sin email', 'mal', st.soloSinEmail, 'Mostrar solo las tiendas sin ningún email configurado');
-  elCuentas.querySelectorAll('[data-cuenta]').forEach(function (b) {
+  // Pestañas encima de la lista (como en Gestor Flota): al pulsarlas se ven solo esas.
+  const ninguna = !st.soloNueva && !st.soloSinUso && !st.soloSinEmail;
+  elCuentas.innerHTML = lstPestanasHtml([
+    { clave: '', txt: 'Todas', n: st.datos.length, activo: ninguna },
+    { clave: 'soloNueva', txt: 'Nuevas', n: nueva, activo: st.soloNueva, rojo: true },
+    { clave: 'soloSinUso', txt: 'Sin uso', n: sinUso, activo: st.soloSinUso },
+    { clave: 'soloSinEmail', txt: 'Sin email', n: sinEmail, activo: st.soloSinEmail, rojo: true }
+  ]);
+  elCuentas.querySelectorAll('[data-pest]').forEach(function (b) {
     b.onclick = function () {
-      const clave = b.getAttribute('data-cuenta');
-      const activar = !st[clave];
+      const clave = b.getAttribute('data-pest');
       st.soloSinUso = false; st.soloNueva = false; st.soloSinEmail = false;
-      st[clave] = activar;
+      if (clave) st[clave] = true;
       actualizarTotalTiendasConfig_();
       pintarListaTiendas_();
       ajustarAlturaListaScrollable_('tiendas-config-lista');

@@ -51,6 +51,16 @@ function lstBarraHtml(op) {
   '</div>';
 }
 
+/** Pestañas encima de la lista (como «Por vehículo · Por chofer · Avisos» de
+ *  Gestor Flota). lista = [{ clave, txt, n, activo, rojo }]: «n» va en un
+ *  globito (rojo si «rojo» y hay alguno). */
+function lstPestanasHtml(lista) {
+  return lista.map(function (p) {
+    return '<button type="button" role="tab" data-pest="' + escapeAttr(p.clave) + '" aria-selected="' + (p.activo ? 'true' : 'false') + '">' +
+      escapeHtml(p.txt) + (p.n != null ? '<em' + (p.rojo && p.n > 0 ? ' class="rojo"' : '') + '>' + p.n + '</em>' : '') + '</button>';
+  }).join('');
+}
+
 /** «<b>12</b> usuarios» para el total de la barra. */
 function lstTotalHtml(n, singular, plural) {
   return '<b>' + n + '</b> ' + (n === 1 ? singular : plural);
