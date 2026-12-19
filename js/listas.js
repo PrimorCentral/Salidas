@@ -44,7 +44,8 @@ function lstBarraHtml(op) {
     (op.botones || []).map(function (b) {
       return '<button type="button" class="lst-acc" id="' + b.id + '"' + (b.title ? ' title="' + escapeAttr(b.title) + '"' : '') + '>' + escapeHtml(b.txt) + '</button>';
     }).join('') +
-    (op.buscador ? '<input type="text" class="lst-q" id="' + op.buscador.id + '" placeholder="' + escapeAttr(op.buscador.placeholder || 'Buscar…') + '" value="' + escapeAttr(op.buscador.valor || '') + '" autocomplete="off">' : '') +
+    // type="search", igual que en Gestor Flota: el navegador pone la ✕ para borrar.
+    (op.buscador ? '<input type="search" class="lst-q" id="' + op.buscador.id + '" placeholder="' + escapeAttr(op.buscador.placeholder || 'Buscar…') + '" value="' + escapeAttr(op.buscador.valor || '') + '" aria-label="Buscar en la lista" autocomplete="off">' : '') +
     (op.totalId ? '<span class="lst-total" id="' + op.totalId + '"></span>' : '') +
   '</div>';
 }
@@ -203,3 +204,4 @@ function lstFichaGuardando(boton, si) {
   boton.innerHTML = lstFichaIcono_(si ? 'espera' : 'guardar');
   boton.title = si ? 'Guardando…' : 'Guardar';
 }
+
