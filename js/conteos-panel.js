@@ -964,6 +964,9 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     // los TOTAL ya ajustados, para que el chip diga lo que de verdad se
     // carga en esa ruta (y su color: rojo solo si la carga ajustada se pasa).
     attachValidacionGrupos(vistaAjustadaWrap);
+    // Tiendas de otra agrupación que van en este camión.
+    const panelVista = vistaAjustadaWrap.closest('.seccion-panel');
+    if (panelVista) pintarFilasOtraAgrupacion_(panelVista, vistaAjustadaWrap);
   }
 
   // Candado: el administrador o quien tenga «Ajustar carga» desbloquea (con
@@ -1113,6 +1116,8 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
       revisar: revisar,
       limites: limites,
       naves: info ? navesDeLista_(info.lista) : null,
+      // Tiendas de otra agrupación que van en este camión.
+      otras: otrasAgrupacionDia_(fecha).filter(function (o) { return o.destino === seccion.nombre; }),
       soloLectura: !puede && !(c && c.origen === 'definitivo') && seccion.estado !== 'enviado',
       onEditar: onEditar,
       onMatriculas: onMatriculas
@@ -2988,13 +2993,17 @@ function pintarPastillasOtraAgrupacion_() {
     const salen = lista.filter(function (o) { return o.origen === nombre; });
     const suma = function (l) { return l.reduce(function (t, o) { return t + (Number(o.palets) || 0); }, 0); };
     if (entran.length) {
+      const valEl = panel.querySelector('.total-palets-valor');
+      const propios = valEl ? (parseFloat(valEl.textContent) || 0) : 0;
       cont.insertAdjacentHTML('beforeend', '<button type="button" class="badge-otra-agr entra" data-oa-tipo="entra" data-oa-clave="entra|' + escapeHtml(nombre) + '" ' +
-        'title="Palets de otra agrupación que van en este camión (no se suman a los palets de esta agrupación)">+' + suma(entran) + ' otra agrupación</button>');
+        'title="Palets de otra agrupación que van en este camión (no se suman a los palets de esta agrupación)">+' + suma(entran) + ' otra agrupación' +
+        '<span class="otra-agr-camion">= ' + (propios + suma(entran)) + ' en el camión</span></button>');
     }
     if (salen.length) {
       cont.insertAdjacentHTML('beforeend', '<button type="button" class="badge-otra-agr sale" data-oa-tipo="sale" data-oa-clave="sale|' + escapeHtml(nombre) + '" ' +
         'title="Palets de esta agrupación que salen por otra">−' + suma(salen) + ' a otra agrupación</button>');
     }
+    pintarFilasOtraAgrupacion_(panel);
     cont.querySelectorAll('.badge-otra-agr').forEach(function (b) {
       b.onclick = function (e) {
         e.stopPropagation();
@@ -3058,3 +3067,76 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarPopOtraAgrupacion_(); });
 window.addEventListener('scroll', function () { cerrarPopOtraAgrupacion_(); }, true);
+
+
+/** Filas de solo lectura, al final de la tabla del conteo (la real y la de
+ *  «Carga ajustada»), con las tiendas de otra agrupación que van en este
+ *  camión: sus palets de cada nave y su total. No tienen casillas, así que
+ *  no se guardan ni cuentan en los palets de esta agrupación. Si la
+ *  agrupación tiene un solo grupo de palets (un camión), suman en su chip
+ *  («GRUPO 1 — 27 + 6 = 33/33»). Al pulsar una fila se va a la agrupación
+ *  de origen, que es donde se cambian. */
+function pintarFilasOtraAgrupacion_(panel, raiz) {
+  if (!panel) return;
+  const d = ESTADO.datosDiaActual;
+  const nombre = panel.getAttribute('data-seccion-key');
+  const entran = (d && Array.isArray(d.otrasAgrupacion) ? d.otrasAgrupacion : []).filter(function (o) { return o.destino === nombre; });
+  const totalOtra = entran.reduce(function (t, o) { return t + (Number(o.palets) || 0); }, 0);
+  (raiz || panel).querySelectorAll('table.conteo').forEach(function (tabla) {
+    // Van en un <tfoot> aparte para que nada de lo que recorre las filas
+    // de tiendas (tbody tr: guardar, totales, PDF...) las tenga en cuenta.
+    tabla.querySelectorAll('tfoot.tfoot-otra-agr').forEach(function (t) { t.remove(); });
+    const tbody = tabla.querySelector('tbody');
+    if (!tbody) return;
+    // Un solo grupo de palets: los de otra agrupación suman en su chip.
+    const cabeceras = tbody.querySelectorAll('tr.fila-grupo-header[data-nota-grupo-header]');
+    cabeceras.forEach(function (h) {
+      const antes = h.getAttribute('data-otra-agr');
+      if (cabeceras.length === 1 && totalOtra) h.setAttribute('data-otra-agr', totalOtra); else h.removeAttribute('data-otra-agr');
+      if (antes !== h.getAttribute('data-otra-agr') && h._recalcGrupo) h._recalcGrupo();
+    });
+    if (!entran.length) return;
+    // Columnas: las mismas que una fila normal de tienda.
+    const ref = Array.prototype.find.call(tbody.querySelectorAll('tr[data-nombre]'), function (tr) {
+      return !tr.classList.contains('fila-cerrada') && !tr.classList.contains('fila-sale-excepcion');
+    });
+    if (!ref) return;
+    const celdas = Array.prototype.map.call(ref.children, function (td) {
+      const inp = td.querySelector('input[data-campo]');
+      return inp ? inp.getAttribute('data-campo') : (td.classList.contains('nombre') ? 'nombre' : '');
+    });
+    const grupos = {};
+    const orden = [];
+    entran.forEach(function (o) {
+      if (!grupos[o.origen]) { grupos[o.origen] = []; orden.push(o.origen); }
+      grupos[o.origen].push(o);
+    });
+    let html = '';
+    orden.forEach(function (origen) {
+      const g = grupos[origen];
+      const sub = g.reduce(function (t, o) { return t + (Number(o.palets) || 0); }, 0);
+      const por = g[0] && g[0].por ? ' · puesto por ' + nombreLegible_(g[0].por) + (g[0].hora ? ' a las ' + g[0].hora : '') : '';
+      html += '<tr class="fila-otra-agr-cab"><td colspan="' + celdas.length + '"><div class="otra-agr-cab">' +
+        '<span class="flecha">↪</span><span class="t">DE ' + escapeHtml(parsearNombreAgrupacion(origen).titulo) + '</span>' +
+        '<span class="por">Van en este camión' + escapeHtml(por) + '</span>' +
+        '<span class="chip">' + sub + (sub === 1 ? ' palet' : ' palets') + '</span></div></td></tr>';
+      g.forEach(function (o, i) {
+        const n = o.naves || {};
+        html += '<tr class="fila-otra-agr' + (i === g.length - 1 ? ' ultima' : '') + '" data-ir-origen="' + escapeHtml(origen) + '" title="Se cambia desde ' + escapeHtml(parsearNombreAgrupacion(origen).titulo) + '">' +
+          celdas.map(function (c) {
+            if (c === 'nombre') return '<td class="nombre"><div class="otra-agr-nombre">' + escapeHtml(o.tienda) + '</div><div class="otra-agr-sub">Otra agrupación</div></td>';
+            if (c === 'c60' || c === 'pta' || c === 'cart') {
+              const v = Number(n[c]) || 0;
+              return '<td><span class="otra-agr-celda' + (v ? '' : ' cero') + '">' + (v || '') + '</span></td>';
+            }
+            if (c === 'total') return '<td><span class="otra-agr-celda total">' + (Number(o.palets) || 0) + '</span></td>';
+            return '<td></td>';
+          }).join('') + '</tr>';
+      });
+    });
+    tabla.insertAdjacentHTML('beforeend', '<tfoot class="tfoot-otra-agr">' + html + '</tfoot>');
+    tabla.querySelectorAll('tfoot.tfoot-otra-agr tr.fila-otra-agr[data-ir-origen]').forEach(function (tr) {
+      tr.onclick = function () { irASeccion(tr.getAttribute('data-ir-origen')); };
+    });
+  });
+}

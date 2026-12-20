@@ -674,10 +674,12 @@ function estadoCargaHtml_(carga) {
     '</div>';
 }
 
-function statsCargaHtml_(totContados, totCargar, totSobra, totOtra) {
+function statsCargaHtml_(totContados, totCargar, totSobra, totOtra, totEntra) {
+  // totEntra: palets de otra agrupación que van en este camión (ya sumados en totCargar).
   return '<div class="modal-envio-stats">' +
     '<div class="modal-envio-stat"><span class="lbl">Contados</span><span class="val">' + totContados + '</span></div>' +
-    '<div class="modal-envio-stat completo"><span class="lbl">A cargar</span><span class="val">' + totCargar + '</span></div>' +
+    '<div class="modal-envio-stat completo"><span class="lbl">A cargar</span><span class="val">' + totCargar + '</span>' +
+      (totEntra > 0 ? '<span class="desglose-otra-agr">' + (totCargar - totEntra) + ' + ' + totEntra + ' de otra agrupación</span>' : '') + '</div>' +
     '<div class="modal-envio-stat' + (totSobra ? ' acento' : '') + '"><span class="lbl">Quedan en nave</span><span class="val">' + totSobra + '</span></div>' +
     // Palets que salen por otra agrupación (opción «↪ Otra agrupación»).
     (totOtra > 0 ? '<div class="modal-envio-stat otra-agr"><span class="lbl">Por otra agrupación</span><span class="val">' + totOtra + '</span></div>' : '') +
@@ -689,8 +691,14 @@ function statsCargaHtml_(totContados, totCargar, totSobra, totOtra) {
  *  quitados: {c60, pta, cart} }; lo quitado al ajustar sale en rojo. Si
  *  naves.cambiado, no se puede saber y se dice. Los palets que no son de
  *  ninguna nave (C.EXPRESS) salen aparte, para que la suma cuadre. */
-function navesCargaHtml_(naves, totCargar) {
+function navesCargaHtml_(naves, totCargar, otras) {
   if (!naves) return '';
+  // Palets de otra agrupación que van en este camión: se suman a su nave.
+  const entra = { c60: 0, pta: 0, cart: 0 };
+  (otras || []).forEach(function (o) { ['c60', 'pta', 'cart'].forEach(function (k) { entra[k] += Number((o.naves || {})[k]) || 0; }); });
+  if (!naves.cambiado && otras && otras.length) {
+    naves = { cargar: { c60: naves.cargar.c60 + entra.c60, pta: naves.cargar.pta + entra.pta, cart: naves.cargar.cart + entra.cart }, quitados: naves.quitados };
+  }
   const titulo = '<div class="carga-naves-titulo">Palets a cargar por nave</div>';
   if (naves.cambiado) {
     return '<div class="carga-naves">' + titulo + '<div class="carga-naves-nota">El conteo ha cambiado después del envío: no se puede separar por nave.</div></div>';
@@ -701,7 +709,8 @@ function navesCargaHtml_(naves, totCargar) {
     const q = Number((naves.quitados || {})[campo]) || 0;
     return '<div class="carga-nave ' + clase + '"><span class="lbl">' + etiqueta + '</span>' +
       '<span class="val">' + n + ' <small>' + (n === 1 ? 'palet' : 'palets') + '</small></span>' +
-      (q ? '<span class="quitados" title="Contados: ' + (n + q) + '">\u2212' + q + ' al ajustar</span>' : '') + '</div>';
+      (q ? '<span class="quitados" title="Contados: ' + (n + q) + '">\u2212' + q + ' al ajustar</span>' : '') +
+      (entra[campo] ? '<span class="entra-otra-agr">+' + entra[campo] + ' otra agr.</span>' : '') + '</div>';
   };
   return '<div class="carga-naves">' + titulo + '<div class="carga-naves-fila">' +
     una('c60', 'gaite', 'Nave 60') + una('pta', 'pta', 'PTA') + una('cart', 'cartama', 'Cartama') +
@@ -854,7 +863,7 @@ function etiquetaParte_(parte) {
  *   trae "camion"/"reparto" se usan; si no, se buscan en los camiones.
  * Devuelve { html, filas (para imprimir), totContados, totCargar, totSobra, camiones }.
  */
-function tablaCargaFija_(lista, revisar, marcarAjustadas, camiones, limites) {
+function tablaCargaFija_(lista, revisar, marcarAjustadas, camiones, limites, otras) {
   revisar = revisar || {};
   // limites (opcional): { 'NOMBRE TIENDA': límite de palets }. Si viene, sale
   // la columna «Límite» y la suma de límites de las tiendas abiertas.
@@ -882,11 +891,22 @@ function tablaCargaFija_(lista, revisar, marcarAjustadas, camiones, limites) {
       cambio: cambio, ajustada: marcarAjustadas && cargar !== contados && !cambio
     };
   });
+  // Tiendas de otra agrupación que van en este camión (no cuentan para el
+  // límite de la ruta). Con un solo camión van en él; con más, sin asignar.
+  const totPropios = totCargar;
+  let totEntra = 0;
+  (otras || []).forEach(function (o) {
+    const p = Number(o.palets) || 0;
+    totEntra += p; totCargar += p;
+    filas.push({ tienda: o.tienda, cargar: p, sobra: 0, camion: camiones.length === 1 ? 0 : -1, reparto: null, limite: null,
+      otraAgr: parsearNombreAgrupacion(o.origen).titulo });
+  });
   function filaHtml(f, cargar, sobra, parte) {
     if (f.cerrada) return '<tr class="cerrada"><td class="tienda">' + escapeHtml(f.tienda) + '</td><td class="num" colspan="' + (conLimite ? 3 : 2) + '">CERRADA</td></tr>';
     if (cargar === undefined) { cargar = f.cargar; sobra = f.sobra; }
-    return '<tr class="' + (f.cambio ? 'revisar' : (f.ajustada ? 'ajustada' : '')) + '"><td class="tienda">' + escapeHtml(quitarMarcaRepetida(f.tienda)) + iconoTiendaRepetidaHtml(f.tienda) +
-        etiquetaParte_(parte) + (f.cambio ? etiquetaCambioConteo_(f.cambio) : '') + '</td>' +
+    return '<tr class="' + (f.otraAgr ? 'otra-agr' : (f.cambio ? 'revisar' : (f.ajustada ? 'ajustada' : ''))) + '"><td class="tienda">' + escapeHtml(quitarMarcaRepetida(f.tienda)) + iconoTiendaRepetidaHtml(f.tienda) +
+        etiquetaParte_(parte) + (f.cambio ? etiquetaCambioConteo_(f.cambio) : '') +
+        (f.otraAgr ? '<span class="etq-otra-agr" title="Viene de ' + escapeHtml(f.otraAgr) + '">↪ De ' + escapeHtml(f.otraAgr) + '</span>' : '') + '</td>' +
       '<td class="num cargar' + (f.cambio ? ' revisar' : '') + '">' + cargar + '</td>' +
       '<td class="num sobra' + (sobra ? '' : ' cero') + '">' + (sobra || '—') + '</td>' +
       (conLimite ? '<td class="num limite' + (f.limite === null ? ' cero' : '') + '">' + (parte ? '' : (f.limite === null ? '—' : f.limite)) + '</td>' : '') + '</tr>';
@@ -914,6 +934,7 @@ function tablaCargaFija_(lista, revisar, marcarAjustadas, camiones, limites) {
     return g ? g.cargar : 0;
   });
   return { html: html, filas: filas, totContados: totContados, totCargar: totCargar, totSobra: totSobra, camiones: camiones, paletsCamion: paletsCamion,
+    totPropios: totPropios, totEntra: totEntra,
     conLimite: conLimite, totLimite: totLimite, tiendasSinLimite: tiendasSinLimite };
 }
 
@@ -921,15 +942,17 @@ function tablaCargaFija_(lista, revisar, marcarAjustadas, camiones, limites) {
  *  las tiendas abiertas, para prever lo que podría entrar en la ruta. */
 function maximoRutaHtml_(tabla) {
   if (!tabla.conLimite) return '';
-  const margen = tabla.totLimite - tabla.totCargar;
-  const pct = tabla.totLimite > 0 ? Math.min(100, Math.round(tabla.totCargar * 100 / tabla.totLimite)) : 0;
+  const propios = tabla.totPropios !== undefined ? tabla.totPropios : tabla.totCargar;
+  const margen = tabla.totLimite - propios;
+  const pct = tabla.totLimite > 0 ? Math.min(100, Math.round(propios * 100 / tabla.totLimite)) : 0;
   return '<div class="modal-maximo-ruta">' +
     '<div class="fila"><span class="lbl">Máximo de ruta por límite de tiendas</span>' +
       '<span class="val">' + tabla.totLimite + ' <small>palets</small></span></div>' +
     '<div class="modal-envio-barra"><div class="modal-envio-barra-fill" style="width:' + pct + '%"></div></div>' +
-    '<div class="nota">' + tabla.totCargar + ' a cargar · ' +
+    '<div class="nota">' + propios + ' a cargar · ' +
       (margen >= 0 ? 'caben ' + margen + ' más hasta el límite' : '<b>' + (-margen) + ' por encima del límite</b>') +
-      (tabla.tiendasSinLimite ? ' · ' + tabla.tiendasSinLimite + ' tienda(s) sin límite' : '') + '</div>' +
+      (tabla.tiendasSinLimite ? ' · ' + tabla.tiendasSinLimite + ' tienda(s) sin límite' : '') +
+      (tabla.totEntra ? '<div class="nota-otra-agr">+' + tabla.totEntra + ' de otra agrupación (no cuentan aquí)</div>' : '') + '</div>' +
   '</div>';
 }
 
@@ -1004,15 +1027,15 @@ function mostrarModalListaCarga(info, titulo, fechaTexto, extra) {
     cuerpo = estadoCargaHtml_({ origen: tipo, hora: info.hora, por: info.enviadoPor }) +
       '<p class="modal-envio-nota">Este envío se hizo antes de que la app guardase la lista de carga, así que no hay lista para él. Aparecerá en los próximos envíos.</p>';
   } else {
-    tabla = tablaCargaFija_(lista, revisar, tipo === 'ajuste', info.camiones, extra.limites || null);
+    tabla = tablaCargaFija_(lista, revisar, tipo === 'ajuste', info.camiones, extra.limites || null, extra.otras || null);
     // tipo 'contado': aún no hay carga guardada, no hay hora ni autor.
     cuerpo = estadoCargaHtml_({ origen: tipo, hora: info.hora, por: info.enviadoPor }) +
       (hayRevisar
         ? '<div class="modal-envio-aviso modal-envio-alerta"><div class="modal-envio-aviso-titulo">' + ICONO_AVISO_16_ +
             '<span>El conteo ha cambiado después de fijar la carga. Un responsable con permiso «Ajustar carga» tiene que verificarla.</span></div></div>'
         : '') +
-      statsCargaHtml_(tabla.totContados, tabla.totCargar, tabla.totSobra) +
-      navesCargaHtml_(extra.naves, tabla.totCargar) +
+      statsCargaHtml_(tabla.totContados, tabla.totCargar, tabla.totSobra, 0, tabla.totEntra) +
+      navesCargaHtml_(extra.naves, tabla.totCargar, extra.otras || null) +
       maximoRutaHtml_(tabla) +
       // Camiones con su matrícula a la izquierda; si no hay, se avisa.
       (tabla.camiones.length === 0
@@ -2197,6 +2220,7 @@ function imprimirListaCarga_(titulo, fechaTexto, tipoTexto, filas, totCargar, to
     if (f.cerrada) return '<tr><td style="' + celda + '">' + escapeHtml(f.tienda) + '</td><td class="n" colspan="2" style="' + celda + 'font-weight:bold;">CERRADA</td></tr>';
     if (cargar === undefined) { cargar = f.cargar; sobra = f.sobra; }
     return '<tr><td style="' + celda + '">' + escapeHtml(f.tienda) +
+        (f.otraAgr ? ' <span style="font-size:12px;color:#555;">(de ' + escapeHtml(f.otraAgr) + ')</span>' : '') +
         (parte ? ' <span style="font-size:13px;color:#555;">(' + parte.n + ' de ' + parte.de + ')</span>' : '') + '</td>' +
       '<td class="n" style="' + celda + 'font-weight:bold;">' + cargar + '</td><td class="n" style="' + celda + '">' + (sobra || '') + '</td></tr>';
   }
@@ -2247,7 +2271,7 @@ function textoListaCargaWhatsApp_(titulo, fechaTexto, tipoTexto, filas, totCarga
   function linea(f, cargar, sobra, parte) {
     if (f.cerrada) return f.tienda + ': CERRADA';
     if (cargar === undefined) { cargar = f.cargar; sobra = f.sobra; }
-    return f.tienda + (parte ? ' (' + parte.n + ' de ' + parte.de + ')' : '') + ': *' + cargar + '*' +
+    return f.tienda + (f.otraAgr ? ' (de ' + f.otraAgr + ')' : '') + (parte ? ' (' + parte.n + ' de ' + parte.de + ')' : '') + ': *' + cargar + '*' +
       (sobra ? ' (' + (sobra === 1 ? 'sobra 1' : 'sobran ' + sobra) + ')' : '');
   }
   const agr = agruparFilasPorCamion_(filas, camiones);

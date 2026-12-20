@@ -6672,3 +6672,47 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 .lst-pestanas [role="tab"] em.rojo { background: #d93636; color: #fff; }
 .lst-pestanas [role="tab"]:focus-visible { outline: 2px solid #1466d8; outline-offset: 1px; }
 .lst-pestanas + .lst-caja { border-top-left-radius: 0; }
+
+/* Tiendas de otra agrupación al final del conteo del destino (solo lectura). */
+table.conteo tfoot tr.fila-otra-agr-cab td {
+  border-top: 3px solid #6366f1; border-bottom-color: transparent; padding: 7px 10px 6px 16px;
+  position: relative; background: #eef0ff;
+}
+table.conteo tfoot tr.fila-otra-agr-cab td::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #6366f1;
+}
+.otra-agr-cab { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: #3730a3; }
+.otra-agr-cab .flecha { font-size: 14px; line-height: 1; }
+.otra-agr-cab .t { color: var(--ink); }
+.otra-agr-cab .por { font-weight: 600; color: #6366a8; }
+.otra-agr-cab .chip { margin-left: auto; background: #e0e7ff; color: #3730a3; padding: 3px 9px; border-radius: 10px; white-space: nowrap; }
+table.conteo tfoot tr.fila-otra-agr { cursor: pointer; }
+table.conteo tfoot tr.fila-otra-agr td { background: #f7f8ff; position: relative; }
+table.conteo tfoot tr.fila-otra-agr td.nombre { padding-left: 16px; }
+table.conteo tfoot tr.fila-otra-agr td.nombre::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #6366f1;
+}
+table.conteo tfoot tr.fila-otra-agr.ultima td { border-bottom: 3px solid #6366f1; }
+table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
+.otra-agr-nombre { font-weight: 700; color: #312e81; }
+.otra-agr-sub { font-size: 10.5px; font-weight: 700; color: #6366f1; text-transform: uppercase; letter-spacing: .03em; margin-top: 1px; }
+.otra-agr-celda {
+  display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 30px; border-radius: 7px;
+  border: 1px dashed #a5b4fc; background: #fff; color: #3730a3; font-weight: 700; font-size: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.otra-agr-celda.cero { border-color: #dfe3f5; color: transparent; }
+.otra-agr-celda.total { width: 58px; height: 34px; border-style: solid; background: #e0e7ff; }
+.badge-otra-agr .otra-agr-camion { font-weight: 700; opacity: .85; padding-left: 6px; margin-left: 2px; border-left: 1px solid #a5b4fc; }
+.badge-otra-agr.abierto .otra-agr-camion { border-left-color: rgba(255,255,255,.5); }
+/* Lista de carga: tiendas de otra agrupación que van en este camión. */
+.modal-lista-tabla tr.otra-agr td { background: #f5f6ff; }
+.modal-lista-tabla tr.otra-agr td.tienda { color: #312e81; }
+.modal-lista-tabla tr.otra-agr td.cargar { color: #3730a3; }
+.etq-otra-agr {
+  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px; vertical-align: 1px;
+  background: #e0e7ff; color: #3730a3; font-size: 10.5px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase;
+}
+.modal-envio-stat .desglose-otra-agr { font-size: 11px; font-weight: 700; color: #4338ca; }
+.carga-nave .entra-otra-agr { font-size: 11px; font-weight: 700; color: #4338ca; white-space: nowrap; }
+.modal-maximo-ruta .nota-otra-agr { margin-top: 3px; color: #4338ca; font-weight: 700; }

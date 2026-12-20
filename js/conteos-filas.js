@@ -503,7 +503,12 @@ function attachValidacionGrupos(tableWrap) {
         if (esTotal) {
           chip.textContent = suma + ' ' + (suma === 1 ? 'palet' : 'palets');
         } else if (limite) {
-          chip.textContent = base + ' — ' + suma + '/' + limite;
+          // Palets de otra agrupación que van en este camión (ver
+          // pintarFilasOtraAgrupacion_): cuentan para el límite del grupo.
+          const otra = headerRow ? (Number(headerRow.getAttribute('data-otra-agr')) || 0) : 0;
+          const propios = suma;
+          suma += otra;
+          chip.textContent = base + ' — ' + (otra ? propios + ' + ' + otra + ' = ' : '') + suma + '/' + limite;
           if (suma > limite) { chip.classList.add('nota-grupo-alerta'); if (headerRow) headerRow.classList.add('fila-grupo-header-alerta'); }
           else if (suma === limite) { chip.classList.add('nota-grupo-aviso'); if (headerRow) headerRow.classList.add('fila-grupo-header-aviso'); }
         } else {
@@ -512,6 +517,8 @@ function attachValidacionGrupos(tableWrap) {
       }
     }
 
+    // Para volver a calcular el chip desde fuera (palets de otra agrupación).
+    if (headerRow) headerRow._recalcGrupo = recalcGrupo;
     filas.forEach(function (tr) {
       tr.querySelectorAll('input.celda:not(.celda-total):not(.celda-total-visual)').forEach(function (input) {
         input.addEventListener('input', recalcGrupo);
