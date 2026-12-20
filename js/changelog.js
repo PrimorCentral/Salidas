@@ -8,6 +8,23 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.35',
+    fecha: '2026-12-20',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Conteos: en la agrupación que recibe palets de otra, sus tiendas salen al final de la tabla en un bloque morado «↪ DE …» con quién lo puso y a qué hora, con sus palets de cada nave y su total. No se pueden cambiar aquí: al pulsar la fila se va a la agrupación de donde vienen' },
+      { tipo: 'nuevo',      texto: 'Conteos: si la agrupación tiene un solo grupo de palets, los de otra agrupación suman en su recuadro, por ejemplo «GRUPO 1 — 27 + 6 = 33/33», con su aviso si se llena o se pasa' },
+      { tipo: 'mejora',     texto: 'Conteos: la pastilla «+6 otra agrupación» enseña también el total del camión, por ejemplo «= 33 en el camión»' },
+      { tipo: 'nuevo',      texto: 'Lista de carga (camioncito): las tiendas de otra agrupación salen en la tabla con la etiqueta «↪ De …» y se suman a lo que se carga. «A cargar» enseña el desglose (27 + 6 de otra agrupación) y cada nave sus palets de más. El «Máximo de ruta» sigue contando solo las tiendas propias' },
+      { tipo: 'mejora',     texto: 'Lista de carga: al imprimir y al compartir por WhatsApp también salen las tiendas de otra agrupación, con «(de …)» al lado' },
+      { tipo: 'mejora',     texto: 'Ajustar carga: los palets contados salen separados por nave (60, PTA y CART.) y su total, con el sobrestock de cada nave al lado («S2»). Al bajar lo que se carga, sale en rojo «−N» en la nave de donde se quitan' },
+      { tipo: 'mejora',     texto: 'Ajustar carga: los grupos de palets salen con su límite, lo que se carga y si hay que quitar, está justo o caben más. Arriba se avisa de las tiendas y los grupos que se pasan (avisa, pero deja guardar)' },
+      { tipo: 'mejora',     texto: 'Ajustar carga: recuadro «Palets a cargar por nave» que se actualiza al cambiar la carga, y fila TOTAL fija abajo. La ventana se ajusta para que quepa sin desplazarse, también en portátiles' },
+      { tipo: 'mejora',     texto: 'Usuarios, Registro de actividad, Palets forzados, Cola de avisos, Configuración tiendas y Configuración agencias: las listas tienen el mismo estilo que en Gestor Flota. No buscan solas: se eligen los filtros y se pulsa «Buscar» («Limpiar» los quita)' },
+      { tipo: 'mejora',     texto: 'Configuración tiendas y agencias: pasan a tabla, y cada una se edita en una ventana desde el menú de su fila, con los botones arriba (cancelar, guardar y cerrar)' },
+      { tipo: 'mejora',     texto: 'Menú de arriba: con el ratón, los desplegables (Almacén, Diseño, Administración) se abren solos al pasar por encima. En el móvil y con el teclado se siguen abriendo al pulsar' }
+    ]
+  },
+  {
     version: '2.1.34',
     fecha: '2026-12-18',
     cambios: [
