@@ -62,11 +62,8 @@ function renderConfigEmails() {
   // de cada agencia se editan desde el menú de su fila.
   cont.innerHTML =
     '<div class="lst-pagina">' +
-      // Como en Gestor Flota: no se busca sola, hasta pulsar «Buscar».
-      '<div class="lst-filtros">' +
-        '<label>Estado<select id="emails-config-estado"><option value="">Todas</option><option value="soloNueva">Nuevas (falta email)</option><option value="soloSinUso">Sin uso</option><option value="soloSinEmail">Sin email</option></select></label>' +
-        lstBotonesFiltroHtml('btn-emails-config-buscar', 'btn-emails-config-limpiar') +
-      '</div>' +
+      // Sin caja de filtros: las pestañas son el filtro. No se busca sola,
+      // hasta pulsar una pestaña o la lupa, o escribir en el buscador.
       '<div class="lst-pestanas" role="tablist" id="emails-config-cuentas"></div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
@@ -79,7 +76,7 @@ function renderConfigEmails() {
             { id: 'btn-exportar-excel-emails', txt: 'Excel', title: 'Exporta la lista visible (respeta el buscador y los filtros) a Excel (CSV)' },
             { id: 'btn-sincronizar-agrupaciones', txt: 'Sincronizar agrupaciones', title: 'Vuelve a recorrer todas las hojas de día y añade las agrupaciones nuevas / marca las que ya no se usan' }
           ],
-          buscador: { id: 'emails-config-buscar', placeholder: 'Buscar agrupación o email…' },
+          buscador: { id: 'emails-config-buscar', placeholder: 'Buscar agrupación o email…', idBoton: 'btn-emails-config-buscar' },
           totalId: 'emails-config-total'
         }) +
         '<div class="lst-tabla" id="emails-config-lista"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
@@ -97,26 +94,23 @@ function renderConfigEmails() {
     clearTimeout(temporizadorBusquedaEmails);
     const valor = e.target.value;
     temporizadorBusquedaEmails = setTimeout(function () {
-      EMAILS_CONFIG_ESTADO.filtroTexto = valor.trim().toLowerCase();
+      const st = EMAILS_CONFIG_ESTADO;
+      st.filtroTexto = valor.trim().toLowerCase();
+      if (!st.buscado && st.filtroTexto) { st.buscado = true; cargarAgrupacionesConfig_(); return; }
       pintarListaEmails_();
     }, 200);
   });
 
   const st = EMAILS_CONFIG_ESTADO;
-  const selEstado = document.getElementById('emails-config-estado');
-  const leerEstado = function () {
-    st.soloNueva = false; st.soloSinUso = false; st.soloSinEmail = false;
-    if (selEstado.value) st[selEstado.value] = true;
+  // Lupa (o Enter en el buscador): busca, y si ya había lista la vuelve a pedir al servidor.
+  const inputBuscar = document.getElementById('emails-config-buscar');
+  const buscar = function () {
+    st.filtroTexto = inputBuscar.value.trim().toLowerCase();
+    st.buscado = true;
+    cargarAgrupacionesConfig_();
   };
-  const buscar = function () { leerEstado(); st.buscado = true; cargarAgrupacionesConfig_(); };
   document.getElementById('btn-emails-config-buscar').onclick = buscar;
-  document.getElementById('btn-emails-config-limpiar').onclick = function () {
-    selEstado.value = ''; leerEstado(); st.buscado = false; st.filtroTexto = '';
-    const q = document.querySelector('#config-contenido .lst-q'); if (q) q.value = '';
-    pintarListaEmails_(); actualizarTotalEmailsConfig_();
-  };
-  const q = document.querySelector('#config-contenido .lst-q');
-  if (q) q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !st.buscado) buscar(); });
+  inputBuscar.addEventListener('keydown', function (e) { if (e.key === 'Enter') buscar(); });
 
   // Si ya se había buscado en esta sesión, se pone al día; si no, vacía.
   if (st.buscado) cargarAgrupacionesConfig_();
@@ -134,32 +128,32 @@ function actualizarTotalEmailsConfig_() {
   const elCuentas = document.getElementById('emails-config-cuentas');
   if (!elCuentas) return;
   const st = EMAILS_CONFIG_ESTADO;
-  const selE = document.getElementById('emails-config-estado');
-  if (selE) selE.value = st.soloNueva ? 'soloNueva' : st.soloSinUso ? 'soloSinUso' : st.soloSinEmail ? 'soloSinEmail' : '';
-  if (!st.buscado) { elCuentas.innerHTML = ''; return; }
 
   const sinUso = st.datos.filter(function (it) { return /^SIN USO/i.test(it.estado || ''); }).length;
   const nueva = st.datos.filter(function (it) { return /^NUEVA/i.test(it.estado || ''); }).length;
   const sinEmail = st.datos.filter(function (it) {
     return (!it.emails || !it.emails.length) && (!it.emailsPrevision || !it.emailsPrevision.length);
   }).length;
-  if (sinUso === 0) st.soloSinUso = false;
-  if (nueva === 0) st.soloNueva = false;
-  if (sinEmail === 0) st.soloSinEmail = false;
+  // Antes de buscar, las pestañas salen sin número y sin marcar.
+  const n = function (x) { return st.buscado ? x : null; };
+  if (st.buscado && sinUso === 0) st.soloSinUso = false;
+  if (st.buscado && nueva === 0) st.soloNueva = false;
+  if (st.buscado && sinEmail === 0) st.soloSinEmail = false;
 
   // Pestañas encima de la lista (como en Gestor Flota): al pulsarlas se ven solo esas.
-  const ninguna = !st.soloNueva && !st.soloSinUso && !st.soloSinEmail;
+  const ninguna = st.buscado && !st.soloNueva && !st.soloSinUso && !st.soloSinEmail;
   elCuentas.innerHTML = lstPestanasHtml([
-    { clave: '', txt: 'Todas', n: st.datos.length, activo: ninguna },
-    { clave: 'soloNueva', txt: 'Nuevas', n: nueva, activo: st.soloNueva, rojo: true },
-    { clave: 'soloSinUso', txt: 'Sin uso', n: sinUso, activo: st.soloSinUso },
-    { clave: 'soloSinEmail', txt: 'Sin email', n: sinEmail, activo: st.soloSinEmail, rojo: true }
+    { clave: '', txt: 'Todas', n: n(st.datos.length), activo: ninguna },
+    { clave: 'soloNueva', txt: 'Nuevas', n: n(nueva), activo: st.soloNueva, rojo: true },
+    { clave: 'soloSinUso', txt: 'Sin uso', n: n(sinUso), activo: st.soloSinUso },
+    { clave: 'soloSinEmail', txt: 'Sin email', n: n(sinEmail), activo: st.soloSinEmail, rojo: true }
   ]);
   elCuentas.querySelectorAll('[data-pest]').forEach(function (b) {
     b.onclick = function () {
       const clave = b.getAttribute('data-pest');
       st.soloSinUso = false; st.soloNueva = false; st.soloSinEmail = false;
       if (clave) st[clave] = true;
+      if (!st.buscado) { st.buscado = true; cargarAgrupacionesConfig_(); return; }
       actualizarTotalEmailsConfig_();
       pintarListaEmails_();
       ajustarAlturaListaScrollable_('emails-config-lista');
@@ -309,7 +303,7 @@ function pintarListaEmails_() {
   if (!listaEl) return;
   if (!EMAILS_CONFIG_ESTADO.buscado) {
     const t = document.getElementById('emails-config-total'); if (t) t.innerHTML = '';
-    listaEl.innerHTML = '<table>' + CAB_AGRUP_CONFIG_ + '<tbody>' + lstFilaVaciaHtml(9, 'Elige los filtros y pulsa «Buscar».') + '</tbody></table>';
+    listaEl.innerHTML = '<table>' + CAB_AGRUP_CONFIG_ + '<tbody>' + lstFilaVaciaHtml(9, 'Pulsa una pestaña o la lupa para ver las agencias.') + '</tbody></table>';
     return;
   }
 

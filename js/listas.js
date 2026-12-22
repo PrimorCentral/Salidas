@@ -47,6 +47,8 @@ function lstBarraHtml(op) {
     }).join('') +
     // type="search", igual que en Gestor Flota: el navegador pone la ✕ para borrar.
     (op.buscador ? '<input type="search" class="lst-q" id="' + op.buscador.id + '" placeholder="' + escapeAttr(op.buscador.placeholder || 'Buscar…') + '" value="' + escapeAttr(op.buscador.valor || '') + '" aria-label="Buscar en la lista" autocomplete="off">' : '') +
+    // Lupa dentro de la barra, para las listas que no llevan caja de filtros.
+    (op.buscador && op.buscador.idBoton ? '<button type="button" class="lst-redondo buscar" id="' + op.buscador.idBoton + '" title="Buscar / actualizar la lista" aria-label="Buscar o actualizar la lista">' + lstIcono('buscar') + '</button>' : '') +
     (op.totalId ? '<span class="lst-total" id="' + op.totalId + '"></span>' : '') +
   '</div>';
 }

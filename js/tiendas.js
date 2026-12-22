@@ -429,11 +429,8 @@ function renderConfigTiendas() {
   // menú de cada fila.
   cont.innerHTML =
     '<div class="lst-pagina">' +
-      // Como en Gestor Flota: no se busca sola, hasta pulsar «Buscar».
-      '<div class="lst-filtros">' +
-        '<label>Estado<select id="tiendas-config-estado"><option value="">Todas</option><option value="soloNueva">Nuevas (falta email)</option><option value="soloSinUso">Sin uso</option><option value="soloSinEmail">Sin email</option></select></label>' +
-        lstBotonesFiltroHtml('btn-tiendas-config-buscar', 'btn-tiendas-config-limpiar') +
-      '</div>' +
+      // Sin caja de filtros: las pestañas son el filtro. No se busca sola,
+      // hasta pulsar una pestaña o la lupa, o escribir en el buscador.
       '<div class="lst-pestanas" role="tablist" id="tiendas-config-cuentas"></div>' +
       '<div class="lst-caja">' +
         lstBarraHtml({
@@ -445,7 +442,7 @@ function renderConfigTiendas() {
             { id: 'btn-exportar-excel-tiendas', txt: 'Excel', title: 'Exporta la lista visible (respeta el buscador y los filtros) a Excel (CSV)' },
             { id: 'btn-sincronizar-tiendas', txt: 'Sincronizar tiendas', title: 'Vuelve a recorrer todas las hojas de día y añade las tiendas nuevas / marca las que ya no se usan' }
           ],
-          buscador: { id: 'tiendas-config-buscar', placeholder: 'Buscar tienda o email…' },
+          buscador: { id: 'tiendas-config-buscar', placeholder: 'Buscar tienda o email…', idBoton: 'btn-tiendas-config-buscar' },
           totalId: 'tiendas-config-total'
         }) +
         '<div class="lst-tabla" id="tiendas-config-lista"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
@@ -463,26 +460,23 @@ function renderConfigTiendas() {
     clearTimeout(temporizadorBusquedaTiendas);
     const valor = e.target.value;
     temporizadorBusquedaTiendas = setTimeout(function () {
-      TIENDAS_CONFIG_ESTADO.filtroTexto = valor.trim().toLowerCase();
+      const st = TIENDAS_CONFIG_ESTADO;
+      st.filtroTexto = valor.trim().toLowerCase();
+      if (!st.buscado && st.filtroTexto) { st.buscado = true; cargarTiendasConfig_(); return; }
       pintarListaTiendas_();
     }, 200);
   });
 
   const st = TIENDAS_CONFIG_ESTADO;
-  const selEstado = document.getElementById('tiendas-config-estado');
-  const leerEstado = function () {
-    st.soloNueva = false; st.soloSinUso = false; st.soloSinEmail = false;
-    if (selEstado.value) st[selEstado.value] = true;
+  // Lupa (o Enter en el buscador): busca, y si ya había lista la vuelve a pedir al servidor.
+  const inputBuscar = document.getElementById('tiendas-config-buscar');
+  const buscar = function () {
+    st.filtroTexto = inputBuscar.value.trim().toLowerCase();
+    st.buscado = true;
+    cargarTiendasConfig_();
   };
-  const buscar = function () { leerEstado(); st.buscado = true; cargarTiendasConfig_(); };
   document.getElementById('btn-tiendas-config-buscar').onclick = buscar;
-  document.getElementById('btn-tiendas-config-limpiar').onclick = function () {
-    selEstado.value = ''; leerEstado(); st.buscado = false; st.filtroTexto = '';
-    const q = document.querySelector('#config-contenido .lst-q'); if (q) q.value = '';
-    pintarListaTiendas_(); actualizarTotalTiendasConfig_();
-  };
-  const q = document.querySelector('#config-contenido .lst-q');
-  if (q) q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !st.buscado) buscar(); });
+  inputBuscar.addEventListener('keydown', function (e) { if (e.key === 'Enter') buscar(); });
 
   // Si ya se había buscado en esta sesión, se pone al día; si no, vacía.
   if (st.buscado) cargarTiendasConfig_();
@@ -501,30 +495,30 @@ function actualizarTotalTiendasConfig_() {
   const elCuentas = document.getElementById('tiendas-config-cuentas');
   if (!elCuentas) return;
   const st = TIENDAS_CONFIG_ESTADO;
-  const selE = document.getElementById('tiendas-config-estado');
-  if (selE) selE.value = st.soloNueva ? 'soloNueva' : st.soloSinUso ? 'soloSinUso' : st.soloSinEmail ? 'soloSinEmail' : '';
-  if (!st.buscado) { elCuentas.innerHTML = ''; return; }
 
   const sinUso = st.datos.filter(function (it) { return /^SIN USO/i.test(it.estado || ''); }).length;
   const nueva = st.datos.filter(function (it) { return /^NUEVA/i.test(it.estado || ''); }).length;
   const sinEmail = st.datos.filter(function (it) { return !it.email || !it.email.trim(); }).length;
-  if (sinUso === 0) st.soloSinUso = false;
-  if (nueva === 0) st.soloNueva = false;
-  if (sinEmail === 0) st.soloSinEmail = false;
+  // Antes de buscar, las pestañas salen sin número y sin marcar.
+  const n = function (x) { return st.buscado ? x : null; };
+  if (st.buscado && sinUso === 0) st.soloSinUso = false;
+  if (st.buscado && nueva === 0) st.soloNueva = false;
+  if (st.buscado && sinEmail === 0) st.soloSinEmail = false;
 
   // Pestañas encima de la lista (como en Gestor Flota): al pulsarlas se ven solo esas.
-  const ninguna = !st.soloNueva && !st.soloSinUso && !st.soloSinEmail;
+  const ninguna = st.buscado && !st.soloNueva && !st.soloSinUso && !st.soloSinEmail;
   elCuentas.innerHTML = lstPestanasHtml([
-    { clave: '', txt: 'Todas', n: st.datos.length, activo: ninguna },
-    { clave: 'soloNueva', txt: 'Nuevas', n: nueva, activo: st.soloNueva, rojo: true },
-    { clave: 'soloSinUso', txt: 'Sin uso', n: sinUso, activo: st.soloSinUso },
-    { clave: 'soloSinEmail', txt: 'Sin email', n: sinEmail, activo: st.soloSinEmail, rojo: true }
+    { clave: '', txt: 'Todas', n: n(st.datos.length), activo: ninguna },
+    { clave: 'soloNueva', txt: 'Nuevas', n: n(nueva), activo: st.soloNueva, rojo: true },
+    { clave: 'soloSinUso', txt: 'Sin uso', n: n(sinUso), activo: st.soloSinUso },
+    { clave: 'soloSinEmail', txt: 'Sin email', n: n(sinEmail), activo: st.soloSinEmail, rojo: true }
   ]);
   elCuentas.querySelectorAll('[data-pest]').forEach(function (b) {
     b.onclick = function () {
       const clave = b.getAttribute('data-pest');
       st.soloSinUso = false; st.soloNueva = false; st.soloSinEmail = false;
       if (clave) st[clave] = true;
+      if (!st.buscado) { st.buscado = true; cargarTiendasConfig_(); return; }
       actualizarTotalTiendasConfig_();
       pintarListaTiendas_();
       ajustarAlturaListaScrollable_('tiendas-config-lista');
@@ -644,7 +638,7 @@ function pintarListaTiendas_() {
   if (!listaEl) return;
   if (!TIENDAS_CONFIG_ESTADO.buscado) {
     const t = document.getElementById('tiendas-config-total'); if (t) t.innerHTML = '';
-    listaEl.innerHTML = '<table>' + CAB_TIENDAS_CONFIG_ + '<tbody>' + lstFilaVaciaHtml(9, 'Elige los filtros y pulsa «Buscar».') + '</tbody></table>';
+    listaEl.innerHTML = '<table>' + CAB_TIENDAS_CONFIG_ + '<tbody>' + lstFilaVaciaHtml(9, 'Pulsa una pestaña o la lupa para ver las tiendas.') + '</tbody></table>';
     return;
   }
 

@@ -6522,6 +6522,8 @@ table.conteo td.limite.lim-especial::after { content: "\2605"; margin-left: 4px;
 .lst-redondo svg { width: 18px; height: 18px; stroke-width: 2.3; }
 .lst-redondo.buscar { background: #1592a8; }
 .lst-redondo.limpiar { background: #6b7685; }
+.lst-barra .lst-redondo { width: 28px; height: 28px; }
+.lst-barra .lst-redondo svg { width: 15px; height: 15px; }
 .lst-redondo:hover { filter: brightness(1.12); }
 .lst-redondo:active { transform: scale(.94); }
 .lst-filtros :focus-visible { outline: 2px solid #1466d8; outline-offset: 1px; }
