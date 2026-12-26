@@ -8,6 +8,29 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.36',
+    fecha: '2026-12-26',
+    cambios: [
+      { tipo: 'nuevo',       texto: 'Conteos: las tiendas repetidas están vinculadas, porque son los mismos palets. El número que se pone en una sale en las demás, en todas las casillas, y se cuenta una sola vez en el total. Vale para las repetidas en la misma agrupación y para las que salen también por otra (con un icono de enlace)' },
+      { tipo: 'nuevo',       texto: 'Ajustar carga: los palets de una tienda repetida se reparten entre sus filas. Al bajar los de una, el resto pasa a la otra' },
+      { tipo: 'nuevo',       texto: 'Conteos: al ajustar la carga, o enviar la previsión o el definitivo, lo que se lleva una agrupación se descuenta de las otras en las que sale la misma tienda, con la etiqueta «2 YA CARGADOS». Si se desbloquea o se deshace el envío, los palets vuelven' },
+      { tipo: 'mejora',      texto: 'Conteos: mientras se ajusta la carga de una agrupación, sus tiendas vinculadas no se pueden cambiar desde otra agrupación. Sale un aviso con quién la está ajustando' },
+      { tipo: 'nuevo',       texto: 'Añadir observación: «Hora y lugar de carga» cambia la hora y la ubicación de una agrupación solo para un día. En el conteo sale en naranja y se ve también en Inicio, el PDF, el Excel y la impresión' },
+      { tipo: 'nuevo',       texto: 'Añadir observación: «Límite de palets» cambia el límite de las tiendas que se elijan solo para un día, o lo quita. En el conteo sale en naranja con una estrella y, al pasar el ratón, se ve también el de siempre' },
+      { tipo: 'nuevo',       texto: 'Añadir observación: «Bloquear agrupación» bloquea de una vez todas las tiendas de una agrupación ese día, con el mismo motivo. En Bloqueos y cambios sale en una sola tarjeta, para cambiar el motivo o desbloquearlas todas' },
+      { tipo: 'nuevo',       texto: 'Añadir observación: la nota de agrupación propone las fechas de entrega en tienda según el tránsito y los días de entrega de cada una, saltando los festivos nacionales. Se pueden cambiar a mano' },
+      { tipo: 'nuevo',       texto: 'Añadir observación: frases rápidas para no tener que escribir las notas y los motivos más habituales' },
+      { tipo: 'mejora',      texto: 'Añadir observación: ventana renovada, con los tipos ordenados en «Avisos» y «Cambios de ese día» y los botones de guardar y cerrar arriba. Al cerrarla con cambios sin guardar, avisa antes de perderlos' },
+      { tipo: 'mejora',      texto: '«Bloquear conteo» de una tienda pasa a llamarse «Bloquear tienda»' },
+      { tipo: 'nuevo',       texto: 'Doble salida: las casillas especiales (sobrestock, PESO, C.EXPRESS, VIERNES y DOMINGO) pueden salir «En ambas» agrupaciones, con el mismo número en las dos' },
+      { tipo: 'mejora',      texto: 'Bloqueos y cambios: la cabecera va en una sola línea, con los contadores junto al título. Al pulsar la fecha se abre un calendario para ir directamente a cualquier semana' },
+      { tipo: 'mejora',      texto: 'Bloqueos y cambios: el filtro se abre en una ventana pequeña y se aplica al momento, sin cerrarse. Al quitar los filtros ya no se vuelve a cargar todo' },
+      { tipo: 'mejora',      texto: 'Bloqueos y cambios: al cambiar de semana la pantalla no se borra, solo se vacían los números y las anotaciones hasta que llegan los nuevos' },
+      { tipo: 'mejora',      texto: 'Configuración tiendas y agencias: sin la caja de filtros de arriba, que repetía lo de las pestañas. Se busca pulsando una pestaña o la lupa, o escribiendo en el buscador' },
+      { tipo: 'mejora',      texto: 'Configuración tiendas y agencias: en las fichas se quita el botón de la flecha, porque hacía lo mismo que la X' }
+    ]
+  },
+  {
     version: '2.1.35',
     fecha: '2026-12-20',
     cambios: [
