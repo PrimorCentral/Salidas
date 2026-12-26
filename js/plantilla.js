@@ -4137,6 +4137,7 @@ function abrirModalExtrasDoblePlantilla_(puntualId) {
   custom.style.display = 'block';
 
   function pintar() {
+    const conAmbas = puedeExtrasAmbas_(function () { if (custom.querySelector('.plantilla-extras-modal')) pintar(); });
     const lista = extrasDoblePuntualPlantilla_(p, elegidos);
     const elegibles = lista.filter(function (x) { return !x.fija; });
     const fijas = lista.filter(function (x) { return x.fija; });
@@ -4149,7 +4150,7 @@ function abrirModalExtrasDoblePlantilla_(puntualId) {
     const todas = marcadoTodas ? marcadoTodas.checked : hermanas.length > 0;
     custom.innerHTML =
       '<p class="plantilla-extras-ayuda">Solo este día. La tienda sale por <b>' + escapeHtml(aqui) + '</b> y por <b>' + escapeHtml(siempre) +
-        '</b>: elige en cuál se mete cada casilla (en la otra sale "NO"). Con <b>En ambas</b>, cada una pone su número y se suman.</p>' +
+        '</b>: elige en cuál se mete cada casilla (en la otra sale "NO").' + (conAmbas ? ' Con <b>En ambas</b>, cada una pone su número y se suman.' : '') + '</p>' +
       '<div class="gestor-extras plantilla-extras-modal">' +
         (partesFijas.length
           ? '<div class="gestor-extras-fijas" title="El sobrestock de cada nave va con la agrupación por la que sale esa nave"><span>SOBRESTOCK</span> ' + partesFijas.join(' · ') + '</div>'
@@ -4159,10 +4160,10 @@ function abrirModalExtrasDoblePlantilla_(puntualId) {
             return '<button type="button" class="gestor-tipo-pill gestor-extra-pill' + (valor === 'bloqueado' ? ' bloq' : '') +
               (x.valor === valor ? ' activa' : '') + '" data-extra="' + x.clave + '" data-valor="' + valor + '">' + escapeHtml(texto) + '</button>';
           };
-          return '<div class="gestor-extra-fila">' +
+          return '<div class="gestor-extra-fila' + (conAmbas || x.valor === 'ambas' ? ' con-ambas' : '') + '">' +
             '<div class="gestor-extra-nombre" title="' + escapeAttr(x.etiqueta) + '">' + escapeHtml(x.corta) +
               (x.nave ? '<small>nave en las dos</small>' : '') + '</div>' +
-            pill('destino', bAqui) + pill('origen', bSiempre) + pill('ambas', 'En ambas') + pill('bloqueado', 'Bloqueado') +
+            pill('destino', bAqui) + pill('origen', bSiempre) + (conAmbas || x.valor === 'ambas' ? pill('ambas', 'En ambas') : '') + pill('bloqueado', 'Bloqueado') +
           '</div>';
         }).join('') +
       '</div>' +

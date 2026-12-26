@@ -4205,14 +4205,15 @@
     font-size: 12px; color: var(--ink); background: #f0f2f6; border-radius: 8px; padding: 6px 10px; line-height: 1.4;
   }
   .gestor-extras-fijas > span { font-weight: 700; color: var(--navy); margin-right: 2px; }
-  .gestor-extra-fila { display: grid; grid-template-columns: 78px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .gestor-extra-fila { display: grid; grid-template-columns: 84px repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .gestor-extra-fila.con-ambas { grid-template-columns: 78px repeat(4, minmax(0, 1fr)); }
   .gestor-extra-nombre { font-size: 12px; font-weight: 700; color: var(--navy); line-height: 1.15; }
   .gestor-extra-nombre small { display: block; font-size: 10.5px; font-weight: 500; color: var(--ink-soft); }
   .modal-box.gestor-obs .gestor-tipo-pill.gestor-extra-pill {
     padding: 6px 6px; font-size: 12px; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
   }
   .gestor-tipo-pill.gestor-extra-pill.bloq.activa { background: var(--danger); border-color: var(--danger); color: #fff; }
-  @media (max-width: 480px) { .gestor-extra-fila { grid-template-columns: 1fr 1fr; } .gestor-extra-nombre { grid-column: 1 / -1; } }
+  @media (max-width: 480px) { .gestor-extra-fila { grid-template-columns: 1fr 1fr 1fr; } .gestor-extra-fila.con-ambas { grid-template-columns: 1fr 1fr; } .gestor-extra-nombre { grid-column: 1 / -1; } }
   /* Conteo: casilla especial bloqueada en una doble salida / que la agrupación
      solo tiene hoy por una doble salida. */
   .celda.celda-bloqueada-doble::placeholder { color: var(--danger); font-weight: 700; opacity: .8; }
@@ -6786,3 +6787,32 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
   .modal-box.gestor-obs .gestor-form-cambio .gestor-extra-pill { padding: 5px 4px; }
   .modal-box.gestor-obs .gestor-form-cambio .gestor-doble-resumen { padding: 6px 12px; line-height: 1.4; margin-top: 8px; }
 }
+/* Al abrir (sin tipo elegido): tipos en grande, con su explicación. */
+.gestor-tipo-txt { display: block; min-width: 0; }
+.gestor-tipo-txt small { display: none; }
+.modal-box.gestor-obs .gestor-sin-tipo { padding: 22px 28px 28px; gap: 18px; }
+.gestor-sin-tipo .gestor-tipos-dos { flex-direction: column; gap: 22px; }
+.modal-box.gestor-obs .gestor-sin-tipo .gestor-tipo-pills.gestor-tipo-principal { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.modal-box.gestor-obs .gestor-sin-tipo .gestor-tipo-principal .gestor-tipo-pill {
+  flex-direction: row; justify-content: flex-start; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px;
+  text-align: left; font-size: 14.5px; color: var(--ink); background: #fff;
+}
+.modal-box.gestor-obs .gestor-sin-tipo .gestor-tipo-principal .gestor-tipo-pill:hover:not(:disabled) { border-color: var(--navy-soft); background: #f4f6fa; }
+.gestor-sin-tipo .gestor-tipo-pill svg { width: 24px; height: 24px; color: var(--navy); }
+.gestor-sin-tipo .gestor-tipo-txt small { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--ink-soft); }
+/* Pantallas grandes: la ventana y los tipos, más grandes. */
+@media (min-width: 1200px) and (min-height: 800px) {
+  .modal-box.gestor-obs { max-width: 900px; }
+  .modal-box.gestor-obs .gestor-form:not(.gestor-sin-tipo) .gestor-tipo-principal .gestor-tipo-pill { padding: 12px 4px; font-size: 12.5px; gap: 6px; }
+  .modal-box.gestor-obs .gestor-form:not(.gestor-sin-tipo) .gestor-tipo-principal .gestor-tipo-pill svg { width: 19px; height: 19px; }
+}
+@media (max-width: 600px) {
+  .modal-box.gestor-obs .gestor-sin-tipo { padding: 16px; }
+  .modal-box.gestor-obs .gestor-sin-tipo .gestor-tipo-pills.gestor-tipo-principal { grid-template-columns: 1fr; gap: 8px; }
+  .modal-box.gestor-obs .gestor-sin-tipo .gestor-tipo-principal .gestor-tipo-pill { min-height: 54px; padding: 8px 14px; }
+}
+/* Aviso de cambios sin guardar. */
+.gestor-salir-acciones { gap: 10px; }
+.gestor-salir-perder { border: 1px solid var(--danger); background: #fff; color: var(--danger); border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 700; }
+.gestor-salir-perder:hover { background: #fdecec; }
+.gestor-aviso-especial-acciones .modal-confirm { border: 1px solid var(--navy); background: var(--navy); color: #fff; border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 700; }

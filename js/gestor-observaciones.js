@@ -66,6 +66,13 @@ function abrirGestorObservaciones(fechaInicial) {
   // Grupos de palets, después de haber usado Bloqueos y cambios).
   if (!custom.dataset.vigiaGestorObs) {
     custom.dataset.vigiaGestorObs = '1';
+    // Modificar agrupación puntual: ¿ha tocado algo el usuario?
+    ['input', 'change', 'click'].forEach(function (ev) {
+      custom.addEventListener(ev, function (e) {
+        if (e.isTrusted && GESTOR_OBS.agrpEditar && e.target.closest('#gestor-agrp-campo') && e.target.id !== 'gestor-agrp-buscar' &&
+            (ev !== 'click' || e.target.closest('.modal-plantilla-tienda-item, #gestor-agrp-marcar-todas, #gestor-agrp-desmarcar-todas, .gestor-tipo-pill'))) GESTOR_OBS.agrpTocada = true;
+      });
+    });
     ['input', 'change', 'click'].forEach(function (ev) {
       custom.addEventListener(ev, function () { setTimeout(actualizarBotonGuardarGestor_, 0); });
     });
@@ -96,31 +103,31 @@ function crearFormularioGestorObs_() {
           '<div class="gestor-tipo-pills gestor-tipo-principal">' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="general">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>' +
-            'Nota del día</button>' +
+            '<span class="gestor-tipo-txt"><span>Nota del día</span><small>Sale en todas las agrupaciones</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="agrupacion">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>' +
-            'Nota de agrupación</button>' +
+            '<span class="gestor-tipo-txt"><span>Nota de agrupación</span><small>Fechas de entrega y avisos de una agrupación</small></span></button>' +
           '</div></div>' +
         '<div class="gestor-tipos-cambios"><label>Cambios de ese día</label>' +
           '<div class="gestor-tipo-pills gestor-tipo-principal">' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="cambio">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>' +
-            'Cambio puntual</button>' +
+            '<span class="gestor-tipo-txt"><span>Cambio puntual</span><small>La tienda sale por otra agrupación o por las dos</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="cierre">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="10" width="18" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>' +
-            'Bloquear conteo</button>' +
+            '<span class="gestor-tipo-txt"><span>Bloquear conteo</span><small>Esa tienda no se cuenta ese día</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="limites">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 17h12M8 13h8"/><path d="M12 9V2M9 5l3-3 3 3"/></svg>' +
-            'Límite de palets</button>' +
+            '<span class="gestor-tipo-txt"><span>Límite de palets</span><small>Otro límite para una tienda, solo ese día</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="puntual">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.6-5h14.8L21 9"/><path d="M3 9h18"/><path d="M4.5 9v11h15V9"/><path d="M9.5 20v-6h5v6"/></svg>' +
-            'Tienda puntual</button>' +
+            '<span class="gestor-tipo-txt"><span>Tienda puntual</span><small>Añadir una tienda que ese día no sale</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="agrpuntual">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>' +
-            'Agrupación puntual</button>' +
+            '<span class="gestor-tipo-txt"><span>Agrupación puntual</span><small>Añadir una agrupación que ese día no sale</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="grupos">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/></svg>' +
-            'Grupos de palets</button>' +
+            '<span class="gestor-tipo-txt"><span>Grupos de palets</span><small>Cambiar los grupos, solo ese día</small></span></button>' +
           '</div></div>' +
       '</div>' +
       '<div class="gestor-aviso" id="gestor-aviso-dia" style="display:none;margin-top:8px;">Ese día de la semana no tiene hoja de conteo: solo se puede añadir una nota general.</div>' +
@@ -523,6 +530,8 @@ function actualizarFormularioSegunTipo_() {
   if (caja) caja.classList.toggle('gestor-ancho', esCambio);
   const form = campoBusqueda.closest('.gestor-form');
   if (form) form.classList.toggle('gestor-form-cambio', esCambio);
+  // Sin tipo elegido, los tipos salen en grande y con una explicación.
+  if (form) form.classList.toggle('gestor-sin-tipo', !GESTOR_OBS.tipo);
   const vacioDer = document.getElementById('gestor-der-vacio');
   if (vacioDer) vacioDer.style.display = 'none';
   // "Tienda puntual": modal ancho (la lista de tiendas va en columnas),
@@ -773,6 +782,7 @@ function pintarExtrasDobleGestorObs_(sel, destinoCorto, origenCorto) {
   }
   const bDest = nombreBotonExtraGestorObs_(destinoCorto, origenCorto);
   const bOrig = nombreBotonExtraGestorObs_(origenCorto, destinoCorto);
+  const conAmbas = puedeExtrasAmbas_(function () { if (GESTOR_OBS.tipo === 'cambio' && document.getElementById('gestor-extras')) actualizarSeccionModoGestorObs_(); });
   const elegibles = lista.filter(function (x) { return !x.fija; });
   const fijas = lista.filter(function (x) { return x.fija; });
   const grupoFijas = function (valor, nombre) {
@@ -795,10 +805,10 @@ function pintarExtrasDobleGestorObs_(sel, destinoCorto, origenCorto) {
           escapeAttr(valor === 'destino' ? 'La pone ' + destinoCorto : valor === 'origen' ? 'La pone ' + origenCorto : valor === 'ambas' ? 'Cada agencia pone su número y se suman' : 'Ese día no se puede meter nada en esta casilla') +
           '">' + escapeHtml(texto) + '</button>';
       };
-      return '<div class="gestor-extra-fila">' +
+      return '<div class="gestor-extra-fila' + (conAmbas || x.valor === 'ambas' ? ' con-ambas' : '') + '">' +
         '<div class="gestor-extra-nombre" title="' + escapeAttr(x.etiqueta) + '">' + escapeHtml(x.corta) +
           (x.nave ? '<small>nave en las dos</small>' : '') + '</div>' +
-        pill('destino', bDest) + pill('origen', bOrig) + pill('ambas', 'En ambas') + pill('bloqueado', 'Bloqueado') +
+        pill('destino', bDest) + pill('origen', bOrig) + (conAmbas || x.valor === 'ambas' ? pill('ambas', 'En ambas') : '') + pill('bloqueado', 'Bloqueado') +
       '</div>';
     }).join('');
   return lista;
@@ -2495,6 +2505,7 @@ function abrirEditarCambioPuntual(info) {
   const tipos = document.querySelector('.gestor-tipo-principal');
   const campoTipos = tipos && tipos.closest('.gestor-campo');
   if (campoTipos) campoTipos.style.display = 'none';
+  GESTOR_OBS.cambioInicial = huellaCambioGestorObs_();
   actualizarFormularioSegunTipo_();
 }
 
@@ -2712,6 +2723,7 @@ function cargarGpGestorObs_() {
       gp.grupos = prepararGruposGpGestorObs_(gp.datos);
       gp.ordenManual = (gp.datos.grupos || []).some(function (g) { return g.posicion != null; });
       gp.activo = gp.grupos.length ? 0 : -1;
+      gp.inicial = JSON.stringify(gp.grupos);
       pintarGpGestorObs_();
       actualizarBotonGuardarGestor_();
     })
@@ -3104,7 +3116,7 @@ function montarCabeceraGestorObs_(custom) {
   const titulo = document.getElementById('modal-title');
   const real = document.getElementById('modal-confirm-btn');
   guardar.onclick = function () { if (!real.disabled) real.click(); };
-  cab.querySelector('#gestor-cab-cerrar').onclick = cerrarModal;
+  cab.querySelector('#gestor-cab-cerrar').onclick = cerrarGestorObsConAviso_;
 
   function copiar() {
     if (!cab.isConnected) { vigia.disconnect(); return; }
@@ -3125,6 +3137,78 @@ function montarCabeceraGestorObs_(custom) {
   fechaEl.addEventListener('change', ponerFecha);
   ponerFecha();
   copiar();
+}
+
+/* ---------------- AVISO AL CERRAR CON CAMBIOS SIN GUARDAR ---------------- */
+function huellaCambioGestorObs_() {
+  const s = GESTOR_OBS.seleccion || {};
+  const orden = function (l) { return (l || []).slice().sort(); };
+  return JSON.stringify([s.destino, s.modo, s.modo === 'doble' ? [orden(s.campos), orden(s.compartidos), Object.keys(s.extras || {}).sort().filter(function (k) { return s.extras[k] !== 'origen'; }).map(function (k) { return k + s.extras[k]; })] : null,
+    s.transitoOverride == null ? null : Number(s.transitoOverride)]);
+}
+
+/** true si en la ventana hay algo puesto o cambiado que se perdería al cerrar.
+ *  Elegir solo la fecha, el tipo o la agrupación de un desplegable no cuenta. */
+function hayCambiosGestorObs_() {
+  const o = GESTOR_OBS, sel = o.seleccion;
+  const texto = ((document.getElementById('gestor-texto') || {}).value || '').trim();
+  switch (o.tipo) {
+    case 'general': return !!texto;
+    case 'agrupacion': return !!(texto || sel);
+    case 'cierre': return !!(texto || (sel && sel.length));
+    case 'cambio': return o.cambioEditar ? huellaCambioGestorObs_() !== o.cambioInicial : !!(sel && sel.origenes && sel.origenes.length);
+    case 'puntual': return !!(o.puntual && o.puntual.seleccionadas && o.puntual.seleccionadas.length);
+    case 'agrpuntual': return o.agrpEditar ? !!o.agrpTocada : !!(o.agrp && o.agrp.agrupacion);
+    case 'grupos': return !!(o.gp && o.gp.datos && o.gp.inicial !== undefined && JSON.stringify(o.gp.grupos) !== o.gp.inicial);
+    case 'limites': return limCompletoGestorObs_() || !!((document.getElementById('gestor-lim-num') || {}).value || '').trim();
+  }
+  return false;
+}
+
+/** X de la ventana: si hay cambios sin guardar, pregunta antes de cerrar. */
+function cerrarGestorObsConAviso_() {
+  if (GESTOR_OBS.guardando || !hayCambiosGestorObs_()) { cerrarModal(); return; }
+  const previo = document.getElementById('gestor-aviso-salir');
+  if (previo) previo.remove();
+  const capa = document.createElement('div');
+  capa.id = 'gestor-aviso-salir';
+  capa.className = 'gestor-aviso-especial';
+  capa.innerHTML =
+    '<div class="gestor-aviso-especial-caja" role="alertdialog" aria-modal="true" aria-labelledby="gestor-aviso-salir-tit">' +
+      '<div class="gestor-aviso-especial-icono">' +
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>' +
+      '</div>' +
+      '<div class="gestor-aviso-especial-titulo" id="gestor-aviso-salir-tit">Hay cambios sin guardar</div>' +
+      '<p>Si sales ahora, se pierden.</p>' +
+      '<div class="gestor-aviso-especial-acciones gestor-salir-acciones">' +
+        '<button type="button" class="gestor-salir-perder" id="gestor-salir-si">Salir sin guardar</button>' +
+        '<button type="button" class="modal-confirm" id="gestor-salir-no">Seguir editando</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(capa);
+  function quitar() { capa.remove(); document.removeEventListener('keydown', teclas, true); }
+  function teclas(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); quitar(); } }
+  document.addEventListener('keydown', teclas, true);
+  capa.addEventListener('click', function (e) { if (e.target === capa) quitar(); });
+  document.getElementById('gestor-salir-si').onclick = function () { quitar(); cerrarModal(); };
+  const no = document.getElementById('gestor-salir-no');
+  no.onclick = quitar;
+  no.focus();
+}
+
+/* «En ambas» (casillas especiales de una doble salida) necesita su parte en
+ * el servidor: se pregunta una vez y, mientras no esté, no se enseña. */
+let EXTRAS_AMBAS_ = null; // null = sin preguntar; true / false
+function puedeExtrasAmbas_(alSaberlo) {
+  if (EXTRAS_AMBAS_ === null) {
+    EXTRAS_AMBAS_ = false;
+    llamarRpcSupabase_('admite_extras_ambas', {})
+      .then(function (r) { EXTRAS_AMBAS_ = r === true; if (EXTRAS_AMBAS_ && alSaberlo) alSaberlo(); })
+      // Sin la función en el servidor (PGRST202) se queda en «no»; si ha
+      // fallado por otra cosa (red), se vuelve a preguntar la próxima vez.
+      .catch(function (err) { if (!err || err.code !== 'PGRST202') EXTRAS_AMBAS_ = null; });
+  }
+  return EXTRAS_AMBAS_ === true;
 }
 
 /* ---------------- FECHAS DE ENTREGA Y FRASES RÁPIDAS ----------------
