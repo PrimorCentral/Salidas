@@ -197,14 +197,12 @@ function lstAbrirFicha(op) {
   custom.innerHTML =
     '<div class="lst-ficha-cab">' +
       '<div class="lst-ficha-tit">' + (op.sup ? '<div class="lst-ficha-sup">' + escapeHtml(op.sup) + '</div>' : '') + '<h2>' + escapeHtml(op.titulo) + '</h2></div>' +
-      (op.guardar ? '<button type="button" class="lst-ficha-btn" id="lst-ficha-cancelar" title="Cancelar" aria-label="Cancelar">' + lstFichaIcono_('cancelar') + '</button>' +
-        '<button type="button" class="lst-ficha-btn guardar" id="lst-ficha-guardar" title="Guardar" aria-label="Guardar">' + lstFichaIcono_('guardar') + '</button>' : '') +
+      (op.guardar ? '<button type="button" class="lst-ficha-btn guardar" id="lst-ficha-guardar" title="Guardar" aria-label="Guardar">' + lstFichaIcono_('guardar') + '</button>' : '') +
       '<button type="button" class="lst-ficha-btn" id="lst-ficha-cerrar" title="Cerrar" aria-label="Cerrar">' + lstFichaIcono_('cerrar') + '</button>' +
     '</div>' +
     '<div class="lst-ficha-cuerpo">' + op.html + '</div>';
   document.getElementById('lst-ficha-cerrar').onclick = cerrarModal;
   if (op.guardar) {
-    document.getElementById('lst-ficha-cancelar').onclick = cerrarModal;
     const g = document.getElementById('lst-ficha-guardar');
     g.onclick = function () { if (!g.disabled) op.guardar(g); };
   }

@@ -6816,3 +6816,24 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
 .gestor-salir-perder { border: 1px solid var(--danger); background: #fff; color: var(--danger); border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 700; }
 .gestor-salir-perder:hover { background: #fdecec; }
 .gestor-aviso-especial-acciones .modal-confirm { border: 1px solid var(--navy); background: var(--navy); color: #fff; border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 700; }
+/* Hora y lugar de carga cambiados solo un día. */
+.badge-ubicacion.cambiada { background: #fff1dc; border-color: #e9a13b; color: #a65a00; cursor: help; }
+.badge-ubicacion.cambiada::after { content: "solo este día"; margin-left: 6px; font-size: .85em; font-weight: 800; text-transform: uppercase; }
+.inicio-nf-hora.cambiada { justify-self: start; padding: 0 5px; border-radius: 4px; background: #fff1dc; color: #a65a00; cursor: help; }
+.gestor-lugar-comparar { display: flex; align-items: center; gap: 14px; margin: 14px 0; }
+.gestor-lugar-comparar > div { flex: 1 1 0; min-width: 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: #f9fafb; }
+.gestor-lugar-comparar > span { font-size: 18px; color: var(--ink-soft); }
+.gestor-lugar-comparar small { display: block; font-size: 11.5px; color: var(--ink-soft); }
+.gestor-lugar-comparar b { font-size: 16px; font-weight: 800; color: var(--ink); }
+.gestor-lugar-comparar .nuevo.cambia { background: #fff1dc; border-color: #e9a13b; }
+.gestor-lugar-comparar .nuevo.cambia b { color: #a65a00; }
+.gestor-lugar-form { display: grid; grid-template-columns: 1fr 1.4fr; gap: 0 18px; align-items: start; }
+.modal-box.gestor-obs .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: repeat(7, 1fr); }
+.gestor-tipos-dos.con-lugar .gestor-tipos-cambios { flex: 7 1 0; }
+.modal-box.gestor-obs .gestor-sin-tipo .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 900px) { .modal-box.gestor-obs .gestor-form-cambio .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 800px) {
+  .modal-box.gestor-obs .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: repeat(3, 1fr); }
+  .gestor-lugar-form { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) { .modal-box.gestor-obs .gestor-sin-tipo .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: 1fr; } }

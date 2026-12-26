@@ -305,7 +305,7 @@ function generarPdfSeccion(seccion, dia, fecha, tableWrap, ajuste) {
   }
 
   const jsPDF = window.jspdf.jsPDF;
-  const partes = parsearNombreAgrupacion(seccion.nombre);
+  const partes = partesSeccion_(seccion);
 
   // Fecha/hora de generación del PDF (no la fecha del conteo), arriba del todo.
   const ahora = new Date();
@@ -667,7 +667,7 @@ function generarPdfEspecialSeccion(seccion, dia, fecha, tableWrap) {
   }
 
   const jsPDF = window.jspdf.jsPDF;
-  const partes = parsearNombreAgrupacion(seccion.nombre);
+  const partes = partesSeccion_(seccion);
   const ahora = new Date();
   const fechaGeneracion = Utilities_formatearFechaHora_(ahora);
   const filasInfo = leerFilasPdfEspecialSeccion_(tableWrap, partes.titulo, partes.ubicacion);

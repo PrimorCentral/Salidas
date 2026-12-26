@@ -153,7 +153,8 @@ function construirGrupoImpresionDia_(seccion) {
 
   const titulo = document.createElement('div');
   titulo.className = 'hi-grupo-titulo';
-  titulo.textContent = seccion.nombre;
+  const partesTitulo = partesSeccion_(seccion);
+  titulo.textContent = partesTitulo.siempre ? partesTitulo.titulo + ' (' + partesTitulo.ubicacion + ')' : seccion.nombre;
   grupo.appendChild(titulo);
 
   if (seccion.notasCarga && seccion.notasCarga.length) {

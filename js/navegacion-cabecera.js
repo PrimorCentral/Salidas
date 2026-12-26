@@ -295,7 +295,7 @@ function engancharBuscadorSubbarra_() {
     let html = '';
     let n = 0;
     secciones.forEach(function (sec) {
-      const partes = parsearNombreAgrupacion(sec.nombre);
+      const partes = partesSeccion_(sec);
       const enNombre = normalizarBusquedaPlantilla_(partes.titulo).indexOf(q) !== -1;
       // Una tienda que ese día sale por otra agrupación (cambio puntual) solo
       // cuenta en la agrupación por la que sale (igual que el acceso rápido).

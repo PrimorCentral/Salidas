@@ -59,6 +59,10 @@ const SUPABASE_ACCIONES_ = {
         // Palets que una agrupación manda por otra al ajustar la carga
         // ([{origen, destino, tienda, palets, naves, por, hora}]).
         if (data && res && Array.isArray(res.otrasAgrupacion)) data.otrasAgrupacion = res.otrasAgrupacion;
+        // Hora y lugar de carga cambiados solo para ese día (Bloqueos y cambios).
+        if (data && res && res.lugaresDia) {
+          (data.secciones || []).forEach(function (s) { if (res.lugaresDia[s.nombre]) s.lugarDia = res.lugaresDia[s.nombre]; });
+        }
         // Límites de palets cambiados solo para ese día (Bloqueos y cambios):
         // mandan sobre el límite de siempre de la tienda (null = sin límite).
         if (data && res && Array.isArray(res.limitesDia) && res.limitesDia.length) {
@@ -860,6 +864,11 @@ const SUPABASE_ACCIONES_ = {
   },
   quitarGruposPuntuales: function (args) {
     return llamarRpcSupabase_('quitar_grupos_puntuales', { p_fecha: args[0], p_agrupacion: args[1] });
+  },
+  // Hora y lugar de carga de una agrupación solo para una fecha.
+  // args: [fecha, agrupacion, 'GAITE 10:00 - 11:00' ('' = como siempre)]
+  guardarLugarDia: function (args) {
+    return llamarRpcSupabase_('guardar_lugar_dia', { p_fecha: args[0], p_agrupacion: args[1], p_lugar: args[2] || '' });
   },
   // Límite de palets de algunas tiendas cambiado solo para una fecha.
   // args[2] = [{ fila, limite: número o null (sin límite) }] ([] = como siempre)

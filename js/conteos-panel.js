@@ -14,6 +14,20 @@ function parsearNombreAgrupacion(nombre) {
   return { titulo: String(nombre).trim(), ubicacion: null };
 }
 
+/** Como parsearNombreAgrupacion, pero con la hora y el lugar de carga de ESE
+ *  día si se han cambiado en Bloqueos y cambios (seccion.lugarDia = { lugar,
+ *  por }). El nombre de la agrupación no cambia nunca: es su identificador en
+ *  el servidor. partes.siempre = lo que pone normalmente (null si no ha cambiado). */
+function partesSeccion_(seccion) {
+  const p = parsearNombreAgrupacion((seccion && seccion.nombre) || '');
+  p.siempre = null;
+  if (seccion && seccion.lugarDia && seccion.lugarDia.lugar) {
+    p.siempre = p.ubicacion || 'sin hora ni lugar';
+    p.ubicacion = seccion.lugarDia.lugar;
+  }
+  return p;
+}
+
 /**
  * Muestra el indicador de sincronización durante el autoguardado.
  * Filosofía: silencio cuando todo va bien, solo se ve algo mientras se
@@ -209,11 +223,11 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   panel.setAttribute('data-seccion-key', seccion.nombre);
   if (ESTADO.colapsadas.has(seccion.nombre)) panel.classList.add('colapsada');
 
-  const partes = parsearNombreAgrupacion(seccion.nombre);
+  const partes = partesSeccion_(seccion);
   const iniciales = partes.titulo.replace(/[^A-ZÁÉÍÓÚÑ ]/gi, '').trim().split(/\s+/).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '·';
 
   const badgeUbicacion = partes.ubicacion
-    ? '<span class="badge-ubicacion">' +
+    ? '<span class="badge-ubicacion' + (partes.siempre ? ' cambiada" title="' + escapeAttr('Solo este día. Normalmente: ' + partes.siempre) : '') + '">' +
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>' +
       escapeHtml(partes.ubicacion) + '</span>'

@@ -72,7 +72,7 @@ function generarExcelSeccion(seccion, dia, fecha, tableWrap, boton, ajuste) {
 }
 
 function construirExcelSeccion_(ExcelJS, seccion, dia, fecha, tableWrap, ajuste) {
-  const partes = parsearNombreAgrupacion(seccion.nombre);
+  const partes = partesSeccion_(seccion);
   const filas = leerFilasPdfSeccion_(tableWrap, seccion);
   const cabeceras = ['Tienda', 'Límite']
     .concat(seccion.tieneViernes ? ['VIERNES'] : [])

@@ -323,7 +323,7 @@ function htmlTarjetaInicio_(titulo, datos, tipo) {
   datos = datos || {};
   // Solo las rutas de las naves que este usuario ha elegido ver (los
   // contadores de arriba cuentan también solo esas).
-  const todas = (datos.rutas || []).filter(function (r) { return naveVisibleInicio_(naveDeRutaInicio_(r.nombre)); });
+  const todas = (datos.rutas || []).filter(function (r) { return naveVisibleInicio_(naveDeRutaInicio_(r)); });
   const subtitulo = datos.fecha ? formatearFechaLarga(datos.fecha) : '';
   // Contadores por estado (solo los que hay ese día).
   const cuenta = {};
@@ -378,8 +378,8 @@ const INICIO_NAVES_ = [
   { clave: 'PTA', etiqueta: 'PTA' },
   { clave: 'CARTAMA', etiqueta: 'CARTAMA' }
 ];
-function naveDeRutaInicio_(nombre) {
-  const ub = (parsearNombreAgrupacion(nombre || '').ubicacion || '').toUpperCase().trim();
+function naveDeRutaInicio_(ruta) {
+  const ub = (partesSeccion_(ruta).ubicacion || '').toUpperCase().trim();
   if (ub.indexOf('AMBAS') === 0) return 'AMBAS';
   if (ub.indexOf('GAITE') === 0) return 'GAITE';
   if (ub.indexOf('PTA') === 0) return 'PTA';
@@ -394,7 +394,7 @@ function htmlCabColumnasInicio_() {
 }
 function htmlRutasPorNaveInicio_(rutas, fecha) {
   const g = {};
-  rutas.forEach(function (r) { const n = naveDeRutaInicio_(r.nombre); (g[n] = g[n] || []).push(r); });
+  rutas.forEach(function (r) { const n = naveDeRutaInicio_(r); (g[n] = g[n] || []).push(r); });
   const visibles = INICIO_NAVES_.filter(function (n) { return naveVisibleInicio_(n.clave); });
   const cols = visibles.map(function (n) {
     const lista = g[n.clave] || [];
@@ -598,7 +598,7 @@ function pintarBienvenidaInicio_(cont, paso) {
  *  sin repetir la nave), los 3 checks y la pastilla de estado corta. */
 function htmlFilaNaveInicio_(ruta, fecha) {
   const estado = ruta.estado || 'pendiente';
-  const partes = parsearNombreAgrupacion(ruta.nombre || '');
+  const partes = partesSeccion_(ruta);
   const hora = (partes.ubicacion || '').replace(/^\s*(AMBAS NAVES|GAITE|PTA|CARTAMA|CART\.?)\s*-?\s*/i, '').trim();
   const corto = escapeHtml(INICIO_ESTADO_CORTO_[estado] || estado);
   const pill = INICIO_ESTADOS_CON_CARGA_[estado]
@@ -610,7 +610,7 @@ function htmlFilaNaveInicio_(ruta, fecha) {
         escapeHtml(partes.titulo) +
       '</button>' +
       '<div class="inicio-nf-linea">' +
-        '<span class="inicio-nf-hora">' + escapeHtml(hora) + '</span>' +
+        '<span class="inicio-nf-hora' + (partes.siempre ? ' cambiada" title="' + escapeAttr('Solo este día. Normalmente: ' + partes.siempre) : '') + '">' + escapeHtml(hora) + '</span>' +
         INICIO_CAMPOS_.map(function (c) { return '<div class="inicio-tc-col">' + htmlCheckCircleInicio_(ruta[c.clave]) + '</div>'; }).join('') +
         '<div class="inicio-nf-estado">' + pill + '</div>' +
       '</div>' +

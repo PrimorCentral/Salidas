@@ -1432,7 +1432,8 @@ function mostrarModalAjustarCarga(datos) {
     return res;
   }
   function etiquetaDestino_(nombre) {
-    const p = parsearNombreAgrupacion(nombre);
+    const secDia = ((ESTADO.datosDiaActual && ESTADO.datosDiaActual.secciones) || []).filter(function (s) { return s.nombre === nombre; })[0];
+    const p = secDia ? partesSeccion_(secDia) : parsearNombreAgrupacion(nombre);
     return (p.titulo === tituloOrigen && p.ubicacion) ? p.ubicacion : p.titulo + (p.ubicacion ? ' (' + p.ubicacion + ')' : '');
   }
   function textoNaves_(n) {
