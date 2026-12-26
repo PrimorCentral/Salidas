@@ -23,7 +23,6 @@ let FESTIVOS_ESTADO = {
   filtroTipo: 'todos',   // 'todos' | 'cierre' | 'nota'
   filtroDesde: null,     // 'YYYY-MM-DD' -- si desde+hasta están definidos, sustituye la navegación semanal
   filtroHasta: null,
-  filtrosAbiertos: false, // si el panel de filtros (oculto tras un icono) está desplegado
   fechasEspeciales: {}    // { 'YYYY-MM-DD': true } de las fechas con conteo especial
 };
 
@@ -84,48 +83,52 @@ function renderAdminFestivos() {
         '<div class="vista-card-header">' +
           '<h2>Bloqueos y cambios</h2>' +
           '<div class="festivos-stats festivos-stats-mini" id="festivos-stats"></div>' +
+          // Selector de semana: flechas y, al pulsar la fecha, un
+          // calendario para ir directamente a cualquier semana.
+          '<div class="festivos-semana-nav" id="festivos-semana-nav">' +
+            '<div class="festivos-semana-caja">' +
+              '<button type="button" class="nav" id="festivos-prev" aria-label="Semana anterior" title="Semana anterior">' +
+                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>' +
+              '<button type="button" class="rango" id="festivos-rango-btn" title="Elegir la semana en el calendario" aria-haspopup="true" aria-expanded="false">' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
+                '<span id="festivos-rango"></span></button>' +
+              '<button type="button" class="nav" id="festivos-next" aria-label="Semana siguiente" title="Semana siguiente">' +
+                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>' +
+            '</div>' +
+            '<div class="festivos-cal" id="festivos-cal" hidden></div>' +
+          '</div>' +
           '<div class="vista-card-header-acciones">' +
-            '<button type="button" class="btn-festivos-filtro' + (FESTIVOS_ESTADO.filtrosAbiertos ? ' abierto' : '') + '" id="btn-festivos-filtro-toggle" title="Filtrar">' +
+            '<button type="button" class="btn-festivos-filtro" id="btn-festivos-filtro-toggle" title="Filtrar" aria-label="Filtrar" aria-haspopup="dialog" aria-expanded="false">' +
               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>' +
               '<span class="badge-punto" id="festivos-filtro-badge" style="display:none;"></span>' +
             '</button>' +
             '<button type="button" class="btn-anadir-obs" id="btn-festivos-anadir">' +
               '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>' +
               'Añadir bloqueo / observación</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="festivos-toolbar">' +
-          '<button type="button" class="nav" id="festivos-prev" aria-label="Semana anterior">' +
-            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>' +
-          '<div class="rango-label" id="festivos-rango"></div>' +
-          '<button type="button" class="nav" id="festivos-next" aria-label="Semana siguiente">' +
-            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>' +
-          '<button type="button" class="btn-hoy-festivos" id="festivos-hoy">Hoy</button>' +
-        '</div>' +
-        '<div class="festivos-filtros' + (FESTIVOS_ESTADO.filtrosAbiertos ? ' abierta' : '') + '" id="festivos-filtros-panel">' +
-          '<div class="festivos-filtros-inner">' +
-            '<div class="festivos-filtros-contenido">' +
-              '<div class="festivos-filtros-fila">' +
-                '<div class="festivos-filtro-busqueda">' +
-                  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
-                  '<input type="text" id="festivos-buscar" placeholder="Buscar tienda, agrupación o texto…">' +
-                '</div>' +
+            // Ventanita del filtro (se abre al pulsar su icono). Se aplica al
+            // momento, sin cerrar, para ir viendo el resultado detrás.
+            '<div class="festivos-filtros" id="festivos-filtros-panel" role="dialog" aria-label="Filtrar" hidden>' +
+              '<div class="festivos-filtros-cab"><span>Filtrar</span>' +
+                '<button type="button" id="festivos-limpiar-filtros" title="Quitar todos los filtros" aria-label="Quitar todos los filtros">' +
+                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg></button>' +
+                '<button type="button" id="festivos-cerrar-filtros" title="Cerrar" aria-label="Cerrar">' +
+                  '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
               '</div>' +
-              '<div class="festivos-filtros-fila">' +
-                '<div class="festivos-filtro-tipo" id="festivos-filtro-tipo">' +
-                  '<button type="button" class="activo" data-tipo="todos">Todos</button>' +
-                  '<button type="button" data-tipo="cierre">Bloqueos</button>' +
-                  '<button type="button" data-tipo="nota">Observaciones</button>' +
-                  '<button type="button" data-tipo="cambio">Cambios</button>' +
-                '</div>' +
-                '<div class="festivos-filtro-fechas">' +
-                  '<input type="date" id="festivos-desde" aria-label="Desde">' +
-                  '<span>—</span>' +
-                  '<input type="date" id="festivos-hasta" aria-label="Hasta">' +
-                '</div>' +
-                '<button type="button" class="festivos-filtro-limpiar" id="festivos-limpiar-filtros" title="Quitar todos los filtros">' +
-                  '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg>' +
-                  'Limpiar filtros</button>' +
+              '<label class="festivos-filtros-tit" for="festivos-buscar">Buscar</label>' +
+              '<div class="festivos-filtro-busqueda">' +
+                '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
+                '<input type="text" id="festivos-buscar" autocomplete="off" placeholder="Tienda, agrupación o texto…">' +
+              '</div>' +
+              '<div class="festivos-filtros-tit">Qué se ve</div>' +
+              '<div class="festivos-filtro-tipo" id="festivos-filtro-tipo">' +
+                [['todos', 'Todos'], ['cierre', 'Bloqueos'], ['nota', 'Notas'], ['cambio', 'Cambios']].map(function (x) {
+                  return '<button type="button"' + (FESTIVOS_ESTADO.filtroTipo === x[0] ? ' class="activo"' : '') + ' data-tipo="' + x[0] + '">' + x[1] + '</button>';
+                }).join('') +
+              '</div>' +
+              '<div class="festivos-filtros-tit">Fechas <small>(en vez de la semana)</small></div>' +
+              '<div class="festivos-filtro-fechas">' +
+                '<label>Desde<input type="date" id="festivos-desde" value="' + (FESTIVOS_ESTADO.filtroDesde || '') + '"></label>' +
+                '<label>Hasta<input type="date" id="festivos-hasta" value="' + (FESTIVOS_ESTADO.filtroHasta || '') + '"></label>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -136,23 +139,13 @@ function renderAdminFestivos() {
 
   document.getElementById('btn-festivos-anadir').onclick = abrirGestorObservaciones;
   document.getElementById('btn-festivos-filtro-toggle').onclick = function () {
-    FESTIVOS_ESTADO.filtrosAbiertos = !FESTIVOS_ESTADO.filtrosAbiertos;
-    document.getElementById('festivos-filtros-panel').classList.toggle('abierta', FESTIVOS_ESTADO.filtrosAbiertos);
-    this.classList.toggle('abierto', FESTIVOS_ESTADO.filtrosAbiertos);
-    // El panel tarda .22s en abrirse/cerrarse (ver CSS); se recalcula la
-    // altura de la lista varias veces durante la transición para que no se
-    // quede corta o le sobre hueco mientras se anima.
-    [0, 90, 180, 260].forEach(function (ms) { setTimeout(function () { ajustarAlturaListaScrollable_('festivos-lista'); }, ms); });
+    abrirFiltroFestivos_(document.getElementById('festivos-filtros-panel').hidden);
   };
+  document.getElementById('festivos-cerrar-filtros').onclick = function () { abrirFiltroFestivos_(false); };
   document.getElementById('festivos-prev').onclick = function () { desplazarSemanaFestivos_(-1); };
   document.getElementById('festivos-next').onclick = function () { desplazarSemanaFestivos_(1); };
-  document.getElementById('festivos-hoy').onclick = function () {
-    FESTIVOS_ESTADO.semanaInicio = lunesDeSemana_(hoyStr());
-    FESTIVOS_ESTADO.filtroDesde = null;
-    FESTIVOS_ESTADO.filtroHasta = null;
-    document.getElementById('festivos-desde').value = '';
-    document.getElementById('festivos-hasta').value = '';
-    cargarFestivos();
+  document.getElementById('festivos-rango-btn').onclick = function () {
+    if (document.getElementById('festivos-cal').hidden) abrirCalendarioFestivos_(); else cerrarCalendarioFestivos_();
   };
 
   let temporizadorBusqueda = null;
@@ -193,6 +186,102 @@ function renderAdminFestivos() {
   window.addEventListener('resize', ajustarAlturasListasConfig_debounced_);
 }
 
+/** Va a la semana de esa fecha (quita el rango de fechas del filtro, si lo hay). */
+function irASemanaFestivos_(fecha) {
+  cerrarCalendarioFestivos_();
+  FESTIVOS_ESTADO.semanaInicio = lunesDeSemana_(fecha);
+  FESTIVOS_ESTADO.filtroDesde = null;
+  FESTIVOS_ESTADO.filtroHasta = null;
+  document.getElementById('festivos-desde').value = '';
+  document.getElementById('festivos-hasta').value = '';
+  cargarFestivos();
+}
+
+/* Calendario que se abre al pulsar la fecha: se elige cualquier día y se va
+ * a su semana (la fila entera se marca). */
+function abrirCalendarioFestivos_() {
+  abrirFiltroFestivos_(false); // no caben los dos abiertos
+  const inicio = FESTIVOS_ESTADO.filtroDesde && FESTIVOS_ESTADO.filtroHasta ? FESTIVOS_ESTADO.filtroDesde : FESTIVOS_ESTADO.semanaInicio;
+  pintarCalendarioFestivos_(anioMesDe(sumarDias_(inicio, 3)));
+  document.getElementById('festivos-cal').hidden = false;
+  document.getElementById('festivos-rango-btn').setAttribute('aria-expanded', 'true');
+  document.addEventListener('mousedown', fueraCalendarioFestivos_, true);
+  document.addEventListener('keydown', teclaCalendarioFestivos_, true);
+}
+function cerrarCalendarioFestivos_() {
+  const cal = document.getElementById('festivos-cal');
+  if (cal) cal.hidden = true;
+  const btn = document.getElementById('festivos-rango-btn');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('mousedown', fueraCalendarioFestivos_, true);
+  document.removeEventListener('keydown', teclaCalendarioFestivos_, true);
+}
+function fueraCalendarioFestivos_(e) {
+  if (!e.target.closest || !e.target.closest('#festivos-cal, #festivos-rango-btn')) cerrarCalendarioFestivos_();
+}
+function teclaCalendarioFestivos_(e) {
+  if (e.key === 'Escape') { cerrarCalendarioFestivos_(); const b = document.getElementById('festivos-rango-btn'); if (b) b.focus(); }
+}
+function pintarCalendarioFestivos_(anioMes) {
+  const cal = document.getElementById('festivos-cal');
+  const hoy = hoyStr();
+  const conRango = FESTIVOS_ESTADO.filtroDesde && FESTIVOS_ESTADO.filtroHasta;
+  const partes = anioMes.split('-').map(Number);
+  let lunes = lunesDeSemana_(anioMes + '-01');
+  let filas = '';
+  for (let s = 0; s < 6; s++) { // siempre 6 semanas: el calendario no cambia de alto
+    let dias = '';
+    for (let d = 0; d < 7; d++) {
+      const f = sumarDias_(lunes, d);
+      dias += '<button type="button" data-fecha="' + f + '" class="' + (anioMesDe(f) !== anioMes ? 'otro-mes ' : '') + (f === hoy ? 'hoy' : '') + '"' +
+        ' aria-label="Semana del ' + formatearFechaCorta_(f) + '">' + Number(f.slice(8)) + '</button>';
+    }
+    filas += '<div class="festivos-cal-semana' + (!conRango && lunes === FESTIVOS_ESTADO.semanaInicio ? ' elegida' : '') + '">' + dias + '</div>';
+    lunes = sumarDias_(lunes, 7);
+  }
+  const flecha = function (delta, texto, d) {
+    return '<button type="button" class="nav" data-mes="' + delta + '" aria-label="' + texto + '" title="' + texto + '"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg></button>';
+  };
+  cal.innerHTML =
+    '<div class="festivos-cal-cab">' + flecha(-1, 'Mes anterior', 'M15 18l-6-6 6-6') +
+      '<span>' + MESES_ES[partes[1] - 1] + ' ' + partes[0] + '</span>' + flecha(1, 'Mes siguiente', 'M9 18l6-6-6-6') + '</div>' +
+    '<div class="festivos-cal-dias">' + ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' + filas;
+  cal.querySelectorAll('[data-mes]').forEach(function (b) {
+    b.onclick = function () { pintarCalendarioFestivos_(sumarMeses_(anioMes, Number(b.getAttribute('data-mes')))); };
+  });
+  cal.querySelectorAll('[data-fecha]').forEach(function (b) {
+    b.onclick = function () { irASemanaFestivos_(b.getAttribute('data-fecha')); };
+  });
+}
+
+/** "21 — 27 dic 2026", "28 dic — 3 ene 2027": sin repetir mes ni año. */
+function formatearRangoCorto_(inicio, fin) {
+  const a = formatearFechaCorta_(inicio).split(' '), b = formatearFechaCorta_(fin);
+  if (inicio === fin) return b;
+  if (inicio.slice(0, 7) === fin.slice(0, 7)) return a[0] + ' — ' + b;
+  return a[0] + ' ' + a[1] + ' — ' + b;
+}
+
+/** Abre o cierra la ventanita del filtro. Al pulsar fuera NO se cierra (a
+ *  propósito): solo con la X, su icono, Escape o al abrir el calendario. */
+function abrirFiltroFestivos_(abrir) {
+  const panel = document.getElementById('festivos-filtros-panel');
+  const btn = document.getElementById('btn-festivos-filtro-toggle');
+  document.removeEventListener('keydown', teclaFiltroFestivos_, true);
+  if (!panel || !btn) return;
+  panel.hidden = !abrir;
+  btn.classList.toggle('abierto', abrir);
+  btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+  if (!abrir) return;
+  document.addEventListener('keydown', teclaFiltroFestivos_, true);
+  document.getElementById('festivos-buscar').focus();
+}
+function teclaFiltroFestivos_(e) {
+  const modal = document.getElementById('modal-overlay');
+  if (modal && modal.style.display === 'flex') return; // Escape es para la ventana de encima
+  if (e.key === 'Escape') { abrirFiltroFestivos_(false); const b = document.getElementById('btn-festivos-filtro-toggle'); if (b) b.focus(); }
+}
+
 function desplazarSemanaFestivos_(delta) {
   if (FESTIVOS_ESTADO.filtroDesde && FESTIVOS_ESTADO.filtroHasta) return; // navegación deshabilitada con rango personalizado
   FESTIVOS_ESTADO.semanaInicio = sumarDias_(FESTIVOS_ESTADO.semanaInicio, delta * 7);
@@ -218,9 +307,10 @@ function cargarFestivos() {
   const inicio = rangoPersonalizado ? FESTIVOS_ESTADO.filtroDesde : FESTIVOS_ESTADO.semanaInicio;
   const fin = rangoPersonalizado ? FESTIVOS_ESTADO.filtroHasta : sumarDias_(FESTIVOS_ESTADO.semanaInicio, 6);
 
-  rangoEl.textContent = formatearFechaCorta_(inicio) + ' — ' + formatearFechaCorta_(fin);
+  cerrarCalendarioFestivos_();
+  rangoEl.textContent = formatearRangoCorto_(inicio, fin);
 
-  ['festivos-prev', 'festivos-next', 'festivos-hoy'].forEach(function (id) {
+  ['festivos-prev', 'festivos-next'].forEach(function (id) {
     const el = document.getElementById(id);
     if (el) el.disabled = rangoPersonalizado;
   });
@@ -287,7 +377,7 @@ function cargarFestivos() {
       aplicarFiltrosFestivos_();
       if (resultado.fallidas && resultado.fallidas.length) {
         mostrarErrorServidor(new Error('No se han podido cargar las anotaciones de: ' +
-          resultado.fallidas.map(formatearFechaCorta_).join(', ') + '. Pulsa «Hoy» o cambia de semana para volver a intentarlo.'));
+          resultado.fallidas.map(formatearFechaCorta_).join(', ') + '. Cambia de semana para volver a intentarlo.'));
       }
     })
     .catch(function (err) {

@@ -937,61 +937,70 @@
   .festivos-stat .valor { font-size: 15px; font-weight: 800; color: var(--ink); }
   .festivos-stat .etiqueta { font-size: 10px; color: var(--ink-soft); font-weight: 600; }
 
-  .festivos-toolbar { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; flex-wrap: wrap; }
-  .festivos-toolbar .rango-label { font-weight: 700; font-size: 13px; flex: 1 1 auto; text-transform: capitalize; }
-  .festivos-toolbar button.nav {
-    background: #eef1f7; border: 1px solid #dde3ee; color: var(--navy); border-radius: 8px;
-    width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  /* Selector de semana, en la misma línea del título */
+  .festivos-semana-nav { position: relative; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .festivos-semana-caja { display: flex; align-items: center; height: 34px; background: #eef1f7; border-radius: 8px; }
+  .festivos-semana-nav button { border: none; background: none; color: var(--navy); font-family: inherit; cursor: pointer; }
+  .festivos-semana-nav button.nav { width: 30px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .festivos-semana-nav button.rango {
+    height: 34px; padding: 0 8px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 7px;
+    min-width: 178px; font-weight: 700; font-size: 13px; white-space: nowrap;
   }
-  .festivos-toolbar button.nav:hover { background: #e1e5eb; }
-  .festivos-toolbar button.nav:disabled { opacity: .4; cursor: not-allowed; }
-  .festivos-toolbar .btn-hoy-festivos {
-    background: #eef1f7; border: 1px solid #dde3ee; color: var(--navy); border-radius: 20px;
-    padding: 5px 12px; font-size: 11.5px; font-weight: 700; flex-shrink: 0;
+  .festivos-semana-nav button:hover:not(:disabled) { background: #dde3ee; }
+  .festivos-semana-nav button.rango[aria-expanded="true"] { background: var(--navy); color: #fff; }
+  .festivos-semana-nav button:focus-visible { outline: 2px solid #2f6fdb; outline-offset: 1px; }
+  .festivos-semana-nav button.nav:disabled { opacity: .4; cursor: not-allowed; }
+  .festivos-cal {
+    position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 60; width: 286px; padding: 12px;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(20, 30, 55, .2);
   }
-  .festivos-toolbar .btn-hoy-festivos:hover { background: #e1e5eb; }
-  .festivos-toolbar .btn-hoy-festivos:disabled { opacity: .4; cursor: not-allowed; }
+  .festivos-cal[hidden] { display: none; }
+  .festivos-cal-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 700; font-size: 14px; color: var(--navy); }
+  .festivos-cal-cab span::first-letter { text-transform: uppercase; }
+  .festivos-cal-cab span { display: inline-block; }
+  .festivos-cal-dias, .festivos-cal-semana { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .festivos-cal-dias span { text-align: center; font-size: 11px; font-weight: 700; color: var(--ink-soft); padding: 4px 0; }
+  .festivos-cal-semana { border-radius: 8px; margin-top: 2px; }
+  .festivos-cal-semana button { height: 32px; font-size: 13px; font-weight: 600; border-radius: 8px; color: var(--ink); }
+  .festivos-cal-semana button.otro-mes { color: #7c8594; font-weight: 500; }
+  .festivos-cal-semana button.hoy { box-shadow: inset 0 0 0 2px var(--amber-dark); }
+  .festivos-cal-semana:hover { background: #e4eaf5; }
+  .festivos-cal-semana.elegida { background: var(--navy); }
+  .festivos-cal-semana.elegida button { color: #fff; }
+  .festivos-cal-semana.elegida button:hover { background: rgba(255, 255, 255, .18) !important; }
 
-  /* ---- Panel de filtros: búsqueda, tipo (segmentado) y rango de fechas ----
-     Se abre/cierra con una animación suave (grid-template-rows 0fr -> 1fr)
-     en vez de un simple display:none/flex, que quedaba como una tira brusca
-     y sin transición. Dentro, dos filas bien separadas en vez de todo
-     apelotonado y envuelto en una sola línea. */
+  /* ---- Ventanita del filtro (debajo de su icono) ---- */
+  .vista-card-header-acciones:has(> .festivos-filtros) { position: relative; }
   .festivos-filtros {
-    display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease;
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: 340px; max-width: calc(100vw - 44px); padding: 14px 16px 16px;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(20, 30, 55, .2);
   }
-  .festivos-filtros.abierta { grid-template-rows: 1fr; margin-bottom: 14px; }
-  .festivos-filtros-inner { overflow: hidden; min-height: 0; }
-  .festivos-filtros-contenido {
-    display: flex; flex-direction: column; gap: 10px;
-    background: #f6f7fa; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+  .festivos-filtros[hidden] { display: none; }
+  @media (max-width: 700px) { .festivos-filtros { right: auto; left: 0; } }
+  .festivos-filtros-cab { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+  .festivos-filtros-cab span { flex: 1 1 auto; font-weight: 700; font-size: 15px; color: var(--navy); }
+  .festivos-filtros-cab button {
+    width: 32px; height: 32px; border: none; border-radius: 8px; background: none; color: var(--ink-soft);
+    display: flex; align-items: center; justify-content: center;
   }
-  .festivos-filtros-fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .festivos-filtro-busqueda {
-    display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--line);
-    border-radius: 8px; padding: 7px 10px; flex: 1 1 auto; min-width: 150px; color: var(--ink-soft);
-  }
-  .festivos-filtro-busqueda input {
-    border: none; outline: none; font-size: 12.5px; flex: 1 1 auto; min-width: 0; color: var(--ink); background: none;
-  }
-  .festivos-filtro-tipo { display: flex; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 2px; flex-shrink: 0; }
+  .festivos-filtros-cab button:hover { background: #eef1f7; color: var(--navy); }
+  .festivos-filtros-tit { display: block; margin: 12px 0 6px; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+  .festivos-filtros-tit small { font-size: 12px; font-weight: 500; }
+  .festivos-filtro-busqueda { display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; height: 36px; color: var(--ink-soft); }
+  .festivos-filtro-busqueda:focus-within { border-color: #2f6fdb; box-shadow: 0 0 0 1px #2f6fdb; }
+  .festivos-filtro-busqueda input { border: none; outline: none; font-size: 13px; flex: 1 1 auto; min-width: 0; color: var(--ink); background: none; }
+  .festivos-filtro-tipo { display: flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
   .festivos-filtro-tipo button {
-    background: none; border: none; border-radius: 6px; padding: 5px 10px; font-size: 11.5px; font-weight: 600;
+    flex: 1 1 auto; height: 30px; background: none; border: none; border-radius: 6px; padding: 0 8px; font-size: 12.5px; font-weight: 600;
     color: var(--ink-soft); white-space: nowrap;
   }
   .festivos-filtro-tipo button.activo { background: var(--navy); color: #fff; }
-  .festivos-filtro-fechas {
-    display: flex; align-items: center; gap: 5px; background: #fff; border: 1px solid var(--line);
-    border-radius: 8px; padding: 5px 9px; flex-shrink: 0; color: var(--ink-soft); font-size: 11px;
-  }
+  .festivos-filtro-fechas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .festivos-filtro-fechas label { font-size: 12px; color: var(--ink-soft); min-width: 0; }
   .festivos-filtro-fechas input[type="date"] {
-    border: none; outline: none; font-size: 12px; color: var(--ink); background: none; max-width: 118px;
+    display: block; width: 100%; box-sizing: border-box; height: 36px; margin-top: 3px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px;
+    font-family: inherit; font-size: 13px; color: var(--ink); background: #fff;
   }
-  .festivos-filtro-limpiar {
-    display: flex; align-items: center; gap: 5px; background: none; border: none; color: var(--ink-soft);
-    font-size: 11.5px; font-weight: 600; padding: 6px 8px; border-radius: 7px; flex-shrink: 0; margin-left: auto;
-  }
-  .festivos-filtro-limpiar:hover { color: var(--danger); background: #fff; }
 
   .festivos-grupo {
     display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 10px;
@@ -1111,14 +1120,6 @@
   #festivos-lista.festivos-con-columnas .festivos-dia-col { min-height: 0; }
   #festivos-lista.festivos-con-columnas .festivos-dia-col-items { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 
-  @media (max-width: 700px) {
-    .festivos-filtros-fila { flex-direction: column; align-items: stretch; }
-    .festivos-filtro-busqueda { flex: 0 0 auto; }
-    .festivos-filtro-tipo { justify-content: space-between; }
-    .festivos-filtro-tipo button { flex: 1 1 auto; text-align: center; }
-    .festivos-filtro-fechas { justify-content: space-between; }
-    .festivos-filtro-fechas input[type="date"] { max-width: none; flex: 1 1 auto; }
-  }
 
   /* ---------- CONFIGURACIÓN: "Configuración agencias" ---------- */
   .emails-config-toolbar { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; flex-wrap: wrap; }
@@ -6841,7 +6842,7 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
 .gestor-bloqagr-lista { margin-top: 10px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: #f9fafb; font-size: 13px; }
 .gestor-bloqagr-lista small { color: var(--ink-soft); }
 .gestor-bloqagr-lista div { margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--ink-soft); }
-/* Bloqueos y cambios: contadores en el centro de la línea del título. */
+/* Bloqueos y cambios: contadores a la derecha, en la línea del título. */
 .festivos-stats-mini { margin: 0; gap: 10px; justify-content: center; flex-wrap: nowrap; }
 .festivos-stats-mini .festivos-stat { flex: 0 0 auto; min-width: 0; padding: 7px 18px 7px 9px; gap: 9px; border-radius: 10px; }
 .festivos-stats-mini .festivos-stat .icono { width: 28px; height: 28px; border-radius: 8px; }
@@ -6849,9 +6850,9 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
 .festivos-stats-mini .festivos-stat .txt { flex-direction: row; align-items: baseline; gap: 5px; }
 .festivos-stats-mini .festivos-stat .valor { font-size: 18px; }
 .festivos-stats-mini .festivos-stat .etiqueta { font-size: 13px; }
-@media (min-width: 1101px) {
-  .vista-card-header:has(> .festivos-stats-mini) { display: grid; grid-template-columns: 1fr auto 1fr; }
-  .vista-card-header:has(> .festivos-stats-mini) .vista-card-header-acciones { justify-self: end; }
+@media (min-width: 1281px) {
+  .vista-card-header:has(> .festivos-stats-mini) { display: grid; grid-template-columns: 1fr auto auto auto; gap: 26px; margin-bottom: 16px; }
+  .vista-card-header:has(> .festivos-stats-mini) .vista-card-header-acciones { justify-self: end; gap: 12px; }
 }
 @media (max-width: 1500px) {
   .festivos-stats-mini { gap: 7px; }
@@ -6860,7 +6861,11 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
   .festivos-stats-mini .festivos-stat .valor { font-size: 16px; }
   .festivos-stats-mini .festivos-stat .etiqueta { font-size: 12px; }
 }
-@media (max-width: 1100px) { .festivos-stats-mini { order: 3; width: 100%; } }
+@media (min-width: 1501px) { .vista-card-header:has(> .festivos-stats-mini) { gap: 40px; } }
+@media (max-width: 1280px) {
+  .vista-card-header:has(> .festivos-stats-mini) { gap: 14px 24px; }
+  .festivos-stats-mini { order: 3; width: 100%; justify-content: flex-start; }
+}
 @media (max-width: 700px) {
   .festivos-stats-mini { gap: 5px; }
   .festivos-stats-mini .festivos-stat { flex: 1 1 0; justify-content: center; padding: 5px 4px; gap: 5px; }
