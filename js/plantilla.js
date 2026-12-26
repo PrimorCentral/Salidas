@@ -2069,12 +2069,12 @@ function abrirModalEditarTiendaPlantilla_(row) {
 
 /** Conteo especial: repetir una tienda en su MISMA ruta (otra vuelta del
  *  camión). Se crea otra fila de la tienda al final de la ruta, con sus
- *  propias casillas; sale marcada como «Repetida» y se coloca arrastrándola. */
+ *  casillas enlazadas (mismos palets); sale marcada como «Repetida» y se coloca arrastrándola. */
 function repetirTiendaPlantilla_(row, nombre) {
   abrirConfirmPuntualPlantilla_(
     'Repetir tienda en esta ruta',
     '<p><b>' + escapeHtml(nombre || '') + '</b> saldrá otra vez en esta misma ruta, solo este día.</p>' +
-    '<p>Se añade al final de la ruta, con sus propias casillas. Luego puedes arrastrarla a su sitio.</p>',
+    '<p>Se añade al final de la ruta. Son los mismos palets: lo que se ponga en una sale en la otra y se cuenta una sola vez. Al ajustar la carga se decide cuántos van en cada una.</p><p>Luego puedes arrastrarla a su sitio.</p>',
     'Repetir',
     function () {
       llamarApi_('repetirTiendaPlantilla', [PLANTILLA_ESTADO.dia, row])
@@ -4105,7 +4105,7 @@ function extrasDoblePuntualPlantillaHtml_(p) {
       const clase = x.valor === 'destino' || x.valor === 'ambas' ? '' : (x.valor === 'bloqueado' ? ' activo' : ' en-origen');
       const titulo = x.etiqueta + ': ' + (x.valor === 'destino'
         ? 'se mete aquí, en ' + aqui
-        : x.valor === 'ambas' ? 'se mete en las dos: cada agrupación pone su número y se suman'
+        : x.valor === 'ambas' ? 'sale en las dos con el mismo número (son los mismos palets)'
         : x.valor === 'bloqueado' ? 'bloqueado este día (sale "NO" en las dos)' : 'se mete en ' + siempre + ' (aquí sale "NO")') +
         (puedeEditarPlantilla_() ? '. Pulsa para cambiarlo' : '');
       return '<button type="button" class="plantilla-tienda-bloqueo' + clase + '" data-extras-puntual="' + escapeAttr(p.id) + '" title="' + escapeAttr(titulo) + '"' + (puedeEditarPlantilla_() ? '' : ' disabled') + '>' +
@@ -4150,7 +4150,7 @@ function abrirModalExtrasDoblePlantilla_(puntualId) {
     const todas = marcadoTodas ? marcadoTodas.checked : hermanas.length > 0;
     custom.innerHTML =
       '<p class="plantilla-extras-ayuda">Solo este día. La tienda sale por <b>' + escapeHtml(aqui) + '</b> y por <b>' + escapeHtml(siempre) +
-        '</b>: elige en cuál se mete cada casilla (en la otra sale "NO").' + (conAmbas ? ' Con <b>En ambas</b>, cada una pone su número y se suman.' : '') + '</p>' +
+        '</b>: elige en cuál se mete cada casilla (en la otra sale "NO").' + (conAmbas ? ' Con <b>En ambas</b>, sale el mismo número en las dos.' : '') + '</p>' +
       '<div class="gestor-extras plantilla-extras-modal">' +
         (partesFijas.length
           ? '<div class="gestor-extras-fijas" title="El sobrestock de cada nave va con la agrupación por la que sale esa nave"><span>SOBRESTOCK</span> ' + partesFijas.join(' · ') + '</div>'
@@ -5094,7 +5094,7 @@ function abrirModalDobleSalidaPlantilla_(row) {
       const fija = !enDestino.has(c);
       b.classList.toggle('activa', fija || enLasDos.has(c));
       b.classList.toggle('fija', fija);
-      b.title = fija ? 'No sale por la nueva, así que sale aquí' : 'Márcala si esta nave sale también por aquí (cada agencia con su número)';
+      b.title = fija ? 'No sale por la nueva, así que sale aquí' : 'Márcala si esta nave sale también por aquí (con el mismo número en las dos)';
     });
     const etq = function (c) { return NAVES.filter(function (n) { return n.c === c; })[0].e; };
     const lDest = NAVES.filter(function (n) { return enDestino.has(n.c); }).map(function (n) { return n.c; });

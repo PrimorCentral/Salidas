@@ -6867,3 +6867,13 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
   .festivos-stats-mini .festivos-stat .icono { display: none; }
   .festivos-stats-mini .festivos-stat .etiqueta { font-size: 11px; }
 }
+
+/* Tiendas repetidas vinculadas (mismos palets en dos filas o agrupaciones) */
+.aviso-vinculada {
+  display: inline-flex; align-items: center; gap: 4px; vertical-align: -2px; margin-left: 6px; min-height: 20px;
+  padding: 0 5px; border-radius: 10px; background: #e4e0fb; color: #3c3489;
+  font-size: 10px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; cursor: help;
+}
+.aviso-vinculada.con-carga { background: #fdeccd; color: #7a4a00; padding: 0 8px; }
+table.conteo tr[data-repetida-de] input.celda-total-visual { color: #6b6a99; background: #f3f1fd; border: 1px dashed #b7b0ec; }
+table.conteo.conteo-ajustado tr[data-repetida-de] input.celda-total-visual { color: inherit; background: inherit; border-style: solid; }

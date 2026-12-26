@@ -176,6 +176,54 @@ function quitarMarcaRepetida(nombre) {
   return String(nombre || '').replace(RE_TIENDA_REPETIDA_, '');
 }
 
+/* -- Tiendas repetidas VINCULADAS --
+ * Son los mismos palets: el número que se pone en una sale en las demás.
+ *  - En la misma agrupación: solo se guarda en la 1ª vez (la "principal") y
+ *    las demás la copian en pantalla (t.repetidaDe = fila de la principal).
+ *    Su TOTAL no se vuelve a sumar.
+ *  - En otra agrupación: las enlaza el servidor (t.vinculada). */
+
+/** Enlaza en los datos del día las repetidas de una misma agrupación. Las
+ *  que ya tienen números propios (conteos de antes) se dejan como están. */
+function enlazarRepetidasMismaRuta_(data) {
+  const CAMPOS = ['c60', 'pta', 'cart', 'sobrestock60', 'sobrestockPta', 'sobrestockCart', 'cexpress', 'peso', 'viernes', 'casillaDomingo', 'pdte'];
+  const vacio = function (v) { return v === null || v === undefined || v === '' || String(v).toUpperCase() === 'NO'; };
+  (data.secciones || []).forEach(function (s) {
+    const tiendas = (s.tiendas || []).filter(function (t) { return !t.cerrada && !t.salePorExcepcion; });
+    if (!tiendas.some(function (t) { return vueltaTiendaRepetida(t.nombre); })) return;
+    const grupos = {};
+    tiendas.forEach(function (t) { const n = quitarMarcaRepetida(t.nombre); (grupos[n] = grupos[n] || []).push(t); });
+    Object.keys(grupos).forEach(function (n) {
+      const g = grupos[n].sort(function (a, b) { return vueltaTiendaRepetida(a.nombre) - vueltaTiendaRepetida(b.nombre); });
+      const principal = g[0];
+      g.slice(1).forEach(function (t) {
+        if (!CAMPOS.every(function (c) { return vacio(t[c]); })) return;
+        t.repetidaDe = principal.row;
+        t.total = '';
+        CAMPOS.forEach(function (c) { t[c] = principal[c]; });
+        t.forzados = principal.forzados;
+      });
+    });
+  });
+}
+
+/** Etiqueta al lado del nombre cuando los palets son los mismos que en otra
+ *  agrupación: icono de enlace y, si la otra ya se lleva parte, cuántos. */
+function etiquetaVinculadaHtml_(vinculada) {
+  if (!vinculada || !vinculada.length) return '';
+  const cargados = vinculada.reduce(function (s, v) { return s + (Number(v.cargado) || 0); }, 0);
+  const titulo = vinculada.map(function (v) {
+    const n = parsearNombreAgrupacion(v.agrupacion);
+    const nombre = n.titulo + (n.ubicacion ? ' (' + n.ubicacion + ')' : '');
+    return v.cargado == null ? 'Mismos palets que en ' + nombre + ': lo que se ponga aquí sale también allí'
+      : Number(v.cargado) === 1 ? '1 palet ya va cargado en ' + nombre + ': aquí queda el resto'
+      : v.cargado + ' palets ya van cargados en ' + nombre + ': aquí queda el resto';
+  }).join('\n');
+  return '<span class="aviso-vinculada' + (cargados ? ' con-carga' : '') + '" title="' + escapeAttr(titulo) + '">' +
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>' +
+    (cargados ? cargados + (cargados === 1 ? ' YA CARGADO' : ' YA CARGADOS') : '') + '</span>';
+}
+
 /** Icono de flechas en círculo (repetida). */
 function svgTiendaRepetida_(tam) {
   tam = tam || 12;

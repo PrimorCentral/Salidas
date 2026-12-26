@@ -253,8 +253,8 @@ function filaHtml(t, esPrimeraDeGrupo, esUltimaDeGrupo, tienePeso, tieneCExpress
     if (f) return f;
     return '<input class="celda" data-campo="' + campo + '" type="number"' + (step ? ' step="' + step + '"' : '') + ' value="' + (valor == null ? '' : valor) + '">';
   };
-  return '<tr class="' + (claseGrupo.trim() + claseExcepcionEntrada + claseDoble).trim() + '" data-row="' + t.row + '" data-limite="' + escapeAttr(textoLimite_(t.limite)) + '" data-nombre="' + escapeAttr(t.nombre) + '"' + atrGrupo + tituloEntrada + '>' +
-    '<td class="nombre">' + escapeHtml(nombreLimpio) + badgeHtml + avisoPuntualHtml + notaHtml + avisoDobleHtml + '</td>' +
+  return '<tr class="' + (claseGrupo.trim() + claseExcepcionEntrada + claseDoble).trim() + '" data-row="' + t.row + '" data-limite="' + escapeAttr(textoLimite_(t.limite)) + '" data-nombre="' + escapeAttr(t.nombre) + '"' + (t.repetidaDe ? ' data-repetida-de="' + escapeAttr(t.repetidaDe) + '"' : '') + atrGrupo + tituloEntrada + '>' +
+    '<td class="nombre">' + escapeHtml(nombreLimpio) + badgeHtml + avisoPuntualHtml + notaHtml + avisoDobleHtml + etiquetaVinculadaHtml_(t.vinculada) + '</td>' +
     celdaLimiteHtml_(t) +
     (tieneViernes ? (celdaExtraFuera('viernes') && !t.excluidaViernes ? '<td>' + celdaExtraFuera('viernes') + '</td>' : celdaViernesHtml_(t)) : '') +
     (tieneDomingo ? (celdaExtraFuera('casillaDomingo') && !t.excluidaDomingo ? '<td>' + celdaExtraFuera('casillaDomingo') + '</td>' : celdaDomingoHtml_(t)) : '') +
@@ -322,8 +322,22 @@ function attachCalculoYValidacion(tr) {
   // agencia en previsión/definitivo — esos siguen leyendo solo el campo
   // "total" real, sin PDTE. El aviso de límite de esta fila (validar(),
   // más abajo) sí suma el PDTE.
+  // Repetida en la misma agrupación: enseña los números de la principal,
+  // pero su "total" real se queda vacío para que no se sumen dos veces.
+  const esRepetida = tr.hasAttribute('data-repetida-de');
+  function sumaCasillas() {
+    return [c60Input, ptaInput, cartInput, cexpressInput].concat(sobrestockInputs)
+      .reduce(function (a, i) { return a + (i ? (parseFloat(i.value) || 0) : 0); }, 0);
+  }
   function recalcTotalVisual() {
     if (!totalVisualInput) return;
+    if (esRepetida) {
+      const suma = sumaCasillas() + (pdteInput ? (parseFloat(pdteInput.value) || 0) : 0) + valorViernes() + valorDomingo();
+      const hay = [c60Input, ptaInput, cartInput].some(function (i) { return i.value !== '' && !i.classList.contains('celda-no'); });
+      totalVisualInput.value = (hay || suma) ? suma : '';
+      totalVisualInput.title = 'Tienda repetida: son los mismos palets que en su otra fila. No se vuelven a sumar.';
+      return;
+    }
     const real = totalInput.value === '' ? 0 : (parseFloat(totalInput.value) || 0);
     const pdte = (pdteInput && pdteInput.value !== '') ? (parseFloat(pdteInput.value) || 0) : 0;
     const vie = valorViernes();
@@ -336,7 +350,9 @@ function attachCalculoYValidacion(tr) {
   }
 
   function recalcTotal() {
-    if (c60Input.value === '' && ptaInput.value === '' && cartInput.value === '' && (!cexpressInput || cexpressInput.value === '') && sobrestockInputs.every(function (i) { return i.value === '' || i.classList.contains('celda-no'); })) {
+    if (esRepetida) {
+      totalInput.value = '';
+    } else if (c60Input.value === '' && ptaInput.value === '' && cartInput.value === '' && (!cexpressInput || cexpressInput.value === '') && sobrestockInputs.every(function (i) { return i.value === '' || i.classList.contains('celda-no'); })) {
       totalInput.value = '';
     } else {
       const m = parseFloat(c60Input.value) || 0;
@@ -354,6 +370,7 @@ function attachCalculoYValidacion(tr) {
     tr.classList.remove('fila-aviso', 'fila-alerta');
     nota.textContent = '';
     nota.className = 'diff-nota';
+    if (esRepetida) return; // el límite se mira en la fila principal
 
     const vie = valorViernes();
     const dom = valorDomingo();
@@ -413,6 +430,7 @@ function attachCalculoYValidacion(tr) {
   if (domingoInput) domingoInput.addEventListener('input', function () { validar(); recalcTotalVisual(); });
   validar();
   recalcTotalVisual();
+  tr._recalcTotalVisual = recalcTotalVisual;
 }
 
 /**
@@ -425,6 +443,12 @@ function attachCalculoYValidacion(tr) {
 function attachForzarNo(tr) {
   tr.querySelectorAll('input.celda-no').forEach(function (input) {
     input.addEventListener('click', function () {
+      // Repetida: se fuerza en la fila principal (la que se guarda).
+      if (tr.hasAttribute('data-repetida-de')) {
+        const principal = tr.parentNode.querySelector('tr[data-row="' + tr.getAttribute('data-repetida-de') + '"] input[data-campo="' + input.getAttribute('data-campo') + '"]');
+        if (principal && principal.classList.contains('celda-no')) principal.click();
+        return;
+      }
       // Forzar palets en una casilla "NO" requiere el permiso
       // "forzar_palets" (los administradores siempre pueden). El servidor
       // (guardar_conteo) también lo comprueba, así que esto es solo para
@@ -453,6 +477,46 @@ function attachForzarNo(tr) {
         }
       );
     });
+  });
+}
+
+/**
+ * Tiendas repetidas en la misma agrupación: lo que se escribe en una fila
+ * sale en todas. La fila principal es la que se guarda; las demás la copian.
+ */
+function attachRepetidas(tableWrap) {
+  const porPrincipal = {};
+  tableWrap.querySelectorAll('table.conteo tbody tr[data-repetida-de]').forEach(function (tr) {
+    const k = tr.getAttribute('data-repetida-de');
+    (porPrincipal[k] = porPrincipal[k] || []).push(tr);
+  });
+  const copiable = function (inp) { return inp && !inp.classList.contains('celda-no') && !inp.classList.contains('celda-otra-agencia'); };
+  const SEL = 'input.celda[data-campo]:not(.celda-total):not(.celda-total-visual)';
+  Object.keys(porPrincipal).forEach(function (k) {
+    const principal = tableWrap.querySelector('tr[data-row="' + k + '"]:not([data-repetida-de])');
+    if (!principal) return;
+    const copias = porPrincipal[k];
+    const copiar = function () {
+      copias.forEach(function (tr) {
+        principal.querySelectorAll(SEL).forEach(function (inp) {
+          const c = tr.querySelector('input[data-campo="' + inp.getAttribute('data-campo') + '"]');
+          if (copiable(inp) && copiable(c) && c.value !== inp.value) c.value = inp.value;
+        });
+        if (tr._recalcTotalVisual) tr._recalcTotalVisual();
+      });
+    };
+    principal.querySelectorAll(SEL).forEach(function (inp) { inp.addEventListener('input', copiar); });
+    copias.forEach(function (tr) {
+      tr.querySelectorAll(SEL).forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          const p = principal.querySelector('input[data-campo="' + inp.getAttribute('data-campo') + '"]');
+          if (!copiable(p) || p.value === inp.value) return;
+          p.value = inp.value;
+          p.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      });
+    });
+    copiar();
   });
 }
 
@@ -561,6 +625,9 @@ function recogerFilas(tableWrap) {
     // destino. Si no se salta, al no encontrar las casillas el guardado
     // fallaba y el botón de verificar se quedaba cargando para siempre.
     if (tr.classList.contains('fila-sale-excepcion')) return;
+    // Repetida en la misma agrupación: sus números son los de la fila
+    // principal, que es la única que se guarda.
+    if (tr.hasAttribute('data-repetida-de')) return;
     // "row" es ahora el UUID de tiendas_ruta (antes era el nº de fila de
     // la hoja de Google Sheets), así que NO se convierte con Number().
     const row = tr.getAttribute('data-row');

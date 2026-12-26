@@ -459,6 +459,49 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   function puedeAjustarCarga_() {
     return editable && seccion.estado !== 'enviado' && tienePermiso('ajustar_carga');
   }
+  // Grupo de palets de una fila (o null), para la ventana de ajustar carga.
+  function grupoDeFila_(tr) {
+    const gid = tr.getAttribute('data-nota-grupo');
+    if (!gid) return null;
+    const cab = tableWrap.querySelector('tr[data-nota-grupo-header="' + gid + '"] .grupo-header-chip');
+    const lim = parseFloat(tr.getAttribute('data-nota-limite'));
+    return {
+      id: gid,
+      texto: cab ? (cab.getAttribute('data-nota-base') || '') : '',
+      limite: isNaN(lim) ? null : lim,
+      total: tr.getAttribute('data-nota-grupo-tipo') === 'total'
+    };
+  }
+  // Agrupaciones con las que comparte los palets (las enlaza el servidor).
+  function vinculadaDeFila_(tr) {
+    const row = tr.getAttribute('data-row');
+    const t = seccion.tiendas.find(function (x) { return String(x.row) === row; });
+    return (t && t.vinculada) || null;
+  }
+  const hayVinculadas_ = seccion.tiendas.some(function (t) { return t.vinculada && t.vinculada.length; });
+  // { 'TIENDA (2ª)': 'TIENDA' } de las repetidas en esta misma agrupación.
+  function repetidasDeAqui_() {
+    const res = {};
+    filasCargaActuales_().forEach(function (f) { if (f.repetidaDe) res[f.nombre] = f.repetidaDe; });
+    return res;
+  }
+  // Lista de carga con lo contado de las repetidas repartido según lo que
+  // carga cada fila (lo que sobra se queda en la principal).
+  function listaRepartida_(lista) {
+    const rep = repetidasDeAqui_();
+    if (!Array.isArray(lista) || !Object.keys(rep).length) return lista;
+    const res = lista.map(function (t) { return Object.assign({}, t); });
+    const por = {};
+    res.forEach(function (t) { por[t.tienda] = t; });
+    res.forEach(function (t) {
+      const p = por[rep[t.tienda]];
+      if (!p || t.cerrada || p.cerrada || Number(t.contados)) return;
+      const n = Math.min(Number(t.cargar) || 0, Math.max(0, (Number(p.contados) || 0) - (Number(p.cargar) || 0)));
+      t.contados = n;
+      p.contados = (Number(p.contados) || 0) - n;
+    });
+    return res;
+  }
   // Tiendas de la tabla con lo contado AHORA (TOTAL en pantalla), su límite
   // y VIERNES + DOMINGO (cuentan para el límite, no van en la carga).
   function filasCargaActuales_() {
@@ -468,6 +511,16 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
       const nombre = tr.getAttribute('data-nombre') || '';
       if (!nombre) return;
       if (tr.classList.contains('fila-cerrada')) { filas.push({ nombre: nombre, cerrada: true }); return; }
+      // Repetida en esta misma agrupación: son los palets de la fila
+      // principal, así que aquí no cuenta nada (al ajustar la carga se
+      // reparten entre las dos).
+      if (tr.hasAttribute('data-repetida-de')) {
+        const principal = tableWrap.querySelector('tr[data-row="' + tr.getAttribute('data-repetida-de') + '"]:not([data-repetida-de])');
+        filas.push({ nombre: nombre, contados: 0, limite: parseFloat(tr.getAttribute('data-limite')), otros: 0, sobrestock: 0, sobrestockTexto: '',
+          naves: { c60: 0, pta: 0, cart: 0 }, navesSob: { c60: 0, pta: 0, cart: 0 }, grupo: grupoDeFila_(tr),
+          repetidaDe: principal ? principal.getAttribute('data-nombre') : '' });
+        return;
+      }
       const totalInput = tr.querySelector('input[data-campo="total"]');
       const valor = totalInput ? parseFloat(totalInput.value) : NaN;
       const viernesInput = tr.querySelector('input[data-campo="viernes"]');
@@ -502,18 +555,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
       });
       // Grupo de palets de la tienda (si lo tiene): para pintarlo en la
       // ventana de ajustar carga con su límite.
-      let grupo = null;
-      const gid = tr.getAttribute('data-nota-grupo');
-      if (gid) {
-        const cab = tableWrap.querySelector('tr[data-nota-grupo-header="' + gid + '"] .grupo-header-chip');
-        const lim = parseFloat(tr.getAttribute('data-nota-limite'));
-        grupo = {
-          id: gid,
-          texto: cab ? (cab.getAttribute('data-nota-base') || '') : '',
-          limite: isNaN(lim) ? null : lim,
-          total: tr.getAttribute('data-nota-grupo-tipo') === 'total'
-        };
-      }
+      const grupo = grupoDeFila_(tr);
       filas.push({
         nombre: nombre,
         contados: isNaN(valor) ? 0 : valor,
@@ -523,7 +565,8 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         sobrestockTexto: sobPartes.join(', ').replace(/, ([^,]*)$/, ' y $1'),
         naves: naves,
         navesSob: navesSob,
-        grupo: grupo
+        grupo: grupo,
+        vinculada: vinculadaDeFila_(tr)
       });
     });
     return filas;
@@ -583,12 +626,16 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     const ahora = {};
     filasCargaActuales_().forEach(function (f) { if (!f.cerrada) ahora[f.nombre] = f; });
     let cambiado = false;
+    const rep = repetidasDeAqui_();
+    const enRepetidas = {};
+    Object.keys(rep).forEach(function (n) { if (deLista[n]) enRepetidas[rep[n]] = (enRepetidas[rep[n]] || 0) + (Number(deLista[n].cargar) || 0); });
     Object.keys(deLista).forEach(function (nombre) {
       const t = deLista[nombre], f = ahora[nombre];
       const contados = Number(t.contados) || 0;
       if (!f || f.contados !== contados) { if (contados || f) cambiado = true; return; }
       Object.keys(cargar).forEach(function (n) { cargar[n] += f.naves[n]; });
-      const aCargar = t.cargar === null || t.cargar === undefined ? contados : Number(t.cargar);
+      // Con la tienda repetida, lo que se carga es lo de todas sus filas.
+      const aCargar = (t.cargar === null || t.cargar === undefined ? contados : Number(t.cargar)) + (enRepetidas[nombre] || 0);
       if (aCargar >= contados) return;
       repartoQuitados_(filaDe[nombre], nombre, contados - aCargar).forEach(function (p) {
         const sob = CAMPOS_SOBRESTOCK_.find(function (x) { return x.campo === p.campo; });
@@ -930,14 +977,20 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     const inputsOriginal = original.querySelectorAll('input');
     tabla.querySelectorAll('input').forEach(function (inp, i) { if (inputsOriginal[i]) inp.value = inputsOriginal[i].value; });
     tabla.querySelectorAll('input, button').forEach(function (el) { el.disabled = true; el.tabIndex = -1; });
+    // Repetidas: la principal enseña lo suyo y las demás, los palets que se
+    // le quitan a ella (en el mismo orden) hasta completar su carga.
+    const quitadosDe = {};
     tabla.querySelectorAll('tbody tr').forEach(function (tr) {
       const nombre = tr.getAttribute('data-nombre');
+      if (tr.hasAttribute('data-repetida-de')) return;
       if (!nombre || tr.classList.contains('fila-cerrada') || !Object.prototype.hasOwnProperty.call(ajustes, nombre)) return;
       const totalIn = tr.querySelector('input[data-campo="total"]');
       if (!totalIn) return;
       const contados = parseFloat(totalIn.value) || 0;
       const cargar = Number(ajustes[nombre]) || 0;
-      repartoQuitados_(tr, nombre, contados - cargar).forEach(function (p) {
+      const pasosQuitar = repartoQuitados_(tr, nombre, contados - cargar);
+      quitadosDe[tr.getAttribute('data-row')] = pasosQuitar.map(function (p) { return { campo: p.campo, palets: p.palets }; });
+      pasosQuitar.forEach(function (p) {
         const inp = tr.querySelector('input[data-campo="' + p.campo + '"]');
         const v = parseFloat(inp.value) || 0;
         const q = p.palets;
@@ -966,6 +1019,31 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         pesoIn.value = kg || '';
       }
       tr.classList.add('fila-ajustada');
+    });
+    tabla.querySelectorAll('tbody tr[data-repetida-de]').forEach(function (tr) {
+      const cargar = Number(ajustes[tr.getAttribute('data-nombre')]) || 0;
+      const pasos = quitadosDe[tr.getAttribute('data-repetida-de')] || [];
+      tr.querySelectorAll('input[data-campo]').forEach(function (inp) {
+        if (!inp.classList.contains('celda-no') && !inp.classList.contains('celda-otra-agencia')) inp.value = '';
+      });
+      const pone = {};
+      let resto = cargar;
+      pasos.forEach(function (p) {
+        const n = Math.min(resto, p.palets);
+        p.palets -= n; resto -= n;
+        if (n > 0) pone[p.campo] = (pone[p.campo] || 0) + n;
+      });
+      ['c60', 'pta', 'cart'].concat(Object.keys(pone)).forEach(function (campo) {
+        const inp = tr.querySelector('input[data-campo="' + campo + '"]');
+        if (!inp || inp.classList.contains('celda-no') || inp.classList.contains('celda-otra-agencia')) return;
+        inp.value = pone[campo] || 0;
+        if (pone[campo]) inp.classList.add('celda-ajustada');
+      });
+      ['total', 'totalVisual'].forEach(function (campo) {
+        const inp = tr.querySelector('input[data-campo="' + campo + '"]');
+        if (inp) inp.value = cargar;
+      });
+      if (cargar) tr.classList.add('fila-ajustada');
     });
     // La vista de la carga va "a pelo": sin avisos de límite ni notas
     // debajo del TOTAL (eso se ve en "Ver conteo real sin ajustar").
@@ -1074,6 +1152,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         delete VISTA_CONTEO_REAL_[fecha + '|' + seccion.nombre];
         actualizarEstadoCarga_();
         refrescarFacturacion_();
+        if (hayVinculadas_) refrescarConteoDiaTrasEnvio_();
         cerrarModal();
         mostrarToast('Conteo desbloqueado: ya se ve el conteo real');
       })
@@ -1126,10 +1205,12 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     // Límite de palets de cada tienda (ya resuelto: el de ese día o el general).
     const limites = {};
     filasCargaActuales_().forEach(function (f) { if (!f.cerrada) limites[f.nombre] = f.limite; });
+    const navesInfo = info ? navesDeLista_(info.lista) : null;
+    if (info) info.lista = listaRepartida_(info.lista);
     mostrarModalListaCarga(info, titulo, fechaTexto, {
       revisar: revisar,
       limites: limites,
-      naves: info ? navesDeLista_(info.lista) : null,
+      naves: navesInfo,
       // Tiendas de otra agrupación que van en este camión.
       otras: otrasAgrupacionDia_(fecha).filter(function (o) { return o.destino === seccion.nombre; }),
       soloLectura: !puede && !(c && c.origen === 'definitivo') && seccion.estado !== 'enviado',
@@ -1344,6 +1425,8 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
           // «Facturar» depende de que haya carga ajustada: se refresca ya,
           // sin tener que recargar el cuadrante.
           refrescarFacturacion_();
+          // Lo que carga esta se descuenta de las otras agrupaciones.
+          if (hayVinculadas_) refrescarConteoDiaTrasEnvio_();
           done(true);
         })
         .catch(function (err) {
@@ -1502,7 +1585,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     const elV = header.querySelector('.total-viernes-valor');
     if (elV) {
       let sumaV = 0;
-      tableWrap.querySelectorAll('input[data-campo="viernes"]').forEach(function (inp) {
+      tableWrap.querySelectorAll('tr:not([data-repetida-de]) input[data-campo="viernes"]').forEach(function (inp) {
         const v = parseFloat(inp.value);
         if (!isNaN(v)) sumaV += v;
       });
@@ -1511,7 +1594,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     const elD = header.querySelector('.total-domingo-valor');
     if (elD) {
       let sumaD = 0;
-      tableWrap.querySelectorAll('input[data-campo="casillaDomingo"]').forEach(function (inp) {
+      tableWrap.querySelectorAll('tr:not([data-repetida-de]) input[data-campo="casillaDomingo"]').forEach(function (inp) {
         const v = parseFloat(inp.value);
         if (!isNaN(v)) sumaD += v;
       });
@@ -1688,7 +1771,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     marcarGuardando(panel, true);
     guardandoAhora_ = true;
     if (btnGuardarConteo) btnGuardarConteo.disabled = true;
-    llamarApi_('guardarConteo', [dia, filas, fecha, seccion.nombre])
+    llamarApi_('guardarConteo', [dia, filas, fecha, seccion.nombre, hayVinculadas_])
       .then(function (res) {
         confirmarOriginalesConteo_(filas);
         if (res && res.conflictos && res.conflictos.length) avisarConflictosConteo_(res.conflictos);
@@ -1697,6 +1780,8 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         if (btnGuardarConteo) btnGuardarConteo.disabled = false;
         marcarTodoGuardado_();
         marcarGuardadoAhora_();
+        // Tiendas que salen también por otra agrupación: se pinta allí ya.
+        if (res && res.vinculadas) refrescarConteoDiaTrasEnvio_();
         if (onDone) onDone(true);
       })
       .catch(function (err) {
@@ -1772,7 +1857,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         fila[c.campo] = c.habia;
         btn.disabled = true;
         btn.textContent = 'Guardando…';
-        llamarApi_('guardarConteo', [dia, [fila], fecha, seccion.nombre])
+        llamarApi_('guardarConteo', [dia, [fila], fecha, seccion.nombre, hayVinculadas_])
           .then(function () {
             const input = tableWrap.querySelector('tr[data-row="' + c.row + '"] input[data-campo="' + c.campo + '"]');
             if (input) {
@@ -1891,6 +1976,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     }
   });
 
+  attachRepetidas(tableWrap);
   attachValidacionGrupos(tableWrap);
 
   /* ---------- VERIFICAR CONTEO (por nave) ---------- */
@@ -2440,6 +2526,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     const pesoFaltante = [];
     tableWrap.querySelectorAll('table.conteo tbody tr').forEach(function (tr) {
       if (tr.classList.contains('fila-grupo-header') || tr.classList.contains('fila-cerrada') || tr.classList.contains('fila-sale-excepcion')) return;
+      if (tr.hasAttribute('data-repetida-de')) return; // mismos palets que su fila principal
       totalTiendas++;
       const totalInput = tr.querySelector('input[data-campo="total"]');
       const valor = totalInput ? parseFloat(totalInput.value) : NaN;

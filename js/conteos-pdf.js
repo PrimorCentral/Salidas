@@ -43,6 +43,17 @@ function blancosExtrasPdf_(seccion) {
   return [].concat(seccion.tienePeso ? [''] : []).concat(seccion.tieneCExpress ? [''] : []).concat(seccion.tieneSobrestock ? ['', '', ''] : []);
 }
 
+/** Repetida en la misma agrupación, en el conteo sin ajustar: su TOTAL va
+ *  entre paréntesis («(5)») porque son los palets de la otra fila y no se
+ *  suman otra vez. Devuelve null si la fila es normal. */
+function totalRepetidaPdf_(tr) {
+  if (!tr.hasAttribute('data-repetida-de')) return null;
+  const real = tr.querySelector('input[data-campo="total"]');
+  if (real && real.value !== '') return null; // carga ajustada: lleva los suyos
+  const vis = tr.querySelector('input[data-campo="totalVisual"]');
+  return vis && vis.value !== '' ? '(' + vis.value + ')' : '';
+}
+
 /** Lee de la tabla en pantalla (no de "seccion", para incluir cambios aún
  *  sin guardar) las filas [tienda, límite, (VIERNES), (DOMINGO), 60, PTA, CART., (PESO), (C.EXPRESS), (SOBR. 60, SOBR. PTA, SOBR. CART.), PDTE, TOTAL].
  *  Con VIERNES / DOMINGO, el TOTAL de cada tienda los incluye (como en
@@ -113,6 +124,15 @@ function leerFilasPdfSeccion_(tableWrap, seccion) {
         totalTienda = String((parseFloat(totalTienda) || 0) + dom);
       }
       celdaDomingo = [domTxt];
+    }
+
+    // Repetida: ni el TOTAL ni VIERNES / DOMINGO se suman otra vez.
+    const totalRepetida = totalRepetidaPdf_(tr);
+    if (tr.hasAttribute('data-repetida-de')) {
+      const entre = function (v) { return isNaN(parseFloat(v)) ? v : '(' + v + ')'; };
+      celdaViernes = celdaViernes.map(entre);
+      celdaDomingo = celdaDomingo.map(entre);
+      if (totalRepetida !== null) totalTienda = totalRepetida;
     }
 
     const fila = [
@@ -509,7 +529,7 @@ function leerFilasPdfEspecialSeccion_(tableWrap, agenciaNombre, ubicacion) {
         }
         celdasPropias = [
           tr.getAttribute('data-limite') || '', nombre,
-          valorNave('c60'), valorNave('pta'), valorNave('cart'), valorCampo('total')
+          valorNave('c60'), valorNave('pta'), valorNave('cart'), totalRepetidaPdf_(tr) !== null ? totalRepetidaPdf_(tr) : valorCampo('total')
         ];
       }
 

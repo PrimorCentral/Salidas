@@ -858,7 +858,7 @@ function pintarExtrasDobleGestorObs_(sel, destinoCorto, origenCorto) {
       const pill = function (valor, texto) {
         return '<button type="button" class="gestor-tipo-pill gestor-extra-pill' + (valor === 'bloqueado' ? ' bloq' : '') +
           (x.valor === valor ? ' activa' : '') + '" data-extra="' + x.clave + '" data-valor="' + valor + '" title="' +
-          escapeAttr(valor === 'destino' ? 'La pone ' + destinoCorto : valor === 'origen' ? 'La pone ' + origenCorto : valor === 'ambas' ? 'Cada agencia pone su número y se suman' : 'Ese día no se puede meter nada en esta casilla') +
+          escapeAttr(valor === 'destino' ? 'La pone ' + destinoCorto : valor === 'origen' ? 'La pone ' + origenCorto : valor === 'ambas' ? 'Sale el mismo número en las dos: son los mismos palets' : 'Ese día no se puede meter nada en esta casilla') +
           '">' + escapeHtml(texto) + '</button>';
       };
       return '<div class="gestor-extra-fila' + (conAmbas || x.valor === 'ambas' ? ' con-ambas' : '') + '">' +
@@ -913,7 +913,7 @@ function actualizarSeccionModoGestorObs_() {
     b.classList.toggle('fija', fija);
     b.title = fija
       ? 'Esta nave no sale por la agrupación destino, así que sale siempre por aquí'
-      : 'Márcala para que esta nave salga también por aquí (cada agencia con su número de palets)';
+      : 'Márcala para que esta nave salga también por aquí (con el mismo número en las dos)';
   });
 
   const destinoCorto = parsearNombreAgrupacion(sel.destino).titulo;
@@ -960,7 +960,7 @@ function actualizarSeccionModoGestorObs_() {
         '<div><b>' + escapeHtml(origenCorto) + ':</b> ' + escapeHtml((enOrigen.length ? enOrigen.join(', ') : 'ninguna nave') + masExtras(exOrigen)) + '</div>' +
         (exBloq.length ? '<div class="gestor-doble-resumen-bloq"><b>Bloqueado ese día:</b> ' + escapeHtml(exBloq.join(', ')) + '</div>' : '') +
         '<div class="gestor-doble-resumen-nota">' + (extras.length ? 'PDTE se queda' : 'PDTE, peso y el resto se quedan') + ' en ' + escapeHtml(origenCorto) + '.' +
-        (compartidos.length || extras.some(function (x) { return x.valor === 'ambas'; }) ? ' En las casillas «en las dos» cada agencia pone su número y la tienda suma los dos.' : '') +
+        (compartidos.length || extras.some(function (x) { return x.valor === 'ambas'; }) ? ' En las casillas «en las dos» sale el mismo número en ambas; lo que cargue una se descuenta de la otra.' : '') +
         '</div>'
       : '';
   }

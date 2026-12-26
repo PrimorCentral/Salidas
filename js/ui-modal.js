@@ -1245,6 +1245,21 @@ function mostrarModalAjustarCarga(datos) {
   // sola tienda: lo mismo dentro de la fila de la tienda (así no se añaden
   // filas y caben todas sin desplazar). Se rehace en refrescar().
   const NAVES_COL_ = ['c60', 'pta', 'cart'];
+  // TIENDAS REPETIDAS en esta agrupación: son los mismos palets. Lo que carga
+  // una fila se descuenta de las otras (repetidas[k] = filas de la misma
+  // tienda, la principal primero, con lo contado de verdad).
+  const repetidas = [];
+  filasDatos.forEach(function (f, i) {
+    if (f.cerrada || !f.repetidaDe) return;
+    const p = filasDatos.findIndex(function (x) { return !x.cerrada && x.nombre === f.repetidaDe; });
+    if (p < 0) return;
+    let r = repetidas.find(function (x) { return x.filas[0] === p; });
+    if (!r) {
+      const fp = filasDatos[p];
+      repetidas.push(r = { filas: [p], contados: fp.contados, naves: Object.assign({ c60: 0, pta: 0, cart: 0 }, fp.naves), sob: Object.assign({ c60: 0, pta: 0, cart: 0 }, fp.navesSob), antes: null });
+    }
+    r.filas.push(i);
+  });
   const grupos = [];
   const idxGrupo = {};
   const grupoDeFila = filasDatos.map(function (f, i) {
@@ -1288,7 +1303,8 @@ function mostrarModalAjustarCarga(datos) {
     const nv = navesFila_(f);
     const sob = f.navesSob || {};
     return cab + '<tr class="' + (f.cambio ? 'revisar' : '') + claseGrupo + '" data-fila="' + i + '" data-g-fila="' + g + '">' +
-      '<td class="tienda"><div class="tienda-con-grupo"><span>' + escapeHtml(quitarCodigoTienda(f.nombre)) + (f.cambio ? etiquetaCambioConteo_(f.cambio) : '') +
+      '<td class="tienda"><div class="tienda-con-grupo"><span>' + escapeHtml(quitarCodigoTienda(quitarMarcaRepetida(f.nombre))) + (f.cambio ? etiquetaCambioConteo_(f.cambio) : '') +
+        iconoTiendaRepetidaHtml(f.nombre) + etiquetaVinculadaHtml_(f.vinculada) +
         (f.sobrestock > 0 ? '<button type="button" class="modal-quitar-tipo" data-tq="' + i + '" hidden></button>' : '') +
         '<span class="modal-otra-sub" data-oas="' + i + '" hidden></span></span>' + enLinea + '</div></td>' +
       NAVES_COL_.map(function (c) {
@@ -1665,6 +1681,7 @@ function mostrarModalAjustarCarga(datos) {
   // si ahora se quitan palets de una tienda con sobrestock y aún no se ha
   // elegido de qué tipo, se pregunta. Si se cancela, se vuelve a lo de antes.
   function trasCambiarCarga(i, antes) {
+    repartirRepetidas_();
     const f = filasDatos[i];
     const v = cargaFila(i);
     if (!(f.sobrestock > 0) || v >= f.contados) { tipoQuitar[i] = null; refrescar(); return; }
@@ -1807,7 +1824,54 @@ function mostrarModalAjustarCarga(datos) {
     refrescar();
   }
 
+  // Reparte los palets de las tiendas repetidas entre sus filas. Al cambiar
+  // una, las anteriores solo bajan si no caben y la siguiente se queda con el
+  // resto. Lo que no se carga en ninguna queda como «No cargar» en la primera.
+  function repartirRepetidas_() {
+    repetidas.forEach(function (r) {
+      const ins = r.filas.map(function (i) { return custom.querySelector('input[data-i="' + i + '"]'); });
+      if (ins.some(function (x) { return !x || x.value === ''; })) return;
+      const v = ins.map(valor);
+      const e = r.antes ? v.findIndex(function (n, j) { return n !== r.antes[j]; }) : -1;
+      if (e >= 0) {
+        let resto = Math.max(0, r.contados - v[e]);
+        for (let j = 0; j < e; j++) { v[j] = Math.min(v[j], resto); resto -= v[j]; }
+        for (let j = e + 1; j < v.length; j++) { v[j] = resto; resto = 0; }
+        v.forEach(function (n, j) { if (valor(ins[j]) !== n) ins[j].value = n; });
+      }
+      r.antes = v;
+      // Lo contado de cada fila pasa a ser su parte.
+      let libre = r.contados;
+      const queda = Object.assign({}, r.naves), quedaSob = Object.assign({}, r.sob);
+      const parte = v.map(function (n) { const t = Math.min(n, libre); libre -= t; return t; });
+      parte[0] += libre;
+      for (let j = r.filas.length - 1; j >= 0; j--) {
+        const f = filasDatos[r.filas[j]];
+        f.contados = parte[j];
+        if (j === 0) { f.naves = queda; f.navesSob = quedaSob; }
+        else {
+          const n = { c60: 0, pta: 0, cart: 0 }, sob = { c60: 0, pta: 0, cart: 0 };
+          let falta = parte[j];
+          ['pta', 'cart', 'c60'].forEach(function (c) { const t = Math.min(falta, Math.max(0, queda[c] - quedaSob[c])); n[c] += t; queda[c] -= t; falta -= t; });
+          ['pta', 'cart', 'c60'].forEach(function (c) { const t = Math.min(falta, quedaSob[c]); n[c] += t; sob[c] += t; queda[c] -= t; quedaSob[c] -= t; falta -= t; });
+          f.naves = n; f.navesSob = sob;
+        }
+        f.sobrestock = f.navesSob.c60 + f.navesSob.pta + f.navesSob.cart;
+        const tr = custom.querySelector('tr[data-fila="' + r.filas[j] + '"]');
+        const td = tr && tr.querySelector('td.contados');
+        if (td) td.firstChild.nodeValue = String(f.contados);
+        NAVES_COL_.forEach(function (c) {
+          const el = custom.querySelector('[data-nv="' + r.filas[j] + '-' + c + '"]');
+          if (!el) return;
+          el.innerHTML = f.naves[c] + (f.navesSob[c] > 0 ? '<small class="carga-nave-sob" title="De ellos, ' + f.navesSob[c] + ' de sobrestock">S' + f.navesSob[c] + '</small>' : '');
+          el.parentNode.classList.toggle('vacia', !f.naves[c]);
+        });
+      }
+    });
+  }
+
   function refrescar() {
+    repartirRepetidas_();
     let totContados = 0, totCargar = 0, pasadas = 0, vacias = 0;
     const totCamion = camiones.map(function () { return { palets: 0, tiendas: 0 }; });
     let sinCamion = 0, descuadres = 0, totOtra = 0;
@@ -2082,6 +2146,11 @@ function mostrarModalAjustarCarga(datos) {
 
   document.getElementById('modal-restablecer-btn').onclick = function () {
     inputs.forEach(function (inp) { inp.value = filasDatos[inp.getAttribute('data-i')].contados; });
+    // Repetidas: todo vuelve a la primera fila.
+    repetidas.forEach(function (r) {
+      r.antes = null;
+      r.filas.forEach(function (i, j) { custom.querySelector('input[data-i="' + i + '"]').value = j ? 0 : r.contados; });
+    });
     tipoQuitar.forEach(function (t, i) { tipoQuitar[i] = null; });
     otra.forEach(function (o, i) { otra[i] = null; });
     refrescar();

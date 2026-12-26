@@ -53,12 +53,31 @@ const SUPABASE_ACCIONES_ = {
       }
       return data;
     }
-    return llamarRpcSupabase_('get_conteo_dia_completo', { p_fecha: fecha })
+    const pedir_ = function () { return llamarRpcSupabase_('get_conteo_dia_completo', { p_fecha: fecha }); };
+    return pedir_()
+      .then(function (res) {
+        // Tienda repetida en otra agrupación cuando ya había números puestos:
+        // se copian a las casillas vacías y se vuelve a pedir el día.
+        const faltan = res && res.conteo && !res.conteo.soloLectura && !res.conteo.bloqueada &&
+          Array.isArray(res.vinculadas) && res.vinculadas.some(function (v) { return v.copiar; });
+        if (!faltan) return res;
+        return llamarRpcSupabase_('vincular_dia', { p_fecha: fecha }).then(pedir_).catch(function () { return res; });
+      })
       .then(function (res) {
         const data = unir_(res && res.conteo, res && res.verificaciones, res && res.cambios, res && res.cargas, res && res.matriculas, res && res.ajustes, res && res.facturacion);
         // Palets que una agrupación manda por otra al ajustar la carga
         // ([{origen, destino, tienda, palets, naves, por, hora}]).
         if (data && res && Array.isArray(res.otrasAgrupacion)) data.otrasAgrupacion = res.otrasAgrupacion;
+        // Tiendas que salen también por otra agrupación con los mismos
+        // palets: t.vinculada = [{agrupacion, cargado, campos}].
+        if (data && res && Array.isArray(res.vinculadas)) {
+          const porTienda = {};
+          res.vinculadas.forEach(function (v) { porTienda[v.agrupacion + '|' + v.fila] = v.con; });
+          (data.secciones || []).forEach(function (s) {
+            (s.tiendas || []).forEach(function (t) { if (porTienda[s.nombre + '|' + t.row]) t.vinculada = porTienda[s.nombre + '|' + t.row]; });
+          });
+        }
+        if (data) enlazarRepetidasMismaRuta_(data);
         // Hora y lugar de carga cambiados solo para ese día (Bloqueos y cambios).
         if (data && res && res.lugaresDia) {
           (data.secciones || []).forEach(function (s) { if (res.lugaresDia[s.nombre]) s.lugarDia = res.lugaresDia[s.nombre]; });
@@ -234,13 +253,17 @@ const SUPABASE_ACCIONES_ = {
   },
   // -- Supabase: guardarConteo --
   guardarConteo: function (args) {
-    const dia = args[0], filas = args[1], fecha = args[2], nombreAgrupacion = args[3];
-    return llamarRpcSupabase_('guardar_conteo', {
+    const dia = args[0], filas = args[1], fecha = args[2], nombreAgrupacion = args[3], vinculado = args[4];
+    const params = {
       p_dia: dia,
       p_filas: filas,
       p_fecha: fecha,
       p_nombre_agrupacion: nombreAgrupacion
-    });
+    };
+    // Con tiendas que salen también por otra agrupación: guarda igual y pone
+    // el mismo número en la otra (solo si el servidor ya lo tiene).
+    if (vinculado) return llamarRpcSupabase_('guardar_conteo_vinculado', params);
+    return llamarRpcSupabase_('guardar_conteo', params);
   },
   // -- Supabase: resumen de la pantalla de Inicio (estado del conteo de
   // hoy y de mañana) --
