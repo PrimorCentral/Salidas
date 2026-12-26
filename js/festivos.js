@@ -360,8 +360,24 @@ function aplanarDatosFestivos_(datosDias) {
         if (n.excepcionId) return;
         lista.push({ fecha: data.fecha, tag: parsearNombreAgrupacion(seccion.nombre).titulo, tipo: n.tipo, texto: n.texto, id: n.id, agrupacion: seccion.nombre, automatica: !!n.excepcionId });
       });
+      // Agrupación bloqueada entera: sus bloqueos con el mismo motivo salen
+      // juntos en una sola tarjeta (con lápiz y papelera para todos).
+      const enBloque = {};
+      const propias = tiendasPropiasAgrupacion_(seccion);
+      if (propias.length > 1 && propias.every(function (t) { return t.cerrada; })) {
+        const porMotivo = {};
+        propias.forEach(function (t) { const m = t.motivoCierre || ''; (porMotivo[m] = porMotivo[m] || []).push(t); });
+        Object.keys(porMotivo).forEach(function (m) {
+          const l = porMotivo[m];
+          if (l.length < 2) return;
+          l.forEach(function (t) { enBloque[t.cierreId] = true; });
+          lista.push({ fecha: data.fecha, tag: 'Agrupación bloqueada · ' + parsearNombreAgrupacion(seccion.nombre).titulo + ' (' + l.length + ' tiendas)',
+            tipo: 'cierre', texto: m || 'CONTEO BLOQUEADO', agrupacion: seccion.nombre, id: l[0].cierreId,
+            idsBloque: l.map(function (t) { return t.cierreId; }), tiendasBloque: l.map(function (t) { return t.nombre; }) });
+        });
+      }
       (seccion.tiendas || []).forEach(function (t) {
-        if (t.cerrada) lista.push({ fecha: data.fecha, tag: t.nombre, tipo: 'cierre', texto: t.motivoCierre || 'CONTEO BLOQUEADO', id: t.cierreId });
+        if (t.cerrada && !enBloque[t.cierreId]) lista.push({ fecha: data.fecha, tag: t.nombre, tipo: 'cierre', texto: t.motivoCierre || 'CONTEO BLOQUEADO', id: t.cierreId });
         // Tienda puntual: sale solo ese día por esta agrupación. Cuenta
         // como un cambio (filtro «Cambios»), pero con su propia tarjeta.
         if (t.tiendaPuntual && t.excepcionId) {
@@ -464,7 +480,8 @@ function aplicarFiltrosFestivos_() {
   if (FESTIVOS_ESTADO.filtroTexto) {
     const q = FESTIVOS_ESTADO.filtroTexto;
     items = items.filter(function (it) {
-      return it.tag.toLowerCase().indexOf(q) !== -1 || it.texto.toLowerCase().indexOf(q) !== -1;
+      return it.tag.toLowerCase().indexOf(q) !== -1 || it.texto.toLowerCase().indexOf(q) !== -1 ||
+        (it.tiendasBloque || []).some(function (n) { return n.toLowerCase().indexOf(q) !== -1; });
     });
   }
 
@@ -495,7 +512,7 @@ function renderStatsFestivos_(statsEl, grupos) {
   grupos.forEach(function (g) {
     if (g.items.length) diasConContenido++;
     g.items.forEach(function (it) {
-      if (it.tipo === 'cierre') totalCierres++;
+      if (it.tipo === 'cierre') totalCierres += it.idsBloque ? it.idsBloque.length : 1;
       else if (it.tipo === 'cambio') totalCambios++;
       else totalNotas++;
     });
@@ -630,7 +647,7 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
       if (btn.getAttribute('data-tipo') === 'nota') {
         editarNotaDesdeFestivos_(btn.getAttribute('data-id'), actual, btn.getAttribute('data-agrupacion'), btn.getAttribute('data-fecha'));
       } else {
-        editarObservacionDesdeFestivos_(btn.getAttribute('data-id'), actual);
+        editarObservacionDesdeFestivos_(btn.getAttribute('data-id'), actual, btn.getAttribute('data-ids'));
       }
     };
   });
@@ -643,6 +660,10 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
       }
       if (btn.hasAttribute('data-gp')) {
         quitarGruposPuntualesDesdeFestivos_(btn.getAttribute('data-fecha'), btn.getAttribute('data-gp'));
+        return;
+      }
+      if (btn.hasAttribute('data-ids')) {
+        desbloquearAgrupacionDesdeFestivos_(btn.getAttribute('data-ids').split(','), btn.getAttribute('data-bloque'), btn.getAttribute('data-fecha'));
         return;
       }
       if (btn.hasAttribute('data-lugar')) {
@@ -662,7 +683,7 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
  * los mismos en la tarjeta normal y en la fila compacta de un grupo. */
 function botonesItemFestivos_(it) {
   const delBtn = it.id
-    ? '<button type="button" class="festivos-del" data-id="' + escapeAttr(it.id) + '" data-tipo="' + escapeAttr(it.tipo) + '"' + (it.puntual ? ' data-puntual="1"' : '') + (it.agrPuntual ? ' data-agrp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + (it.gruposPuntuales ? ' data-gp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + (it.lugarDia ? ' data-lugar="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + (it.limitesDia ? ' data-lim="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + ' title="' + (it.gruposPuntuales ? 'Volver a los grupos de siempre' : (it.limitesDia ? 'Volver a los límites de siempre' : (it.lugarDia ? 'Volver a su hora y lugar de siempre' : 'Eliminar'))) + '">' +
+    ? '<button type="button" class="festivos-del" data-id="' + escapeAttr(it.id) + '" data-tipo="' + escapeAttr(it.tipo) + '"' + (it.puntual ? ' data-puntual="1"' : '') + (it.agrPuntual ? ' data-agrp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + (it.gruposPuntuales ? ' data-gp="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + (it.idsBloque ? ' data-ids="' + escapeAttr(it.idsBloque.join(',')) + '" data-bloque="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + (it.lugarDia ? ' data-lugar="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + (it.limitesDia ? ' data-lim="' + escapeAttr(it.agrupacion) + '" data-fecha="' + escapeAttr(it.fecha) + '"' : '') + ' title="' + (it.gruposPuntuales ? 'Volver a los grupos de siempre' : (it.limitesDia ? 'Volver a los límites de siempre' : (it.lugarDia ? 'Volver a su hora y lugar de siempre' : (it.idsBloque ? 'Desbloquear la agrupación' : 'Eliminar')))) + '">' +
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg></button>'
     : '';
   // Agrupación puntual: botón para cambiarla de sitio en el conteo.
@@ -688,7 +709,7 @@ function botonesItemFestivos_(it) {
   // Lápiz para editar el texto: solo notas y bloqueos (el texto de
   // los cambios puntuales es automático).
   const editBtn = (it.id && it.tipo !== 'cambio')
-    ? '<button type="button" class="festivos-edit" data-id="' + escapeAttr(it.id) + '" data-tipo="' + escapeAttr(it.tipo || '') + '" data-fecha="' + escapeAttr(it.fecha) + '" data-agrupacion="' + escapeAttr(it.agrupacion || '') + '" title="' + (it.tipo === 'cierre' ? 'Editar texto' : 'Editar nota') + '">' +
+    ? '<button type="button" class="festivos-edit" data-id="' + escapeAttr(it.id) + '" data-tipo="' + escapeAttr(it.tipo || '') + '" data-fecha="' + escapeAttr(it.fecha) + '" data-agrupacion="' + escapeAttr(it.agrupacion || '') + '"' + (it.idsBloque ? ' data-ids="' + escapeAttr(it.idsBloque.join(',')) + '"' : '') + ' title="' + (it.tipo === 'cierre' ? 'Editar texto' : 'Editar nota') + '">' +
       '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>'
     : '';
   return moverBtn + editPuntualBtn + editCambioBtn + editBtn + delBtn;
@@ -698,7 +719,7 @@ function botonesItemFestivos_(it) {
 function tarjetaFestivosHtml_(it) {
   const clase = it.tipo === 'cierre' ? 'festivos-item cierre' : (it.tipo === 'cambio' ? 'festivos-item cambio' + (it.puntual ? ' puntual' : '') : 'festivos-item');
   const icono = it.lugarDia ? ICONO_LUGAR_ : it.limitesDia ? ICONO_LIMITE_ : it.gruposPuntuales ? ICONO_GRUPOS_ : (it.tipo === 'cierre' ? ICONO_CIERRE_ : (it.tipo === 'cambio' ? (it.puntual ? ICONO_PUNTUAL_ : ICONO_CAMBIO_) : ICONO_NOTA_));
-  return '<div class="' + clase + '">' +
+  return '<div class="' + clase + '"' + (it.tiendasBloque ? ' title="' + escapeAttr(it.tiendasBloque.join(', ')) + '"' : '') + '>' +
     '<span class="festivos-item-icon">' + icono + '</span>' +
     '<div class="festivos-item-body">' +
       '<span class="festivos-item-tag">' + escapeHtml(it.tag) + '</span>' +
@@ -872,13 +893,17 @@ function quitarDeCacheFestivos_(id) {
 /** Lápiz de una nota o bloqueo: abre el mismo cuadro de texto de siempre
  *  (en MAYÚSCULAS) con el texto actual, lo guarda con editarObservacion y
  *  lo cambia al momento en el caché, sin recargar todo el rango. */
-function editarObservacionDesdeFestivos_(id, textoActual) {
+/** ids: los de todas las tiendas de una agrupación bloqueada (separados por comas). */
+function editarObservacionDesdeFestivos_(id, textoActual, ids) {
   appPrompt('Editar observación', 'Escribe el nuevo texto…', function (texto) {
     const nuevo = String(texto).trim().toUpperCase();
     if (!nuevo || nuevo === textoActual) return;
-    llamarApi_('editarObservacion', [id, nuevo])
+    const todos = ids ? ids.split(',') : [id];
+    todos.reduce(function (cadena, uno) {
+      return cadena.then(function () { return llamarApi_('editarObservacion', [uno, nuevo]); })
+        .then(function () { cambiarTextoEnCacheFestivos_(uno, nuevo); });
+    }, Promise.resolve())
       .then(function () {
-        cambiarTextoEnCacheFestivos_(id, nuevo);
         aplicarFiltrosFestivos_();
         mostrarToast('Observación actualizada');
         if (document.getElementById('calendar-body')) cargarCalendario();
@@ -1340,6 +1365,30 @@ function quitarLimitesDiaDesdeFestivos_(fecha, agrupacion) {
     },
     true,
     'Quitar'
+  );
+}
+
+/** Quita de una vez los bloqueos de todas las tiendas de una agrupación. */
+function desbloquearAgrupacionDesdeFestivos_(ids, agrupacion, fecha) {
+  appConfirm(
+    'Desbloquear agrupación',
+    'Se desbloquean las ' + ids.length + ' tiendas de ' + parsearNombreAgrupacion(agrupacion).titulo + ' el ' + formatearFechaLarga(fecha) + '. Volverán a contarse.',
+    function () {
+      mostrarToast('Desbloqueando…');
+      ids.reduce(function (cadena, id) {
+        return cadena.then(function () { return llamarApi_('eliminarObservacion', [id]); })
+          .then(function () { quitarDeCacheFestivos_(id); });
+      }, Promise.resolve())
+        .then(function () { mostrarToast('Agrupación desbloqueada'); })
+        .catch(mostrarErrorServidor)
+        .then(function () {
+          aplicarFiltrosFestivos_();
+          if (document.getElementById('calendar-body')) cargarCalendario();
+          if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
+        });
+    },
+    true,
+    'Desbloquear'
   );
 }
 

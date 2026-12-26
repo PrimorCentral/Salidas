@@ -32,7 +32,7 @@ function abrirGestorObservaciones(fechaInicial) {
   const fecha = (typeof fechaInicial === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(fechaInicial))
     ? fechaInicial
     : null;
-  GESTOR_OBS = { fecha: fecha, datosDia: null, tipo: null, seleccion: null, cargaId: 0, guardando: false, puntual: nuevoEstadoPuntualGestorObs_(), agrp: nuevoEstadoAgrpGestorObs_(), gp: nuevoEstadoGpGestorObs_(), lim: nuevoEstadoLimGestorObs_(), lugar: { agrupacion: null }, fechasNota: null, tiendasConfig: null };
+  GESTOR_OBS = { fecha: fecha, datosDia: null, tipo: null, seleccion: null, cargaId: 0, guardando: false, puntual: nuevoEstadoPuntualGestorObs_(), agrp: nuevoEstadoAgrpGestorObs_(), gp: nuevoEstadoGpGestorObs_(), lim: nuevoEstadoLimGestorObs_(), lugar: { agrupacion: null }, bloqAgr: null, fechasNota: null, tiendasConfig: null };
 
   document.getElementById('modal-box').classList.remove('ancho');
   document.getElementById('modal-box').classList.remove('usuario-form');
@@ -126,7 +126,10 @@ function crearFormularioGestorObs_() {
             '<span class="gestor-tipo-txt"><span>Hora y lugar</span><small>Carga a otra hora o en otra nave, solo ese día</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="cierre">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="10" width="18" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>' +
-            '<span class="gestor-tipo-txt"><span>Bloquear conteo</span><small>Esa tienda no se cuenta ese día</small></span></button>' +
+            '<span class="gestor-tipo-txt"><span>Bloquear tienda</span><small>Esa tienda no se cuenta ese día</small></span></button>' +
+          '<button type="button" class="gestor-tipo-pill" data-tipo="bloqagr">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="13" y="16.5" width="9" height="6" rx="1.2"/><path d="M15 16.5V15a2.5 2.5 0 0 1 5 0v1.5"/></svg>' +
+            '<span class="gestor-tipo-txt"><span>Bloquear agrupación</span><small>Todas sus tiendas de una vez, solo ese día</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="limites">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 17h12M8 13h8"/><path d="M12 9V2M9 5l3-3 3 3"/></svg>' +
             '<span class="gestor-tipo-txt"><span>Límite de palets</span><small>Otro límite para una tienda, solo ese día</small></span></button>' +
@@ -263,6 +266,12 @@ function crearFormularioGestorObs_() {
       '<div class="gestor-aviso" id="gestor-gp-aviso" style="display:none;margin-top:10px;"></div>' +
       '<div id="gestor-gp-editor"></div>' +
     '</div>' +
+    // "Bloquear agrupación": todas sus tiendas con el mismo motivo.
+    '<div class="gestor-campo" id="gestor-bloqagr-campo" style="display:none;">' +
+      '<label for="gestor-bloqagr-agrupacion">Agrupación</label>' +
+      '<select id="gestor-bloqagr-agrupacion"></select>' +
+      '<div id="gestor-bloqagr-info"></div>' +
+    '</div>' +
     // "Hora y lugar": dónde y a qué hora carga una agrupación solo ese día.
     '<div class="gestor-campo gestor-lugar" id="gestor-lugar-campo" style="display:none;">' +
       '<label for="gestor-lugar-agrupacion">Agrupación</label>' +
@@ -345,6 +354,7 @@ function crearFormularioGestorObs_() {
     GESTOR_OBS.gp = nuevoEstadoGpGestorObs_();
     GESTOR_OBS.lim = nuevoEstadoLimGestorObs_();
     GESTOR_OBS.lugar = { agrupacion: null };
+    GESTOR_OBS.bloqAgr = null;
     document.getElementById('gestor-busqueda').value = '';
     const btnLimpiar = document.getElementById('gestor-busqueda-clear');
     if (btnLimpiar) btnLimpiar.classList.remove('visible');
@@ -390,6 +400,7 @@ function crearFormularioGestorObs_() {
       GESTOR_OBS.lim = nuevoEstadoLimGestorObs_(GESTOR_OBS.limEditar);
       GESTOR_OBS.limEditar = null;
       GESTOR_OBS.lugar = { agrupacion: GESTOR_OBS.lugarEditar || null };
+      GESTOR_OBS.bloqAgr = null;
       document.getElementById('gestor-busqueda').value = '';
       const btnLimpiar = document.getElementById('gestor-busqueda-clear');
       if (btnLimpiar) btnLimpiar.classList.remove('visible');
@@ -522,6 +533,11 @@ function crearFormularioGestorObs_() {
   conectarControlesPuntualGestorObs_(wrap);
   conectarControlesAgrpGestorObs_(wrap);
   conectarControlesGpGestorObs_(wrap);
+  wrap.querySelector('#gestor-bloqagr-agrupacion').addEventListener('change', function (e) {
+    GESTOR_OBS.bloqAgr = e.target.value ? { agrupacion: e.target.value, tiendas: [] } : null;
+    pintarBloqAgrGestorObs_();
+    actualizarBotonGuardarGestor_();
+  });
   wrap.querySelector('#gestor-lugar-agrupacion').addEventListener('change', function (e) {
     GESTOR_OBS.lugar = { agrupacion: e.target.value || null };
     pintarLugarGestorObs_();
@@ -581,6 +597,8 @@ function actualizarFormularioSegunTipo_() {
   if (campoLim) campoLim.style.display = GESTOR_OBS.tipo === 'limites' ? '' : 'none';
   const campoLugar = document.getElementById('gestor-lugar-campo');
   if (campoLugar) campoLugar.style.display = GESTOR_OBS.tipo === 'lugar' ? '' : 'none';
+  const campoBloqAgr = document.getElementById('gestor-bloqagr-campo');
+  if (campoBloqAgr) campoBloqAgr.style.display = GESTOR_OBS.tipo === 'bloqagr' ? '' : 'none';
   pintarFrasesGestorObs_();
 
   if (!GESTOR_OBS.tipo) {
@@ -615,6 +633,12 @@ function actualizarFormularioSegunTipo_() {
     ayuda.style.display = 'none';
     if (campoTexto) campoTexto.style.display = 'none';
     pintarGpGestorObs_();
+  } else if (GESTOR_OBS.tipo === 'bloqagr') {
+    campoBusqueda.style.display = 'none';
+    ayuda.style.display = 'none';
+    textoLabel.textContent = 'Motivo (es lo que saldrá en el conteo)';
+    textoArea.placeholder = 'EJ. "NO SE DA A LA AGENCIA"…';
+    pintarBloqAgrGestorObs_();
   } else if (GESTOR_OBS.tipo === 'lugar') {
     campoBusqueda.style.display = 'none';
     ayuda.style.display = 'none';
@@ -984,6 +1008,7 @@ function formularioGestorObsCompleto_() {
   if (!texto) return false;
   if (GESTOR_OBS.tipo === 'agrupacion') return !!(sel && sel.agrupacion);
   if (GESTOR_OBS.tipo === 'cierre') return !!(sel && sel.length);
+  if (GESTOR_OBS.tipo === 'bloqagr') return !!(GESTOR_OBS.bloqAgr && GESTOR_OBS.bloqAgr.tiendas.length);
   return true;
 }
 
@@ -1017,6 +1042,7 @@ function actualizarBotonGuardarGestor_() {
     btn.textContent = GESTOR_OBS.cambioEditar ? 'Guardar cambios' : (nc > 1 ? 'Guardar ' + nc + ' cambios' : 'Guardar');
     return;
   }
+  if (GESTOR_OBS.tipo === 'bloqagr') { btn.textContent = 'Bloquear agrupación'; return; }
   const n = GESTOR_OBS.tipo === 'cierre' && sel ? sel.length : 0;
   btn.textContent = n > 1 ? 'Guardar ' + n + ' bloqueos' : 'Guardar';
 }
@@ -1144,6 +1170,8 @@ function cargarDatosDiaGestorObs_(fecha) {
       const aviso = document.getElementById('gestor-aviso-dia');
       if (pillAgr) pillAgr.disabled = sinDia;
       if (pillCierre) pillCierre.disabled = sinDia;
+      const pillBloqAgr = document.querySelector('.gestor-tipo-pill[data-tipo="bloqagr"]');
+      if (pillBloqAgr) pillBloqAgr.disabled = sinDia;
       const pillPuntual = document.querySelector('.gestor-tipo-pill[data-tipo="puntual"]');
       if (pillPuntual) pillPuntual.disabled = sinDia;
       const pillAgrp = document.querySelector('.gestor-tipo-pill[data-tipo="agrpuntual"]');
@@ -1501,7 +1529,16 @@ function guardarDesdeGestorObs_() {
     observaciones = seleccion.map(function (s) {
       return Object.assign({}, base, { agrupacion: s.agrupacion, tienda: s.tienda, tipo: 'cierre' });
     });
+  } else if (GESTOR_OBS.tipo === 'bloqagr') {
+    // Un bloqueo por tienda con el mismo motivo: en Bloqueos y cambios se
+    // ven juntos en una sola tarjeta (ver aplanarDatosFestivos_).
+    observaciones = GESTOR_OBS.bloqAgr.tiendas.map(function (t) {
+      return Object.assign({}, base, { agrupacion: GESTOR_OBS.bloqAgr.agrupacion, tienda: t.nombre, tipo: 'cierre' });
+    });
   }
+  const textoHecho = GESTOR_OBS.tipo === 'bloqagr'
+    ? parsearNombreAgrupacion(GESTOR_OBS.bloqAgr.agrupacion).titulo + ' bloqueada (' + observaciones.length + (observaciones.length === 1 ? ' tienda)' : ' tiendas)')
+    : (observaciones.length > 1 ? observaciones.length + ' bloqueos guardados' : 'Guardado');
 
   const btnGuardar = document.getElementById('modal-confirm-btn');
   GESTOR_OBS.guardando = true;
@@ -1526,7 +1563,7 @@ function guardarDesdeGestorObs_() {
   cadena
     .then(function () {
       cerrarModal();
-      mostrarToast(observaciones.length > 1 ? observaciones.length + ' bloqueos guardados' : 'Guardado');
+      mostrarToast(textoHecho);
       if (document.getElementById('calendar-body')) cargarCalendario();
       if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
       if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') {
@@ -1537,6 +1574,13 @@ function guardarDesdeGestorObs_() {
       GESTOR_OBS.guardando = false;
       if (btnGuardar) { btnGuardar.disabled = false; btnGuardar.textContent = 'Guardar'; }
       mostrarErrorServidor(err);
+      // Si ya se había bloqueado alguna antes del fallo, se vuelve a leer el
+      // día para que al reintentar solo se bloqueen las que faltan.
+      if (guardados.length && GESTOR_OBS.tipo === 'bloqagr') {
+        const hechas = guardados.map(function (o) { return o.tienda; });
+        GESTOR_OBS.bloqAgr.tiendas = GESTOR_OBS.bloqAgr.tiendas.filter(function (t) { return hechas.indexOf(t.nombre) === -1; });
+        actualizarBotonGuardarGestor_();
+      }
     });
 }
 
@@ -1637,16 +1681,17 @@ function esDiaEspecialGestorObs_() {
 
 /** Tipos de «Añadir observación» que no se pueden usar en un conteo
  *  especial (se hacen directamente en Rutas y tiendas del conteo). */
-const TIPOS_BLOQ_ESPECIAL_GESTOR_ = ['cierre', 'cambio', 'lugar', 'puntual', 'agrpuntual', 'grupos'];
+const TIPOS_BLOQ_ESPECIAL_GESTOR_ = ['cierre', 'bloqagr', 'cambio', 'lugar', 'puntual', 'agrpuntual', 'grupos'];
 
 /** Aviso encima de la ventana al pulsar un tipo bloqueado en conteo especial. */
 function mostrarAvisoEspecialGestorObs_(tipo) {
   const nombres = {
-    cierre: 'Bloquear conteo', cambio: 'Cambio puntual', lugar: 'Hora y lugar', puntual: 'Tienda puntual',
+    cierre: 'Bloquear tienda', bloqagr: 'Bloquear agrupación', cambio: 'Cambio puntual', lugar: 'Hora y lugar', puntual: 'Tienda puntual',
     agrpuntual: 'Agrupación puntual', grupos: 'Grupos de palets'
   };
   const comoHacerlo = {
     cierre: 'Bloquea las casillas (60 / PTA / CART.) de la tienda directamente en su fila.',
+    bloqagr: 'Quita la ruta directamente en el conteo especial: solo afecta a ese día.',
     cambio: 'Usa el botón de mover (flechas) de la tienda o, si tiene que salir por dos agrupaciones, el botón nuevo de doble salida (copiar).',
     lugar: 'Usa el lápiz que hay junto al nombre de la agrupación: en un conteo especial solo afecta a ese día.',
     puntual: 'Usa «Añadir tienda» en la ruta por la que tiene que salir.',
@@ -3196,6 +3241,7 @@ function hayCambiosGestorObs_() {
     case 'general': return !!texto;
     case 'agrupacion': return !!(texto || sel);
     case 'cierre': return !!(texto || (sel && sel.length));
+    case 'bloqagr': return !!texto;
     case 'cambio': return o.cambioEditar ? huellaCambioGestorObs_() !== o.cambioInicial : !!(sel && sel.origenes && sel.origenes.length);
     case 'puntual': return !!(o.puntual && o.puntual.seleccionadas && o.puntual.seleccionadas.length);
     case 'agrpuntual': return o.agrpEditar ? !!o.agrpTocada : !!(o.agrp && o.agrp.agrupacion);
@@ -3462,12 +3508,12 @@ function pintarFechasNotaGestorObs_() {
   };
 }
 
-/** Botones de frases rápidas (notas y Bloquear conteo). */
+/** Botones de frases rápidas (notas y bloqueos). */
 function pintarFrasesGestorObs_() {
   const campo = document.getElementById('gestor-frases-campo');
   const area = document.getElementById('gestor-texto');
   if (!campo || !area) return;
-  const frases = GESTOR_OBS.tipo === 'cierre' ? FRASES_CIERRE_GESTOR_
+  const frases = GESTOR_OBS.tipo === 'cierre' || GESTOR_OBS.tipo === 'bloqagr' ? FRASES_CIERRE_GESTOR_
     : (GESTOR_OBS.tipo === 'general' || GESTOR_OBS.tipo === 'agrupacion' ? FRASES_NOTA_GESTOR_ : null);
   campo.style.display = frases ? '' : 'none';
   if (!frases) { campo.innerHTML = ''; return; }
@@ -3500,6 +3546,56 @@ function pintarFrasesGestorObs_() {
   });
   area.oninput = marcar;
   marcar();
+}
+
+/* ---------------- BLOQUEAR AGRUPACIÓN ----------------
+ * Bloquea de una vez todas las tiendas de una agrupación ese día. Por dentro
+ * son bloqueos de tienda normales, uno por tienda y con el mismo motivo. */
+
+/** Tiendas de la agrupación que se bloquean con ella. Fuera las que ese día
+ *  salen por otra (cambio puntual), las que salen por las dos (su bloqueo
+ *  vale para las dos agrupaciones) y las que entran desde otra. */
+function tiendasPropiasAgrupacion_(seccion) {
+  return ((seccion && seccion.tiendas) || []).filter(function (t) {
+    return !t.salePorExcepcion && !t.dobleSalida && (!t.entraPorExcepcion || t.tiendaPuntual);
+  });
+}
+
+function pintarBloqAgrGestorObs_() {
+  if (GESTOR_OBS.tipo !== 'bloqagr') return;
+  const sel = document.getElementById('gestor-bloqagr-agrupacion');
+  const info = document.getElementById('gestor-bloqagr-info');
+  if (!sel) return;
+  const listo = GESTOR_OBS.fecha && GESTOR_OBS.datosDia;
+  const b = GESTOR_OBS.bloqAgr;
+  if (b) b.tiendas = [];
+  const aviso = function (t) { return '<div class="gestor-aviso" style="margin-top:10px;">' + t + '</div>'; };
+  sel.style.display = listo ? '' : 'none';
+  if (!listo) { info.innerHTML = aviso(GESTOR_OBS.fecha ? 'Cargando las agrupaciones de ese día…' : 'Elige primero la fecha.'); return; }
+  sel.innerHTML = '<option value="">Elige la agrupación…</option>' + (GESTOR_OBS.datosDia.secciones || []).map(function (s) {
+    return '<option value="' + escapeAttr(s.nombre) + '"' + (b && s.nombre === b.agrupacion ? ' selected' : '') + '>' + escapeHtml(s.nombre) + '</option>';
+  }).join('');
+  const s = b && (GESTOR_OBS.datosDia.secciones || []).filter(function (x) { return x.nombre === b.agrupacion; })[0];
+  if (!s) { info.innerHTML = ''; return; }
+  if (s.estado === 'enviado') { info.innerHTML = aviso('Ya se ha enviado el definitivo de esta agrupación: no se puede bloquear.'); return; }
+  const propias = tiendasPropiasAgrupacion_(s);
+  const nombres = function (l) { return escapeHtml(l.map(function (t) { return quitarCodigoTienda(t.nombre); }).join(', ')); };
+  b.tiendas = propias.filter(function (t) { return !t.cerrada; });
+  const yaCerradas = propias.length - b.tiendas.length;
+  const deDos = (s.tiendas || []).filter(function (t) { return !t.salePorExcepcion && propias.indexOf(t) === -1 && !t.cerrada; });
+  const conPalets = b.tiendas.filter(function (t) {
+    return ['c60', 'pta', 'cart', 'pdte'].some(function (c) { const v = String(t[c] == null ? '' : t[c]).trim(); return v !== '' && v.toUpperCase() !== 'NO' && Number(v) !== 0; });
+  });
+  if (!b.tiendas.length) {
+    info.innerHTML = aviso(yaCerradas ? 'Todas sus tiendas ya están bloqueadas ese día.' : 'Ese día no tiene tiendas propias que bloquear.');
+    return;
+  }
+  info.innerHTML =
+    '<div class="gestor-bloqagr-lista"><b>Se ' + (b.tiendas.length === 1 ? 'bloquea 1 tienda' : 'bloquean ' + b.tiendas.length + ' tiendas') + '</b>' +
+      (yaCerradas ? ' <small>(' + yaCerradas + ' ya bloqueada' + (yaCerradas === 1 ? '' : 's') + ')</small>' : '') +
+      '<div>' + nombres(b.tiendas) + '</div></div>' +
+    (conPalets.length ? aviso('<b>Ya tienen palets puestos:</b> ' + nombres(conPalets) + '. Al bloquearlas no se cuentan ni se envían.') : '') +
+    (deDos.length ? aviso('<b>No se bloquean:</b> ' + nombres(deDos) + '. Salen también por otra agrupación y quedarían bloqueadas en las dos. Quita o cambia antes esa salida.') : '');
 }
 
 /* ---------------- HORA Y LUGAR DE CARGA SOLO PARA UN DÍA ----------------

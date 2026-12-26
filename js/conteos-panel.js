@@ -1861,7 +1861,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         btnReabrir.onclick = function () {
           if (!editable) return;
           const cierreId = tr.getAttribute('data-cierre-id');
-          appConfirm('Desbloquear conteo', '¿Quieres desbloquear el conteo de esta tienda para hoy?', function () {
+          appConfirm('Desbloquear tienda', '¿Quieres desbloquear esta tienda para este día?', function () {
             eliminarObservacionYRecargar(cierreId);
           });
         };
@@ -1883,7 +1883,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         btnCerrar.onclick = function () {
           if (!editable) return;
           const nombreTienda = tr.getAttribute('data-nombre');
-          appPrompt('Bloquear conteo', 'Observación que saldrá en el conteo (ej. "TIENDA CERRADA POR INVENTARIO")…', function (texto) {
+          appPrompt('Bloquear tienda', 'Observación que saldrá en el conteo (ej. "TIENDA CERRADA POR INVENTARIO")…', function (texto) {
             guardarObservacionYRecargar({ fecha: fecha, dia: dia, agrupacion: seccion.nombre, tienda: nombreTienda, tipo: 'cierre', texto: texto });
           });
         };

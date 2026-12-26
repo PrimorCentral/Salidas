@@ -6828,8 +6828,8 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
 .gestor-lugar-comparar .nuevo.cambia { background: #fff1dc; border-color: #e9a13b; }
 .gestor-lugar-comparar .nuevo.cambia b { color: #a65a00; }
 .gestor-lugar-form { display: grid; grid-template-columns: 1fr 1.4fr; gap: 0 18px; align-items: start; }
-.modal-box.gestor-obs .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: repeat(7, 1fr); }
-.gestor-tipos-dos.con-lugar .gestor-tipos-cambios { flex: 7 1 0; }
+.modal-box.gestor-obs .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: repeat(8, 1fr); }
+.gestor-tipos-dos.con-lugar .gestor-tipos-cambios { flex: 8 1 0; }
 .modal-box.gestor-obs .gestor-sin-tipo .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 900px) { .modal-box.gestor-obs .gestor-form-cambio .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 800px) {
@@ -6837,3 +6837,7 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
   .gestor-lugar-form { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) { .modal-box.gestor-obs .gestor-sin-tipo .con-lugar .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: 1fr; } }
+/* Bloquear agrupación: tiendas que se van a bloquear. */
+.gestor-bloqagr-lista { margin-top: 10px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: #f9fafb; font-size: 13px; }
+.gestor-bloqagr-lista small { color: var(--ink-soft); }
+.gestor-bloqagr-lista div { margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--ink-soft); }
