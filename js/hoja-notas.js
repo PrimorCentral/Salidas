@@ -17,6 +17,9 @@
  *  - Agencia y población son de la tienda: se escriben una vez.
  *  - Festivos: columnas con el horario de cada tienda ese día; se quitan
  *    solas al pasar la fecha.
+ *  - Hojas especiales: una hoja propia para UNA fecha concreta (como los
+ *    conteos especiales). Su "día" es la fecha ('2026-12-31') en vez de
+ *    LUNES..SABADO; por lo demás funciona como cualquier otra.
  *
  * Ver: permiso "hoja_notas_ver" (o el de editar). Editar: permiso
  * "hoja_notas" (los administradores siempre pueden las dos cosas). */
@@ -31,7 +34,7 @@ const HN_DIAS = [
 ];
 const HN_NAVES = ['GAITE', 'PTA'];
 
-let HN = { dia: null, nave: null, datos: null, editar: false, verOcultas: false, filtro: '', peticion: 0, latido: null, bloqueoDe: null, vigia: null };
+let HN = { dia: null, nave: null, datos: null, editar: false, verOcultas: false, filtro: '', peticion: 0, latido: null, bloqueoDe: null, vigia: null, especiales: null, puedeCrear: false, diaAuto: false };
 
 /* ---------------- BLOQUEO DE EDICIÓN ----------------
  * Solo una persona puede editar a la vez cada hoja (día + nave). Al pulsar
@@ -131,7 +134,25 @@ function hnVigilar_() {
 
 window.addEventListener('pagehide', function () { if (HN.editar) hnSalirEdicion_(); });
 
+/** true si la hoja es especial (su "día" es una fecha 'AAAA-MM-DD'). */
+function hnEsFecha_(dia) { return /^\d{4}-\d{2}-\d{2}$/.test(dia || ''); }
+/** '2026-12-31' -> '31/12' */
+function hnFechaCorta_(f) { return f.slice(8, 10) + '/' + f.slice(5, 7); }
+/** Día de la semana (LUNES..DOMINGO) de una hoja, sea normal o especial. */
+function hnDiaSemana_(dia) {
+  if (!hnEsFecha_(dia)) return dia;
+  return ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'][new Date(dia + 'T12:00:00').getDay()];
+}
+/** Días entre los que se puede aplicar un cambio: en una hoja normal, de
+ *  lunes a sábado; en una especial, solo su fecha (la otra nave). */
+function hnDiasHoja_() {
+  return hnEsFecha_(HN.dia) ? [{ id: HN.dia, corto: hnFechaCorta_(HN.dia), largo: hnDiaLargo_(HN.dia) }] : HN_DIAS;
+}
+
 function hnDiaLargo_(id) {
+  if (hnEsFecha_(id)) {
+    return 'Especial ' + DIAS_SEMANA_ES[new Date(id + 'T12:00:00').getDay()].toLowerCase() + ' ' + hnFechaCorta_(id) + '/' + id.slice(0, 4);
+  }
   const d = HN_DIAS.find(function (x) { return x.id === id; });
   return d ? d.largo : id;
 }
@@ -200,7 +221,7 @@ function hnHojasConSeccion_(nombre) {
 function hnOtrasHojas_() {
   const res = [];
   HN_NAVES.forEach(function (n) {
-    HN_DIAS.forEach(function (d) { if (!(d.id === HN.dia && n === HN.nave)) res.push(hnClaveHoja_(d.id, n)); });
+    hnDiasHoja_().forEach(function (d) { if (!(d.id === HN.dia && n === HN.nave)) res.push(hnClaveHoja_(d.id, n)); });
   });
   return res;
 }
@@ -225,7 +246,7 @@ function hnPreguntarHojas_(opts) {
   panel.className = 'hn-paso-hojas';
   panel.innerHTML =
     '<div class="hn-paso-texto">' + opts.texto + '</div>' +
-    '<div class="hn-paso-rapidos">' +
+    '<div class="hn-paso-rapidos"' + (hnEsFecha_(HN.dia) ? ' style="display:none"' : '') + '>' +
       '<button type="button" class="hn-chip" data-rapido="nave">' + escapeHtml(HN.nave) + ' · todos los días</button>' +
       '<button type="button" class="hn-chip" data-rapido="ambas">Ambas naves · todos los días</button>' +
       '<button type="button" class="hn-chip hn-chip-suave" data-rapido="ninguna">Desmarcar</button>' +
@@ -233,7 +254,7 @@ function hnPreguntarHojas_(opts) {
     '<div class="hn-paso-rejilla">' +
       HN_NAVES.map(function (n) {
         return '<div class="hn-paso-fila"><b>' + n + '</b>' +
-          HN_DIAS.map(function (d) {
+          hnDiasHoja_().map(function (d) {
             const k = hnClaveHoja_(d.id, n);
             if (d.id === HN.dia && n === HN.nave) {
               return '<label class="hn-paso-dia actual" title="La hoja que estás editando"><input type="checkbox" checked disabled>' + d.corto + '</label>';
@@ -318,7 +339,7 @@ function hnAvisoResultado_(base, r) {
 function renderAlmacenHojaNotas() {
   const cont = document.getElementById('almacen-contenido');
   if (!cont) return;
-  if (!HN.dia) HN.dia = hnDiaPorDefecto_();
+  if (!HN.dia) { HN.dia = hnDiaPorDefecto_(); HN.diaAuto = true; }
   if (!HN.nave) HN.nave = hnNavePorDefecto_();
   hnSalirEdicion_();
   HN.filtro = '';
@@ -328,30 +349,26 @@ function renderAlmacenHojaNotas() {
     '<div class="vista-card hn-card">' +
       '<div class="vista-card-header">' +
         '<h2>Hoja de notas <span class="hn-sub" id="hn-sub"></span></h2>' +
-        '<div class="vista-card-header-acciones">' +
-          '<button type="button" class="hn-btn" id="hn-btn-imprimir" title="Imprimir la hoja de esta nave y este día">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>' +
-            'Imprimir</button>' +
-          '<button type="button" class="hn-btn hn-solo-editor" id="hn-btn-festivos" title="Columnas de festivos (horario de las tiendas ese día)">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
-            'Festivos</button>' +
-          '<button type="button" class="hn-btn hn-solo-editor" id="hn-btn-ocultas" title="Las tiendas y secciones marcadas como «no sale» (y las dadas de baja)">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
+        '<div class="vista-card-header-acciones hn-acciones">' +
+          '<button type="button" class="hn-btn hn-btn-grande" id="hn-btn-imprimir" title="Imprimir la hoja de esta nave y este día">' +
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>' +
+            '<span>Imprimir</span></button>' +
+          '<button type="button" class="hn-btn hn-btn-grande hn-solo-editor" id="hn-btn-festivos" title="Columnas de festivos (horario de las tiendas ese día)">' +
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
+            '<span>Festivos</span></button>' +
+          '<button type="button" class="hn-btn hn-btn-grande hn-solo-editor" id="hn-btn-ocultas" title="Las tiendas y secciones marcadas como «no sale» (y las dadas de baja)">' +
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>' +
             '<span>Ver tiendas ocultas</span></button>' +
-          '<button type="button" class="hn-btn hn-solo-editor" id="hn-btn-copiar" title="Sustituir esta hoja por una copia de otra">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
-            'Copiar de otra hoja</button>' +
-          '<button type="button" class="hn-btn hn-btn-editar hn-solo-editor" id="hn-btn-editar">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>' +
+          '<button type="button" class="hn-btn hn-btn-grande hn-solo-editor" id="hn-btn-copiar" title="Sustituir esta hoja por una copia de otra">' +
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
+            '<span>Copiar de otra hoja</span></button>' +
+          '<button type="button" class="hn-btn hn-btn-grande hn-btn-editar hn-solo-editor" id="hn-btn-editar">' +
+            '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>' +
             '<span>Editar</span></button>' +
         '</div>' +
       '</div>' +
       '<div class="hn-barra">' +
-        '<div class="plantilla-dias hn-dias" id="hn-dias">' +
-          HN_DIAS.map(function (d) {
-            return '<button type="button" data-dia="' + d.id + '" title="' + d.largo + '">' + d.corto + '</button>';
-          }).join('') +
-        '</div>' +
+        '<div class="plantilla-dias hn-dias" id="hn-dias"></div>' +
         '<div class="hn-naves" id="hn-naves">' +
           HN_NAVES.map(function (n) { return '<button type="button" data-nave="' + n + '">' + n + '</button>'; }).join('') +
         '</div>' +
@@ -364,9 +381,6 @@ function renderAlmacenHojaNotas() {
       '<div id="hn-hoja" class="hn-hoja"><div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div></div>' +
     '</div>';
 
-  document.querySelectorAll('#hn-dias button').forEach(function (b) {
-    b.onclick = function () { if (HN.dia !== b.dataset.dia) { hnSalirEdicion_(); HN.dia = b.dataset.dia; hnCargar_(); } };
-  });
   document.querySelectorAll('#hn-naves button').forEach(function (b) {
     b.onclick = function () { if (HN.nave !== b.dataset.nave) { hnSalirEdicion_(); HN.nave = b.dataset.nave; hnCargar_(); } };
   });
@@ -392,8 +406,56 @@ function renderAlmacenHojaNotas() {
   hnCargar_();
 }
 
+/** Cambia de día (o de hoja especial), soltando antes la edición. */
+function hnIrADia_(dia) {
+  HN.diaAuto = false;
+  if (HN.dia === dia) return;
+  hnSalirEdicion_();
+  HN.dia = dia;
+  hnCargar_();
+}
+
+/** Fila de días: LUN..SÁB, las hojas especiales de hoy en adelante, el
+ *  botón de crear una y, si hay, el desplegable de las ya pasadas. */
+function hnPintarDias_() {
+  const cont = document.getElementById('hn-dias');
+  if (!cont) return;
+  const especiales = HN.especiales || [];
+  const pasadas = especiales.filter(function (e) { return e.pasado; });
+  const visibles = especiales.filter(function (e) { return !e.pasado || e.fecha === HN.dia; });
+  const crear = HN.puedeCrear && HN.especiales;
+  cont.innerHTML =
+    HN_DIAS.map(function (d) {
+      return '<button type="button" class="' + (d.id === HN.dia ? 'activo' : '') + '" data-dia="' + d.id + '" title="' + d.largo + '">' + d.corto + '</button>';
+    }).join('') +
+    (visibles.length || crear || pasadas.length ? '<span class="plantilla-dias-sep"></span>' : '') +
+    visibles.map(function (e) {
+      return '<button type="button" class="dia-especial' + (e.pasado ? ' pasado' : '') + (e.fecha === HN.dia ? ' activo' : '') + '" data-dia="' + escapeAttr(e.fecha) + '" title="Hoja especial del ' + escapeAttr(formatearFechaLarga(e.fecha)) + '">ESP. ' + escapeHtml(hnFechaCorta_(e.fecha)) + '</button>';
+    }).join('') +
+    (crear
+      ? '<button type="button" class="dia-especial-nuevo" id="hn-nueva-especial" title="Crear una hoja de notas para una fecha concreta">' + HN_SVG_MAS_ + 'Hoja especial</button>'
+      : '') +
+    (pasadas.length
+      ? '<select class="hn-pasadas" id="hn-pasadas" aria-label="Hojas especiales pasadas"><option value="">Pasadas (' + pasadas.length + ')</option>' +
+          pasadas.slice().reverse().map(function (e) { return '<option value="' + escapeAttr(e.fecha) + '">' + escapeHtml(hnTextoEspecial_(e.fecha)) + '</option>'; }).join('') +
+        '</select>'
+      : '');
+  cont.querySelectorAll('button[data-dia]').forEach(function (b) {
+    b.onclick = function () { hnIrADia_(b.dataset.dia); };
+  });
+  const nueva = document.getElementById('hn-nueva-especial');
+  if (nueva) nueva.onclick = hnModalNuevaEspecial_;
+  const sel = document.getElementById('hn-pasadas');
+  if (sel) sel.onchange = function () { if (sel.value) hnIrADia_(sel.value); };
+}
+
+/** 'ESP. 31/12/2026 · jueves' */
+function hnTextoEspecial_(fecha) {
+  return 'ESP. ' + hnFechaCorta_(fecha) + '/' + fecha.slice(0, 4) + ' · ' + DIAS_SEMANA_ES[new Date(fecha + 'T12:00:00').getDay()].toLowerCase();
+}
+
 function hnMarcarBarra_() {
-  document.querySelectorAll('#hn-dias button').forEach(function (b) { b.classList.toggle('activo', b.dataset.dia === HN.dia); });
+  hnPintarDias_();
   document.querySelectorAll('#hn-naves button').forEach(function (b) { b.classList.toggle('activo', b.dataset.nave === HN.nave); });
 }
 
@@ -406,6 +468,14 @@ function hnCargar_(silencioso) {
   return hnRpc_('get_hoja_notas', { p_dia: HN.dia, p_nave: HN.nave })
     .then(function (datos) {
       if (id !== HN.peticion) return;
+      HN.especiales = datos.especiales || null;
+      HN.puedeCrear = !!datos.puedeCrearEspecial;
+      // Al entrar: si hoy tiene hoja especial, se abre esa y no la del día.
+      if (HN.diaAuto) {
+        HN.diaAuto = false;
+        const deHoy = (HN.especiales || []).find(function (e) { return e.fecha === hoyStr(); });
+        if (deHoy) { HN.dia = deHoy.fecha; return hnCargar_(); }
+      }
       HN.datos = datos;
       if (!datos.puedeEditar && HN.editar) hnSalirEdicion_();
       hnPintar_();
@@ -413,6 +483,13 @@ function hnCargar_(silencioso) {
     })
     .catch(function (err) {
       if (id !== HN.peticion) return;
+      // La hoja especial que se estaba viendo la ha eliminado otra persona.
+      if (hnEsFecha_(HN.dia) && /ya no existe/.test((err && err.message) || '')) {
+        hnSalirEdicion_();
+        HN.dia = hnDiaPorDefecto_();
+        mostrarToast('Esa hoja especial ya no existe', true);
+        return hnCargar_();
+      }
       const c = document.getElementById('hn-hoja');
       if (c) c.innerHTML = '<div class="hn-vacio">No se ha podido cargar la hoja. Vuelve a intentarlo.</div>';
       mostrarErrorServidor(err);
@@ -427,6 +504,7 @@ function hnPintar_() {
     card.classList.toggle('hn-puede-editar', !!d.puedeEditar);
     card.classList.toggle('hn-editando', HN.editar);
   }
+  hnMarcarBarra_();
   const btnEditar = document.getElementById('hn-btn-editar');
   if (btnEditar) btnEditar.querySelector('span').textContent = HN.editar ? 'Terminar de editar' : 'Editar';
   const btnOcultas = document.getElementById('hn-btn-ocultas');
@@ -481,6 +559,112 @@ function hnLineasDeBaja_() {
   return res;
 }
 
+/** Franja de la hoja especial que se está viendo; en una hoja normal,
+ *  aviso si ese día de la semana que viene tiene hoja especial. */
+function hnAvisoEspecialHtml_() {
+  const e = HN.datos.especial;
+  const svg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>';
+  if (e) {
+    return '<div class="plantilla-aviso-especial hn-aviso-especial">' + svg +
+      '<span><b>Hoja especial</b> del ' + escapeHtml(formatearFechaLarga(e.fecha)) +
+        (e.copiadaDe ? ' · copiada de ' + escapeHtml(hnEsFecha_(e.copiadaDe) ? hnTextoEspecial_(e.copiadaDe) : e.copiadaDe) : '') +
+        (e.pasado
+          ? '. Ya ha pasado: solo se puede consultar, no editar.</span>'
+          : '. Las hojas de lunes a sábado no cambian.</span>') +
+      (HN.editar && !e.pasado ? '<button type="button" class="plantilla-aviso-especial-eliminar" id="hn-eliminar-especial">Eliminar hoja especial</button>' : '') +
+    '</div>';
+  }
+  const limite = new Date();
+  limite.setDate(limite.getDate() + 6);
+  const hasta = limite.getFullYear() + '-' + pad2(limite.getMonth() + 1) + '-' + pad2(limite.getDate());
+  const prox = (HN.especiales || []).find(function (x) {
+    return !x.pasado && x.fecha <= hasta && hnDiaSemana_(x.fecha) === HN.datos.dia;
+  });
+  if (!prox) return '';
+  return '<div class="plantilla-aviso-especial hn-aviso-especial">' + svg +
+    '<span>El <b>' + escapeHtml(formatearFechaLarga(prox.fecha)) + '</b> tiene hoja especial: ese día no se usa esta.</span>' +
+    '<button type="button" class="hn-link" data-ver-especial="' + escapeAttr(prox.fecha) + '">Ver la hoja especial</button>' +
+  '</div>';
+}
+
+function hnVincularAvisoEspecial_(cont) {
+  const ver = cont.querySelector('[data-ver-especial]');
+  if (ver) ver.onclick = function () { hnIrADia_(ver.dataset.verEspecial); };
+  const borrar = document.getElementById('hn-eliminar-especial');
+  if (borrar) borrar.onclick = function () {
+    const fecha = HN.dia;
+    appConfirmDeslizando({
+      titulo: 'Eliminar hoja especial',
+      texto: '¿Seguro que quieres eliminar la hoja especial del ' + formatearFechaLarga(fecha) + '? Se elimina en GAITE y en PTA.',
+      onConfirmar: function () {
+        hnRpc_('hoja_notas_especial', { p_accion: 'eliminar', p_fecha: fecha, p_base: null })
+          .then(function () {
+            mostrarToast('Hoja especial eliminada');
+            HN.especiales = (HN.especiales || []).filter(function (x) { return x.fecha !== fecha; });
+            const sem = hnDiaSemana_(fecha);
+            hnIrADia_(sem === 'DOMINGO' ? 'LUNES' : sem);
+          })
+          .catch(mostrarErrorServidor);
+      }
+    });
+  };
+}
+
+/** Ventana «Nueva hoja especial»: fecha y de qué hoja se copia. Se crea
+ *  para las dos naves a la vez. */
+function hnModalNuevaEspecial_() {
+  const especiales = (HN.especiales || []).slice().reverse();
+  const cuerpo = lstAbrirFicha({
+    sup: 'Hoja de notas',
+    titulo: 'Nueva hoja especial',
+    html:
+      '<div class="modal-campo"><label for="hn-e-fecha">Fecha</label><input type="date" id="hn-e-fecha" min="' + hoyStr() + '"></div>' +
+      '<div class="modal-campo"><label for="hn-e-base">Empezar desde</label><select id="hn-e-base">' +
+        HN_DIAS.map(function (d) { return '<option value="' + d.id + '">' + escapeHtml(d.largo.toUpperCase()) + '</option>'; }).join('') +
+        '<option value="">VACÍA (sin secciones)</option>' +
+        (especiales.length
+          ? '<optgroup label="Otra hoja especial">' + especiales.map(function (e) { return '<option value="' + escapeAttr(e.fecha) + '">' + escapeHtml(hnTextoEspecial_(e.fecha)) + '</option>'; }).join('') + '</optgroup>'
+          : '') +
+      '</select></div>' +
+      '<p class="modal-campo-ayuda" id="hn-e-ayuda"></p>' +
+      '<div class="hn-modal-error" id="hn-e-error" style="display:none"></div>',
+    guardar: function (btn) {
+      const fecha = inpFecha.value;
+      if (!fecha) { error('Elige la fecha de la hoja especial.'); inpFecha.focus(); return; }
+      if (fecha < hoyStr()) { error('Esa fecha ya ha pasado.'); return; }
+      if ((HN.especiales || []).some(function (e) { return e.fecha === fecha; })) { error('Ya hay una hoja especial para esa fecha.'); return; }
+      lstFichaGuardando(btn, true);
+      hnRpc_('hoja_notas_especial', { p_accion: 'crear', p_fecha: fecha, p_base: selBase.value || null })
+        .then(function () {
+          cerrarModal();
+          mostrarToast('Hoja especial creada para GAITE y PTA');
+          hnIrADia_(fecha);
+        })
+        .catch(function (err) { lstFichaGuardando(btn, false); error((err && err.message) || 'No se ha podido crear.'); });
+    }
+  });
+  const inpFecha = cuerpo.querySelector('#hn-e-fecha');
+  const selBase = cuerpo.querySelector('#hn-e-base');
+  const errorEl = cuerpo.querySelector('#hn-e-error');
+  function error(t) { errorEl.textContent = t; errorEl.style.display = ''; }
+  function ayuda() {
+    cuerpo.querySelector('#hn-e-ayuda').textContent = (selBase.value
+      ? 'Se copian todas sus secciones y tiendas, cada nave de la suya. Después se cambia lo que haga falta, sin tocar la hoja copiada.'
+      : 'Se crea sin nada: las secciones y las tiendas se añaden después.') + ' Se crea para GAITE y PTA.';
+  }
+  // Mientras no se elija a mano, se propone el día que le toca a la fecha.
+  let aMano = false;
+  const ponerBase = function () {
+    const sem = hnDiaSemana_(inpFecha.value || HN.dia);
+    if (!aMano && HN_DIAS.some(function (d) { return d.id === sem; })) selBase.value = sem;
+    ayuda();
+  };
+  inpFecha.onchange = function () { errorEl.style.display = 'none'; ponerBase(); };
+  selBase.onchange = function () { aMano = true; ayuda(); };
+  ponerBase();
+  setTimeout(function () { inpFecha.focus(); }, 50);
+}
+
 function hnPintarAvisos_() {
   const cont = document.getElementById('hn-avisos');
   if (!cont) return;
@@ -495,7 +679,13 @@ function hnPintarAvisos_() {
         '. Se actualiza sola cada minuto.</span>' +
       '</div>';
   }
-  if (!d.puedeEditar) { cont.innerHTML = html; return; }
+  html += hnAvisoEspecialHtml_();
+  // Tiendas sin colocar y dadas de baja: solo mientras se edita.
+  if (!d.puedeEditar || !HN.editar) {
+    cont.innerHTML = html;
+    hnVincularAvisoEspecial_(cont);
+    return;
+  }
   const nuevas = d.sinColocar || [];
   if (nuevas.length) {
     html +=
@@ -522,19 +712,10 @@ function hnPintarAvisos_() {
       '</div>';
   }
   cont.innerHTML = html;
+  hnVincularAvisoEspecial_(cont);
   cont.querySelectorAll('[data-colocar]').forEach(function (b) {
     b.onclick = function () {
-      const num = Number(b.dataset.colocar);
-      if (HN.editar) { hnModalLinea_(null, null, num); return; }
-      hnBloqueo_('tomar').then(function (r) {
-        if (!r || !r.ok) { hnModalBloqueada_(r || {}); return; }
-        HN.editar = true;
-        HN.bloqueoDe = { dia: HN.dia, nave: HN.nave };
-        clearInterval(HN.latido);
-        HN.latido = setInterval(hnLatido_, HN_LATIDO_MS);
-        hnPintar_();
-        hnModalLinea_(null, null, num);
-      }).catch(mostrarErrorServidor);
+      hnModalLinea_(null, null, Number(b.dataset.colocar));
     };
   });
   const btnBajas = document.getElementById('hn-quitar-bajas');
@@ -716,7 +897,7 @@ function hnPintarHoja_() {
   const cont = document.getElementById('hn-hoja');
   if (!cont || !HN.datos) return;
   cont.innerHTML =
-    (HN.editar ? '<div class="hn-ayuda-editar">Pulsa una tienda para editarla. Las flechas cambian el orden; el lápiz de cada sección la edita (también su color) y el + añade una sección debajo. Al guardar un cambio te pregunto si lo quieres también en otros días o en la otra nave. Los horarios de festivo se escriben directamente en su casilla.</div>' : '') +
+    (HN.editar ? '<div class="hn-ayuda-editar">Pulsa una tienda para editarla. Las flechas cambian el orden; el lápiz de cada sección la edita (también su color) y el + añade una sección debajo. Al guardar un cambio te pregunto si lo quieres también en ' + (hnEsFecha_(HN.dia) ? 'la otra nave' : 'otros días o en la otra nave') + '. Los horarios de festivo se escriben directamente en su casilla.</div>' : '') +
     '<div class="hn-scroll">' + hnTablaHtml_(HN.datos, { editar: HN.editar, verOcultas: hnMostrarOcultas_(), filtro: HN.filtro }) + '</div>' +
     (HN.editar ? '<div class="hn-pie-editar"><button type="button" class="hn-link" data-nueva-seccion="1">+ Añadir sección al final</button></div>' : '');
   if (HN.editar) hnVincularEdicion_(cont);
@@ -915,7 +1096,7 @@ function hnModalLinea_(seccionId, linea, numInicial) {
   }).join('');
 
   const otrasHojas = [];
-  HN_DIAS.forEach(function (di) {
+  hnDiasHoja_().forEach(function (di) {
     HN_NAVES.forEach(function (n) {
       if (di.id === HN.dia && n === HN.nave) return;
       otrasHojas.push({ dia: di.id, nave: n, corto: di.corto });
@@ -1381,7 +1562,7 @@ function hnModalFestivos_() {
     '<p class="modal-campo-ayuda" style="margin:0 0 10px;">Cada festivo es una columna con el horario de cada tienda ese día (HH, CIERRE, 11:00…). Sale en las hojas de los días marcados y deja de salir sola cuando pasa la fecha. El horario se escribe en la propia tabla, en modo editar.</p>' +
     '<div id="hn-fe-lista">' + lista.map(filaHtml).join('') + '</div>' +
     '<div class="hn-subtitulo">Nuevo festivo</div>' +
-    '<div id="hn-fe-nuevo">' + filaHtml({ etiqueta: '', fecha: '', dias: [HN.dia] }) + '</div>';
+    '<div id="hn-fe-nuevo">' + filaHtml({ etiqueta: '', fecha: '', dias: [hnDiaSemana_(HN.dia)] }) + '</div>';
   hnAbrirModal_('Festivos', cuerpo, '<button class="modal-cancel" id="modal-cancel-btn">Cerrar</button>', true);
 
   const cont = document.getElementById('modal-custom');
@@ -1415,7 +1596,7 @@ function hnModalFestivos_() {
 function hnModalCopiar_() {
   const opciones = [];
   HN_NAVES.forEach(function (n) {
-    HN_DIAS.forEach(function (d) {
+    HN_DIAS.concat((HN.especiales || []).map(function (e) { return { id: e.fecha, largo: hnTextoEspecial_(e.fecha) }; })).forEach(function (d) {
       if (d.id === HN.dia && n === HN.nave) return;
       opciones.push('<option value="' + d.id + '|' + n + '">' + n + ' · ' + d.largo + '</option>');
     });
@@ -1438,9 +1619,10 @@ function hnModalCopiar_() {
 
 /* ---------------- IMPRIMIR ---------------- */
 
-/** Hoja de impresión: la misma tabla, sin botones, sin lo que no sale, en
- *  A4 vertical (ver .hn-print en styles.css). La cabecera de la tabla se
- *  repite en cada página. */
+/** Hoja de impresión: la misma tabla, sin botones y sin lo que no sale, en
+ *  A4 vertical (ver .hn-print en styles.css). Las páginas se reparten aquí
+ *  y no en el navegador, igual que al imprimir el conteo diario: ninguna
+ *  agrupación se parte; si no cabe entera, salta a la página siguiente. */
 function hnImprimir_() {
   if (!HN.datos) {
     mostrarToast('Espera a que cargue la hoja', true);
@@ -1448,21 +1630,122 @@ function hnImprimir_() {
   }
   const cont = document.getElementById('hoja-impresion-manual');
   if (!cont) return;
+  const d = HN.datos;
+  const especial = hnEsFecha_(d.dia);
   const ahora = new Date();
-  cont.innerHTML =
-    '<div class="hn-print">' +
-      '<div class="hn-print-cab">' +
-        '<b class="hn-print-dia">' + escapeHtml(hnDiaLargo_(HN.datos.dia).toUpperCase()) + '</b>' +
-        '<b class="hn-print-fecha">' + pad2(ahora.getDate()) + '/' + pad2(ahora.getMonth() + 1) + '/' + ahora.getFullYear() + '</b>' +
-        '<span class="hn-print-nave">HOJA DE NOTAS · ' + escapeHtml(HN.datos.nave) + '</span>' +
-      '</div>' +
-      hnTablaHtml_(HN.datos, { editar: false, imprimir: true, filtro: '' }) +
-    '</div>';
-  document.body.classList.add('imprimiendo-hoja-notas');
-  const limpiar = function () {
-    document.body.classList.remove('imprimiendo-hoja-notas');
-    window.removeEventListener('afterprint', limpiar);
-  };
-  window.addEventListener('afterprint', limpiar);
+  // En una hoja especial, su fecha; en una normal, el día en que se imprime.
+  const fecha = especial ? hnFechaCorta_(d.dia) + '/' + d.dia.slice(0, 4)
+    : pad2(ahora.getDate()) + '/' + pad2(ahora.getMonth() + 1) + '/' + ahora.getFullYear();
+  const dia = especial
+    ? 'ESPECIAL ' + DIAS_SEMANA_ES[new Date(d.dia + 'T12:00:00').getDay()].toUpperCase()
+    : hnDiaLargo_(d.dia).toUpperCase();
+  cont.innerHTML = '';
+  hnPaginar_(cont,
+    '<div class="hn-print-cab">' +
+      '<b class="hn-print-dia">' + escapeHtml(dia) + '</b>' +
+      '<b class="hn-print-fecha">' + escapeHtml(fecha) + '</b>' +
+      '<span class="hn-print-nave">HOJA DE NOTAS · ' + escapeHtml(d.nave) + '</span>' +
+    '</div>',
+    hnTablaHtml_(d, { editar: false, imprimir: true, filtro: '' }),
+    'HOJA DE NOTAS · ' + d.nave + ' · ' + dia + ' ' + fecha);
   window.print();
+}
+
+/** Reparte la tabla en páginas A4 y las deja en `cont`. Mide el alto real
+ *  de cada agrupación fuera de la pantalla, con el ancho del papel. Un
+ *  título de bloque (CANARIAS...) va siempre con la agrupación siguiente.
+ *  Solo se parte, entre tienda y tienda, una agrupación que por sí sola
+ *  no cabe en una página: sigue en la otra con su título y «(sigue)». */
+function hnPaginar_(cont, htmlCab, htmlTabla, tituloPie) {
+  const MM_A_PX = 96 / 25.4;
+  const ALTO_MM = 283; // A4 (297) - 2 x 6 de margen - 2 de holgura
+  const medidor = document.createElement('div');
+  medidor.className = 'hn-print';
+  medidor.style.cssText = 'position:absolute; left:-9999px; top:0; width:198mm; visibility:hidden;';
+  medidor.innerHTML = htmlCab + htmlTabla + hnPieHtml_(tituloPie, 1, 1);
+  document.body.appendChild(medidor);
+  const alto = function (el) { return el.getBoundingClientRect().height; };
+
+  const cab = medidor.querySelector('.hn-print-cab');
+  const tabla = medidor.querySelector('.hn-tabla');
+  const pieEl = medidor.querySelector('.hn-print-pie');
+  const altoPie = alto(pieEl) + parseFloat(getComputedStyle(pieEl).marginTop || 0);
+  const altoThead = tabla ? alto(tabla.tHead) : 0;
+  const util = ALTO_MM * MM_A_PX - altoPie - altoThead - 2;
+
+  const paginas = [];
+  let usado = 0;
+  const abrir = function () { paginas.push([]); usado = paginas.length === 1 ? alto(cab) : 0; };
+  const poner = function (el, h) { paginas[paginas.length - 1].push(el); usado += h; };
+  const vacia = function () { return !paginas[paginas.length - 1].length; };
+  abrir();
+
+  // Unidades que no se separan: los títulos de bloque con lo que les sigue.
+  const unidades = [];
+  let actual = [];
+  Array.prototype.forEach.call(tabla ? tabla.tBodies : [], function (tb) {
+    actual.push({ el: tb, h: alto(tb) });
+    if (!tb.classList.contains('hn-sec-bloque')) { unidades.push(actual); actual = []; }
+  });
+  if (actual.length) unidades.push(actual);
+
+  unidades.forEach(function (u) {
+    const total = u.reduce(function (n, x) { return n + x.h; }, 0);
+    if (usado + total > util && !vacia()) abrir();
+    if (usado + total <= util) {
+      u.forEach(function (x) { poner(x.el, x.h); });
+      return;
+    }
+    // Más larga que una página entera.
+    u.slice(0, -1).forEach(function (x) { poner(x.el, x.h); });
+    const sec = u[u.length - 1].el;
+    const filas = Array.prototype.map.call(sec.rows, function (tr) { return { el: tr, h: alto(tr) }; });
+    const titulo = filas.shift();
+    const tiendas = []; // cada tienda con todos sus renglones
+    filas.forEach(function (f) {
+      if (f.el.classList.contains('hn-fila-tienda') || !tiendas.length) tiendas.push({ filas: [], h: 0 });
+      const t = tiendas[tiendas.length - 1];
+      t.filas.push(f.el);
+      t.h += f.h;
+    });
+    let trozo = null;
+    const abrirTrozo = function (sigue) {
+      trozo = sec.cloneNode(false);
+      const tr = titulo.el.cloneNode(true);
+      if (sigue) {
+        const nom = tr.querySelector('.hn-sec-nombre');
+        if (nom) nom.textContent += ' (sigue)';
+      }
+      trozo.appendChild(tr);
+      poner(trozo, titulo.h);
+    };
+    abrirTrozo(false);
+    tiendas.forEach(function (t) {
+      if (usado + t.h > util && trozo.rows.length > 1) { abrir(); abrirTrozo(true); }
+      t.filas.forEach(function (tr) { trozo.appendChild(tr); });
+      usado += t.h;
+    });
+  });
+
+  paginas.forEach(function (bodies, i) {
+    const pag = document.createElement('div');
+    pag.className = 'hn-print hn-print-pagina' + (i < paginas.length - 1 ? ' hn-print-salto' : '');
+    const cont2 = document.createElement('div');
+    if (i === 0) cont2.appendChild(cab);
+    if (tabla) {
+      const t = tabla.cloneNode(false);
+      t.appendChild(tabla.querySelector('colgroup').cloneNode(true));
+      t.appendChild(tabla.tHead.cloneNode(true));
+      bodies.forEach(function (tb) { t.appendChild(tb); });
+      cont2.appendChild(t);
+    }
+    pag.appendChild(cont2);
+    pag.insertAdjacentHTML('beforeend', hnPieHtml_(tituloPie, i + 1, paginas.length));
+    cont.appendChild(pag);
+  });
+  document.body.removeChild(medidor);
+}
+
+function hnPieHtml_(titulo, n, total) {
+  return '<div class="hn-print-pie"><span></span><b>' + escapeHtml(titulo) + '</b><span>Página ' + n + ' de ' + total + '</span></div>';
 }

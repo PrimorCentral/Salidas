@@ -5793,6 +5793,8 @@ header.topbar .brand.abre-acerca-de:hover{ opacity:.85; }
     border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0; cursor: pointer;
   }
   .hn-btn:hover { background: #e1e5eb; }
+  /* Botones grandes de la cabecera: icono arriba y texto debajo. */
+  .hn-btn-grande { flex-direction: column; justify-content: center; gap: 5px; min-width: 92px; padding: 9px 14px 8px; border-radius: 10px; font-size: 12.5px; }
   .hn-solo-editor { display: none; }
   .hn-puede-editar .hn-btn-editar { display: inline-flex; }
   .hn-puede-editar.hn-editando .hn-solo-editor { display: inline-flex; }
@@ -5806,6 +5808,9 @@ header.topbar .brand.abre-acerca-de:hover{ opacity:.85; }
   .hn-naves button + button { border-left: 1px solid var(--line); }
   .hn-naves button.activo { background: var(--amber); color: #fff; }
   .hn-buscar { max-width: 320px; }
+  .hn-dias { align-items: center; }
+  .hn-pasadas { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); cursor: pointer; width: 122px; }
+  .hn-aviso-especial { margin: 0 0 10px; }
 
   .hn-aviso {
     border-radius: 10px; padding: 10px 12px; font-size: 12.5px; line-height: 1.5; margin: 0 0 10px;
@@ -5968,49 +5973,51 @@ header.topbar .brand.abre-acerca-de:hover{ opacity:.85; }
     .hn-filas-ed-fila input.hn-f-obs { grid-column: 1 / 3; }
   }
 
-  /* Impresión de la hoja de notas: A4 apaisado, con los mismos colores que
-     en pantalla (como el Excel), la cabecera de la tabla repetida en cada
-     página y sin cortar ninguna agrupación: si no cabe entera, pasa a la
-     página siguiente (cada sección es un <tbody>). El título de un bloque
-     (RHENUS INTERNACIONAL...) no se queda solo al final de una página. */
+  /* Impresión de la hoja de notas: A4 vertical, con los mismos colores que en
+   pantalla (como el Excel). Las páginas las reparte hnPaginar_ (js) para no
+   cortar ninguna agrupación. Estas reglas van fuera de @media print a
+   propósito: hacen falta también para medir el alto antes de imprimir (en
+   pantalla no se ven, .hn-print solo se usa en la hoja de impresión). */
   @page hojanotas { size: A4 portrait; margin: 6mm; }
-  @media print {
-    .hn-print { page: hojanotas; color: #000; font-family: Arial, Helvetica, sans-serif; }
-    .hn-print, .hn-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .hn-print-cab {
-      display: flex; align-items: center; gap: 0; border: 1px solid #000; border-bottom: none;
-      font-size: 11px; background: #d9d9d9;
-    }
-    .hn-print-cab b, .hn-print-cab span { padding: 3px 8px; border-right: 1px solid #000; }
-    .hn-print-dia { min-width: 120px; }
-    .hn-print-fecha { min-width: 90px; text-align: center; background: #fff; }
-    .hn-print-nave { margin-left: auto; border-right: none !important; font-size: 9px; font-weight: 700; }
-    .hn-print .hn-tabla { min-width: 0; font-size: 9px; border-collapse: collapse; border: 1px solid #000; }
-    .hn-print .hn-tabla thead { display: table-header-group; }
-    .hn-print .hn-tabla th { position: static; white-space: normal; font-size: 8px; padding: 2px 2px; border: 1px solid #000; }
-    .hn-print .hn-tabla td { border: 1px solid #7f7f7f; padding: 1px 3px; overflow: visible; }
-    .hn-print .hn-tabla tr.hn-fila-tienda td { border-top: 1px solid #000; }
-    .hn-print .hn-tabla td.hn-g2.hn-lleno { font-size: 8.5px; }
-    .hn-print .hn-tabla td.hn-ref.hn-lleno { font-size: 8px; }
-    .hn-print .hn-tabla td.hn-obs.hn-lleno { font-size: 8.5px; }
-    .hn-print .hn-tabla tr.hn-fila-sec td { border-top: 1.5px solid #000; padding: 2px 4px; }
-    .hn-print .hn-tabla tr.hn-fila-bloque td { border-top: 2px solid #000; border-bottom: 1.5px solid #000; padding: 3px 4px; }
-    .hn-print .hn-sec-nombre { font-size: 9px; }
-    .hn-print .hn-tabla tr.hn-fila-bloque .hn-sec-nombre { font-size: 11px; }
-    .hn-print .hn-sec-instr, .hn-print .hn-sec-nota { font-size: 8px; }
-    /* Ninguna agrupación se corta entre dos páginas. */
-    .hn-print .hn-tabla tbody.hn-sec { break-inside: avoid; page-break-inside: avoid; }
-    .hn-print .hn-tabla tr { break-inside: avoid; page-break-inside: avoid; }
-    .hn-print .hn-tabla tbody.hn-sec-bloque { break-after: avoid; page-break-after: avoid; }
-    .hn-print .hn-tabla tr.hn-fila-sec, .hn-print .hn-tabla tr.hn-fila-bloque { break-after: avoid; page-break-after: avoid; }
-    /* A4 vertical (unos 745 px de ancho útil): columnas más estrechas. */
-    .hn-print .hn-c-fest { width: 38px; } .hn-print .hn-c-ab { width: 15px; } .hn-print .hn-c-dom { width: 24px; }
-    .hn-print .hn-c-grupo { width: 30px; } .hn-print .hn-c-g2 { width: 17px; } .hn-print .hn-c-tienda { width: 118px; }
-    .hn-print .hn-c-hora { width: 22px; } .hn-print .hn-c-age { width: 26px; } .hn-print .hn-c-pob { width: 62px; }
-    .hn-print .hn-c-planta { width: 76px; } .hn-print .hn-c-ref { width: 92px; } .hn-print .hn-c-x { width: 13px; }
-    .hn-print .hn-tabla td.hn-tienda, .hn-print .hn-tabla td.hn-pob, .hn-print .hn-tabla td.hn-planta { white-space: normal; word-break: break-word; }
-    .hn-print .hn-tabla th { font-size: 7px; padding: 2px 1px; letter-spacing: -.02em; }
+  .hn-print { page: hojanotas; color: #000; font-family: Arial, Helvetica, sans-serif; }
+  .hn-print, .hn-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .hn-print-cab {
+    display: flex; align-items: center; gap: 0; border: 1px solid #000; border-bottom: none;
+    font-size: 11px; background: #d9d9d9;
   }
+  .hn-print-cab b, .hn-print-cab span { padding: 3px 8px; border-right: 1px solid #000; }
+  .hn-print-dia { min-width: 120px; }
+  .hn-print-fecha { min-width: 90px; text-align: center; background: #fff; }
+  .hn-print-nave { margin-left: auto; border-right: none !important; font-size: 9px; font-weight: 700; }
+  .hn-print .hn-tabla { min-width: 0; font-size: 9px; border-collapse: collapse; border: 1px solid #000; }
+  .hn-print .hn-tabla thead { display: table-header-group; }
+  .hn-print .hn-tabla th { position: static; white-space: normal; font-size: 8px; padding: 2px 2px; border: 1px solid #000; }
+  .hn-print .hn-tabla td { border: 1px solid #7f7f7f; padding: 1px 3px; overflow: visible; }
+  .hn-print .hn-tabla tr.hn-fila-tienda td { border-top: 1px solid #000; }
+  .hn-print .hn-tabla td.hn-g2.hn-lleno { font-size: 8.5px; }
+  .hn-print .hn-tabla td.hn-ref.hn-lleno { font-size: 8px; }
+  .hn-print .hn-tabla td.hn-obs.hn-lleno { font-size: 8.5px; }
+  .hn-print .hn-tabla tr.hn-fila-sec td { border-top: 1.5px solid #000; padding: 2px 4px; }
+  .hn-print .hn-tabla tr.hn-fila-bloque td { border-top: 2px solid #000; border-bottom: 1.5px solid #000; padding: 3px 4px; }
+  .hn-print .hn-sec-nombre { font-size: 9px; }
+  .hn-print .hn-tabla tr.hn-fila-bloque .hn-sec-nombre { font-size: 11px; }
+  .hn-print .hn-sec-instr, .hn-print .hn-sec-nota { font-size: 8px; }
+  .hn-print .hn-tabla tr { break-inside: avoid; page-break-inside: avoid; }
+  /* 283mm = 297 - 2 x 6 de margen - 2 de holgura (ALTO_MM en hnPaginar_). */
+  .hn-print-pagina { display: flex; flex-direction: column; justify-content: space-between; height: 283mm; background: #fff; }
+  .hn-print-salto { break-after: page; page-break-after: always; }
+  .hn-print-pie {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; column-gap: 10px;
+    margin-top: 6px; padding-top: 3px; border-top: 1px solid #000; font-size: 9px;
+  }
+  .hn-print-pie span:last-child { text-align: right; font-weight: 600; }
+  /* A4 vertical (unos 745 px de ancho útil): columnas más estrechas. */
+  .hn-print .hn-c-fest { width: 38px; } .hn-print .hn-c-ab { width: 15px; } .hn-print .hn-c-dom { width: 24px; }
+  .hn-print .hn-c-grupo { width: 30px; } .hn-print .hn-c-g2 { width: 17px; } .hn-print .hn-c-tienda { width: 118px; }
+  .hn-print .hn-c-hora { width: 22px; } .hn-print .hn-c-age { width: 26px; } .hn-print .hn-c-pob { width: 62px; }
+  .hn-print .hn-c-planta { width: 76px; } .hn-print .hn-c-ref { width: 92px; } .hn-print .hn-c-x { width: 13px; }
+  .hn-print .hn-tabla td.hn-tienda, .hn-print .hn-tabla td.hn-pob, .hn-print .hn-tabla td.hn-planta { white-space: normal; word-break: break-word; }
+  .hn-print .hn-tabla th { font-size: 7px; padding: 2px 1px; letter-spacing: -.02em; }
 
   /* Hoja de notas: bloqueo de edición */
   .hn-aviso-editando { display: flex; align-items: center; gap: 8px; background: #fceded; border: 1px solid #f2c4c4; color: #8a2a2a; }
