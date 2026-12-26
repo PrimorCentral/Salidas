@@ -4205,14 +4205,14 @@
     font-size: 12px; color: var(--ink); background: #f0f2f6; border-radius: 8px; padding: 6px 10px; line-height: 1.4;
   }
   .gestor-extras-fijas > span { font-weight: 700; color: var(--navy); margin-right: 2px; }
-  .gestor-extra-fila { display: grid; grid-template-columns: 84px repeat(3, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .gestor-extra-fila { display: grid; grid-template-columns: 78px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; }
   .gestor-extra-nombre { font-size: 12px; font-weight: 700; color: var(--navy); line-height: 1.15; }
   .gestor-extra-nombre small { display: block; font-size: 10.5px; font-weight: 500; color: var(--ink-soft); }
   .modal-box.gestor-obs .gestor-tipo-pill.gestor-extra-pill {
     padding: 6px 6px; font-size: 12px; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
   }
   .gestor-tipo-pill.gestor-extra-pill.bloq.activa { background: var(--danger); border-color: var(--danger); color: #fff; }
-  @media (max-width: 480px) { .gestor-extra-fila { grid-template-columns: 1fr 1fr 1fr; } .gestor-extra-nombre { grid-column: 1 / -1; } }
+  @media (max-width: 480px) { .gestor-extra-fila { grid-template-columns: 1fr 1fr; } .gestor-extra-nombre { grid-column: 1 / -1; } }
   /* Conteo: casilla especial bloqueada en una doble salida / que la agrupación
      solo tiene hoy por una doble salida. */
   .celda.celda-bloqueada-doble::placeholder { color: var(--danger); font-weight: 700; opacity: .8; }
@@ -6778,4 +6778,11 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
   .modal-box.gestor-obs .gestor-tipos-cambios .gestor-tipo-principal { grid-template-columns: repeat(3, 1fr); }
   .modal-box.gestor-obs .gestor-tipo-principal .gestor-tipo-pill { flex-direction: column; justify-content: center; padding: 9px 4px; }
   .gestor-lim-lista { grid-template-columns: 1fr; }
+}
+/* Cambio puntual: algo más bajo, para que quepa sin scroll en portátiles. */
+@media (min-width: 900px) {
+  .modal-box.gestor-obs .gestor-form-cambio .gestor-tipo-pills.gestor-pills-2 .gestor-tipo-pill,
+  .modal-box.gestor-obs .gestor-form-cambio .gestor-tipo-pills.gestor-pills-3 .gestor-tipo-pill { padding: 7px 8px; justify-content: center; }
+  .modal-box.gestor-obs .gestor-form-cambio .gestor-extra-pill { padding: 5px 4px; }
+  .modal-box.gestor-obs .gestor-form-cambio .gestor-doble-resumen { padding: 6px 12px; line-height: 1.4; margin-top: 8px; }
 }

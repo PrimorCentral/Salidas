@@ -4074,7 +4074,7 @@ const EXTRAS_DOBLE_PLANTILLA_ = [
 ];
 
 /** Casillas especiales de la agrupación de siempre de una doble salida,
- *  con dónde van: 'destino' | 'origen' | 'bloqueado' (fija = no se elige). */
+ *  con dónde van: 'destino' | 'origen' | 'ambas' | 'bloqueado' (fija = no se elige). */
 function extrasDoblePuntualPlantilla_(p, elegidos) {
   const secOrigen = PLANTILLA_ESTADO.secciones.find(function (x) { return x.nombre === p.origen; });
   if (!secOrigen) return [];
@@ -4102,13 +4102,14 @@ function extrasDoblePuntualPlantillaHtml_(p) {
   const candado = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   return '<div class="plantilla-tienda-bloqueos plantilla-extras-doble">' +
     lista.map(function (x) {
-      const clase = x.valor === 'destino' ? '' : (x.valor === 'bloqueado' ? ' activo' : ' en-origen');
+      const clase = x.valor === 'destino' || x.valor === 'ambas' ? '' : (x.valor === 'bloqueado' ? ' activo' : ' en-origen');
       const titulo = x.etiqueta + ': ' + (x.valor === 'destino'
         ? 'se mete aquí, en ' + aqui
+        : x.valor === 'ambas' ? 'se mete en las dos: cada agrupación pone su número y se suman'
         : x.valor === 'bloqueado' ? 'bloqueado este día (sale "NO" en las dos)' : 'se mete en ' + siempre + ' (aquí sale "NO")') +
         (puedeEditarPlantilla_() ? '. Pulsa para cambiarlo' : '');
       return '<button type="button" class="plantilla-tienda-bloqueo' + clase + '" data-extras-puntual="' + escapeAttr(p.id) + '" title="' + escapeAttr(titulo) + '"' + (puedeEditarPlantilla_() ? '' : ' disabled') + '>' +
-        (x.valor === 'bloqueado' ? candado : '') + escapeHtml(x.corta) + '</button>';
+        (x.valor === 'bloqueado' ? candado : '') + escapeHtml(x.corta) + (x.valor === 'ambas' ? ' ×2' : '') + '</button>';
     }).join('') +
   '</div>';
 }
@@ -4148,7 +4149,7 @@ function abrirModalExtrasDoblePlantilla_(puntualId) {
     const todas = marcadoTodas ? marcadoTodas.checked : hermanas.length > 0;
     custom.innerHTML =
       '<p class="plantilla-extras-ayuda">Solo este día. La tienda sale por <b>' + escapeHtml(aqui) + '</b> y por <b>' + escapeHtml(siempre) +
-        '</b>: elige en cuál se mete cada casilla (en la otra sale "NO").</p>' +
+        '</b>: elige en cuál se mete cada casilla (en la otra sale "NO"). Con <b>En ambas</b>, cada una pone su número y se suman.</p>' +
       '<div class="gestor-extras plantilla-extras-modal">' +
         (partesFijas.length
           ? '<div class="gestor-extras-fijas" title="El sobrestock de cada nave va con la agrupación por la que sale esa nave"><span>SOBRESTOCK</span> ' + partesFijas.join(' · ') + '</div>'
@@ -4161,7 +4162,7 @@ function abrirModalExtrasDoblePlantilla_(puntualId) {
           return '<div class="gestor-extra-fila">' +
             '<div class="gestor-extra-nombre" title="' + escapeAttr(x.etiqueta) + '">' + escapeHtml(x.corta) +
               (x.nave ? '<small>nave en las dos</small>' : '') + '</div>' +
-            pill('destino', 'En ' + bAqui) + pill('origen', 'En ' + bSiempre) + pill('bloqueado', 'Bloqueado') +
+            pill('destino', bAqui) + pill('origen', bSiempre) + pill('ambas', 'En ambas') + pill('bloqueado', 'Bloqueado') +
           '</div>';
         }).join('') +
       '</div>' +
@@ -4184,7 +4185,7 @@ function abrirModalExtrasDoblePlantilla_(puntualId) {
   document.getElementById('modal-confirm-btn').onclick = function () {
     const payload = {};
     extrasDoblePuntualPlantilla_(p, elegidos).forEach(function (x) {
-      if (!x.fija && (x.valor === 'destino' || x.valor === 'bloqueado')) payload[x.clave] = x.valor;
+      if (!x.fija && (x.valor === 'destino' || x.valor === 'ambas' || x.valor === 'bloqueado')) payload[x.clave] = x.valor;
     });
     const chk = document.getElementById('modal-extras-todas');
     const ids = [p.id].concat(chk && chk.checked ? hermanas.map(function (x) { return x.id; }) : []);

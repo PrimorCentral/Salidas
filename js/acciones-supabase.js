@@ -326,7 +326,7 @@ const SUPABASE_ACCIONES_ = {
   },
   // Grupo de palets de la tienda puntual en la agrupación de destino (null = sin grupo).
   // Doble salida (Rutas y tiendas, conteo especial): dónde va cada casilla
-  // especial. args: [ids de excepciones_tiendas_ruta, { clave: 'destino'|'bloqueado' }]
+  // especial. args: [ids de excepciones_tiendas_ruta, { clave: 'destino'|'ambas'|'bloqueado' }]
   setExtrasDobleExcepciones: function (args) {
     return llamarRpcSupabase_('set_extras_doble_excepciones', { p_ids: args[0] || [], p_campos_extra: args[1] || {} });
   },
@@ -765,7 +765,7 @@ const SUPABASE_ACCIONES_ = {
       // origen (casilla en las dos agencias, cada una con su número).
       p_campos_compartidos: c.modo === 'doble' ? (c.camposCompartidos || []) : null,
       // Casillas especiales (PESO, C.EXPRESS, VIERNES, DOMINGO, SOBRESTOCK):
-      // { clave: 'destino' | 'bloqueado' }; lo que no va, se queda en la de
+      // { clave: 'destino' | 'ambas' | 'bloqueado' }; lo que no va, se queda en la de
       // siempre. null = como antes (todas en la de siempre).
       p_campos_extra: c.modo === 'doble' ? (c.camposExtra || null) : null
     });

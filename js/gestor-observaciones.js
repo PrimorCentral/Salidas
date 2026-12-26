@@ -695,7 +695,7 @@ function actualizarSeccionTransitoGestorObs_() {
  *  de nave (c60/pta/cart) que rellena la agrupación destino si es doble;
  *  compartidos: de esas, las que TAMBIÉN rellena la agrupación de siempre
  *  (la misma nave sale por las dos, cada una con su número); extras:
- *  quién pone cada casilla especial ('destino' | 'origen' | 'bloqueado'). */
+ *  quién pone cada casilla especial ('destino' | 'origen' | 'ambas' | 'bloqueado'). */
 function nuevaSeleccionCambioGestorObs_() {
   return { origenes: [], destino: null, transitoOverride: null, modo: 'mover', campos: [], compartidos: [], extras: {} };
 }
@@ -715,7 +715,8 @@ const EXTRAS_DOBLE_ = [
 ];
 
 /** Casillas especiales de la(s) agrupación(es) de siempre de las tiendas
- *  marcadas, con quién las pone: 'destino' | 'origen' | 'bloqueado'.
+ *  marcadas, con quién las pone: 'destino' | 'origen' | 'ambas' (cada agencia
+ *  pone su número y se suman) | 'bloqueado'.
  *  fija = true si no se elige (sobrestock de una nave que sale solo por
  *  una de las dos: va con su nave). Mismo criterio que el servidor
  *  (guardar_excepcion_tienda). */
@@ -744,7 +745,7 @@ function extrasDobleGestorObs_(sel) {
 function extrasPayloadGestorObs_(sel) {
   const out = {};
   extrasDobleGestorObs_(sel).forEach(function (x) {
-    if (x.valor === 'destino' || x.valor === 'bloqueado') out[x.clave] = x.valor;
+    if (x.valor === 'destino' || x.valor === 'ambas' || x.valor === 'bloqueado') out[x.clave] = x.valor;
   });
   return out;
 }
@@ -791,13 +792,13 @@ function pintarExtrasDobleGestorObs_(sel, destinoCorto, origenCorto) {
       const pill = function (valor, texto) {
         return '<button type="button" class="gestor-tipo-pill gestor-extra-pill' + (valor === 'bloqueado' ? ' bloq' : '') +
           (x.valor === valor ? ' activa' : '') + '" data-extra="' + x.clave + '" data-valor="' + valor + '" title="' +
-          escapeAttr(valor === 'destino' ? 'La pone ' + destinoCorto : valor === 'origen' ? 'La pone ' + origenCorto : 'Ese día no se puede meter nada en esta casilla') +
+          escapeAttr(valor === 'destino' ? 'La pone ' + destinoCorto : valor === 'origen' ? 'La pone ' + origenCorto : valor === 'ambas' ? 'Cada agencia pone su número y se suman' : 'Ese día no se puede meter nada en esta casilla') +
           '">' + escapeHtml(texto) + '</button>';
       };
       return '<div class="gestor-extra-fila">' +
         '<div class="gestor-extra-nombre" title="' + escapeAttr(x.etiqueta) + '">' + escapeHtml(x.corta) +
           (x.nave ? '<small>nave en las dos</small>' : '') + '</div>' +
-        pill('destino', 'En ' + bDest) + pill('origen', 'En ' + bOrig) + pill('bloqueado', 'Bloqueado') +
+        pill('destino', bDest) + pill('origen', bOrig) + pill('ambas', 'En ambas') + pill('bloqueado', 'Bloqueado') +
       '</div>';
     }).join('');
   return lista;
@@ -876,8 +877,9 @@ function actualizarSeccionModoGestorObs_() {
   // Con las casillas especiales a la vista, la ayuda de la fila de naves se
   // quita para que la ventana quepa sin scroll (los botones llevan su título).
   if (ayudaOrigen && extras.length) ayudaOrigen.textContent = '';
-  const exDestino = extras.filter(function (x) { return x.valor === 'destino'; }).map(function (x) { return x.corta; });
-  const exOrigen = extras.filter(function (x) { return x.valor === 'origen'; }).map(function (x) { return x.corta; });
+  const cortaExtra = function (x) { return x.corta + (x.valor === 'ambas' ? ' (en las dos)' : ''); };
+  const exDestino = extras.filter(function (x) { return x.valor === 'destino' || x.valor === 'ambas'; }).map(cortaExtra);
+  const exOrigen = extras.filter(function (x) { return x.valor === 'origen' || x.valor === 'ambas'; }).map(cortaExtra);
   const exBloq = extras.filter(function (x) { return x.valor === 'bloqueado'; }).map(function (x) { return x.corta; });
   const masExtras = function (l) { return l.length ? ' · ' + l.join(', ') : ''; };
 
@@ -892,7 +894,7 @@ function actualizarSeccionModoGestorObs_() {
         '<div><b>' + escapeHtml(origenCorto) + ':</b> ' + escapeHtml((enOrigen.length ? enOrigen.join(', ') : 'ninguna nave') + masExtras(exOrigen)) + '</div>' +
         (exBloq.length ? '<div class="gestor-doble-resumen-bloq"><b>Bloqueado ese día:</b> ' + escapeHtml(exBloq.join(', ')) + '</div>' : '') +
         '<div class="gestor-doble-resumen-nota">' + (extras.length ? 'PDTE se queda' : 'PDTE, peso y el resto se quedan') + ' en ' + escapeHtml(origenCorto) + '.' +
-        (compartidos.length ? ' En las naves «en las dos» cada agencia pone su número y la tienda suma los dos.' : '') +
+        (compartidos.length || extras.some(function (x) { return x.valor === 'ambas'; }) ? ' En las casillas «en las dos» cada agencia pone su número y la tienda suma los dos.' : '') +
         '</div>'
       : '';
   }
