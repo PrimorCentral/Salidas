@@ -6841,3 +6841,29 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
 .gestor-bloqagr-lista { margin-top: 10px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: #f9fafb; font-size: 13px; }
 .gestor-bloqagr-lista small { color: var(--ink-soft); }
 .gestor-bloqagr-lista div { margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--ink-soft); }
+/* Bloqueos y cambios: contadores en el centro de la línea del título. */
+.festivos-stats-mini { margin: 0; gap: 10px; justify-content: center; flex-wrap: nowrap; }
+.festivos-stats-mini .festivos-stat { flex: 0 0 auto; min-width: 0; padding: 7px 18px 7px 9px; gap: 9px; border-radius: 10px; }
+.festivos-stats-mini .festivos-stat .icono { width: 28px; height: 28px; border-radius: 8px; }
+.festivos-stats-mini .festivos-stat .icono svg { width: 15px; height: 15px; }
+.festivos-stats-mini .festivos-stat .txt { flex-direction: row; align-items: baseline; gap: 5px; }
+.festivos-stats-mini .festivos-stat .valor { font-size: 18px; }
+.festivos-stats-mini .festivos-stat .etiqueta { font-size: 13px; }
+@media (min-width: 1101px) {
+  .vista-card-header:has(> .festivos-stats-mini) { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .vista-card-header:has(> .festivos-stats-mini) .vista-card-header-acciones { justify-self: end; }
+}
+@media (max-width: 1500px) {
+  .festivos-stats-mini { gap: 7px; }
+  .festivos-stats-mini .festivos-stat { padding: 6px 12px 6px 7px; gap: 7px; }
+  .festivos-stats-mini .festivos-stat .icono { width: 24px; height: 24px; }
+  .festivos-stats-mini .festivos-stat .valor { font-size: 16px; }
+  .festivos-stats-mini .festivos-stat .etiqueta { font-size: 12px; }
+}
+@media (max-width: 1100px) { .festivos-stats-mini { order: 3; width: 100%; } }
+@media (max-width: 700px) {
+  .festivos-stats-mini { gap: 5px; }
+  .festivos-stats-mini .festivos-stat { flex: 1 1 0; justify-content: center; padding: 5px 4px; gap: 5px; }
+  .festivos-stats-mini .festivos-stat .icono { display: none; }
+  .festivos-stats-mini .festivos-stat .etiqueta { font-size: 11px; }
+}

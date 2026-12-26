@@ -83,6 +83,7 @@ function renderAdminFestivos() {
       '<div class="festivos-fijo">' +
         '<div class="vista-card-header">' +
           '<h2>Bloqueos y cambios</h2>' +
+          '<div class="festivos-stats festivos-stats-mini" id="festivos-stats"></div>' +
           '<div class="vista-card-header-acciones">' +
             '<button type="button" class="btn-festivos-filtro' + (FESTIVOS_ESTADO.filtrosAbiertos ? ' abierto' : '') + '" id="btn-festivos-filtro-toggle" title="Filtrar">' +
               '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>' +
@@ -93,8 +94,6 @@ function renderAdminFestivos() {
               'Añadir bloqueo / observación</button>' +
           '</div>' +
         '</div>' +
-        '<p>Resumen de todas las notas, bloqueos de conteo y cambios puntuales guardados, tanto pasados como futuros.</p>' +
-        '<div class="festivos-stats" id="festivos-stats"></div>' +
         '<div class="festivos-toolbar">' +
           '<button type="button" class="nav" id="festivos-prev" aria-label="Semana anterior">' +
             '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>' +
