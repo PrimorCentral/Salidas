@@ -8,21 +8,30 @@
  * La versión NO se pone aquí: sale siempre de version.json (la misma que
  * usa js/actualizaciones.js), así que se actualiza sola con cada versión. */
 const ACERCA_DE_ = {
-  autor: 'JOSE LUIS FRANCO FERNANDEZ',
+  autores: ['JOSE LUIS FRANCO FERNANDEZ', 'JOSE ALBERTO SEGURA PEREZ'],
   licenciatario: 'PRIMOR',
   activacion: 'PR7KX-M9Q2T-4HWVB-J8C3D-RN6YF',
-  anio: '2026',
+  // Fecha en la que se hizo el programa: sale junto a "Producto activado" y
+  // su año es el primero del ©. El año final se pone solo ("2026-2027"...).
+  fechaInicio: '2026-07-16',
   titularDerechos: 'Jose Luis Franco Fernandez'
 };
 
 (function () {
   function pintarContenido() {
     const d = ACERCA_DE_;
-    document.getElementById('acercaDeAutor').textContent = d.autor;
+    document.getElementById('acercaDeAutor').innerHTML = d.autores.map(function (a, i) {
+      return '<span style="display:block' + (i ? ';margin-top:10px' : '') + '">' + escapeHtml(a) + '</span>';
+    }).join('');
     document.getElementById('acercaDeLicenciatario').textContent = d.licenciatario;
     document.getElementById('acercaDeActivacion').textContent = d.activacion;
+    const activado = document.querySelector('#acercaPanelLicencia .acerca-activado');
+    if (activado) activado.lastChild.textContent = 'Producto activado el ' + fechaChangelog(d.fechaInicio);
+    const anioInicio = Number(d.fechaInicio.slice(0, 4));
+    const anioActual = new Date().getFullYear();
+    const anios = anioActual > anioInicio ? anioInicio + '-' + anioActual : String(anioInicio);
     document.getElementById('acercaDeCopy').innerHTML =
-      '© ' + escapeHtml(d.anio) + ' ' + escapeHtml(d.titularDerechos) + '<span>Todos los derechos reservados.</span>';
+      '© ' + anios + ' ' + escapeHtml(d.titularDerechos) + '<span>Todos los derechos reservados.</span>';
   }
 
   // Pestaña "Novedades": historial de versiones de js/changelog.js.
