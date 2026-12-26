@@ -6842,16 +6842,23 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
 .gestor-bloqagr-lista { margin-top: 10px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; background: #f9fafb; font-size: 13px; }
 .gestor-bloqagr-lista small { color: var(--ink-soft); }
 .gestor-bloqagr-lista div { margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--ink-soft); }
-/* Bloqueos y cambios: contadores a la derecha, en la línea del título. */
-.festivos-stats-mini { margin: 0; gap: 10px; justify-content: center; flex-wrap: nowrap; }
+/* Bloqueos y cambios: contadores junto al título, en su misma línea. */
+.festivos-stats-mini { margin: 0; gap: 10px; justify-content: flex-start; flex-wrap: nowrap; }
 .festivos-stats-mini .festivos-stat { flex: 0 0 auto; min-width: 0; padding: 7px 18px 7px 9px; gap: 9px; border-radius: 10px; }
 .festivos-stats-mini .festivos-stat .icono { width: 28px; height: 28px; border-radius: 8px; }
 .festivos-stats-mini .festivos-stat .icono svg { width: 15px; height: 15px; }
 .festivos-stats-mini .festivos-stat .txt { flex-direction: row; align-items: baseline; gap: 5px; }
 .festivos-stats-mini .festivos-stat .valor { font-size: 18px; }
 .festivos-stats-mini .festivos-stat .etiqueta { font-size: 13px; }
-@media (min-width: 1281px) {
-  .vista-card-header:has(> .festivos-stats-mini) { display: grid; grid-template-columns: 1fr auto auto auto; gap: 26px; margin-bottom: 16px; }
+/* Anchos fijos: al cambiar de semana solo cambia el número, no se mueven las cajas. */
+.festivos-stats-mini .festivos-stat .valor { min-width: 1.25ch; text-align: center; font-variant-numeric: tabular-nums; }
+.festivos-stats-mini .festivos-stat[data-stat="dia"] .etiqueta { min-width: 2.1em; }
+.festivos-stats-mini .festivos-stat[data-stat="bloqueo"] .etiqueta { min-width: 4.5em; }
+.festivos-stats-mini .festivos-stat[data-stat="nota"] .etiqueta { min-width: 2.7em; }
+.festivos-stats-mini .festivos-stat[data-stat="cambio"] .etiqueta { min-width: 4.1em; }
+#festivos-lista.festivos-actualizando { opacity: .55; }
+@media (min-width: 1341px) {
+  .vista-card-header:has(> .festivos-stats-mini) { display: grid; grid-template-columns: auto 1fr auto auto; gap: 26px; margin-bottom: 16px; }
   .vista-card-header:has(> .festivos-stats-mini) .vista-card-header-acciones { justify-self: end; gap: 12px; }
 }
 @media (max-width: 1500px) {
@@ -6862,7 +6869,7 @@ table.conteo tfoot tr.fila-otra-agr:hover td { background: #eef0ff; }
   .festivos-stats-mini .festivos-stat .etiqueta { font-size: 12px; }
 }
 @media (min-width: 1501px) { .vista-card-header:has(> .festivos-stats-mini) { gap: 40px; } }
-@media (max-width: 1280px) {
+@media (max-width: 1340px) {
   .vista-card-header:has(> .festivos-stats-mini) { gap: 14px 24px; }
   .festivos-stats-mini { order: 3; width: 100%; justify-content: flex-start; }
 }

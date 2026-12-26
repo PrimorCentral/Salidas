@@ -17,6 +17,8 @@
 let FESTIVOS_ESTADO = {
   semanaInicio: null,    // 'YYYY-MM-DD' del lunes de la semana mostrada (navegación semanal por defecto)
   idSolicitud: 0,
+  cargando: false,       // se están pidiendo los días de otra semana o rango (columnas ya pintadas, sin datos)
+  rangoCargado: null,    // 'inicio|fin' de lo que hay en datosCache
   datosCache: [],        // conteo completo (getConteoDia) de los días del rango que sí tienen notas/cierres
   diasRango: [],         // TODAS las fechas del rango actual, en orden (aunque no tengan nada guardado)
   filtroTexto: '',
@@ -74,6 +76,7 @@ function formatearFechaCorta_(fecha) {
 function renderAdminFestivos() {
   if (!FESTIVOS_ESTADO.semanaInicio) FESTIVOS_ESTADO.semanaInicio = lunesDeSemana_(hoyStr());
   FESTIVOS_ESTADO.filtroTexto = '';
+  FESTIVOS_ESTADO.rangoCargado = null; // pantalla recién abierta: se pide todo de nuevo
 
   const cont = document.getElementById('admin-contenido');
   if (!cont) return;
@@ -172,13 +175,16 @@ function renderAdminFestivos() {
   document.getElementById('festivos-limpiar-filtros').onclick = function () {
     FESTIVOS_ESTADO.filtroTexto = '';
     FESTIVOS_ESTADO.filtroTipo = 'todos';
+    const habiaRango = !!(FESTIVOS_ESTADO.filtroDesde && FESTIVOS_ESTADO.filtroHasta);
     FESTIVOS_ESTADO.filtroDesde = null;
     FESTIVOS_ESTADO.filtroHasta = null;
     document.getElementById('festivos-buscar').value = '';
     document.getElementById('festivos-desde').value = '';
     document.getElementById('festivos-hasta').value = '';
     document.querySelectorAll('#festivos-filtro-tipo button').forEach(function (b) { b.classList.toggle('activo', b.getAttribute('data-tipo') === 'todos'); });
-    cargarFestivos();
+    // Los datos ya están: solo se vuelve a pedir si había un rango de fechas
+    // que no incluye la semana.
+    if (habiaRango) volverASemanaFestivos_(); else aplicarFiltrosFestivos_();
   };
 
   cargarFestivos();
@@ -189,12 +195,15 @@ function renderAdminFestivos() {
 /** Va a la semana de esa fecha (quita el rango de fechas del filtro, si lo hay). */
 function irASemanaFestivos_(fecha) {
   cerrarCalendarioFestivos_();
-  FESTIVOS_ESTADO.semanaInicio = lunesDeSemana_(fecha);
+  const lunes = lunesDeSemana_(fecha);
+  // Ya es la semana que se está viendo: no hay nada que cargar.
+  if (lunes === FESTIVOS_ESTADO.semanaInicio && !(FESTIVOS_ESTADO.filtroDesde && FESTIVOS_ESTADO.filtroHasta)) return;
+  FESTIVOS_ESTADO.semanaInicio = lunes;
   FESTIVOS_ESTADO.filtroDesde = null;
   FESTIVOS_ESTADO.filtroHasta = null;
   document.getElementById('festivos-desde').value = '';
   document.getElementById('festivos-hasta').value = '';
-  cargarFestivos();
+  volverASemanaFestivos_();
 }
 
 /* Calendario que se abre al pulsar la fecha: se elige cualquier día y se va
@@ -288,12 +297,38 @@ function desplazarSemanaFestivos_(delta) {
   cargarFestivos();
 }
 
+/** Pasa de un rango de fechas a la semana. Si sus días ya están cargados
+ *  dentro de ese rango no se vuelve a pedir nada. */
+function volverASemanaFestivos_() {
+  const ini = FESTIVOS_ESTADO.semanaInicio, fin = sumarDias_(ini, 6);
+  const cargado = (FESTIVOS_ESTADO.rangoCargado || '').split('|');
+  if (FESTIVOS_ESTADO.cargando || cargado.length !== 2 || cargado[0] > ini || cargado[1] < fin) { cargarFestivos(); return; }
+  FESTIVOS_ESTADO.idSolicitud++;
+  FESTIVOS_ESTADO.diasRango = diasDeRango_(ini, fin);
+  FESTIVOS_ESTADO.datosCache = FESTIVOS_ESTADO.datosCache.filter(function (d) { return d.fecha >= ini && d.fecha <= fin; });
+  FESTIVOS_ESTADO.rangoCargado = ini + '|' + fin;
+  pintarRangoFestivos_(ini, fin, false);
+  aplicarFiltrosFestivos_();
+}
+
+/** Texto de la fecha y flechas (apagadas con un rango de fechas del filtro). */
+function pintarRangoFestivos_(inicio, fin, rangoPersonalizado) {
+  cerrarCalendarioFestivos_();
+  document.getElementById('festivos-rango').textContent = formatearRangoCorto_(inicio, fin);
+  ['festivos-prev', 'festivos-next'].forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = rangoPersonalizado;
+  });
+}
+
 function actualizarFiltroFechas_() {
+  const habiaRango = !!(FESTIVOS_ESTADO.filtroDesde && FESTIVOS_ESTADO.filtroHasta);
   const desde = document.getElementById('festivos-desde').value || null;
   const hasta = document.getElementById('festivos-hasta').value || null;
   FESTIVOS_ESTADO.filtroDesde = desde;
   FESTIVOS_ESTADO.filtroHasta = hasta;
   if (desde && hasta) cargarFestivos(); // rango completo: hace falta volver a pedir los meses que cubre
+  else if (habiaRango) volverASemanaFestivos_(); // se ha quitado una de las dos: vuelve la semana
   else aplicarFiltrosFestivos_();       // rango incompleto: no cambia lo que hay que cargar, solo se ignora como filtro
 }
 
@@ -307,20 +342,22 @@ function cargarFestivos() {
   const inicio = rangoPersonalizado ? FESTIVOS_ESTADO.filtroDesde : FESTIVOS_ESTADO.semanaInicio;
   const fin = rangoPersonalizado ? FESTIVOS_ESTADO.filtroHasta : sumarDias_(FESTIVOS_ESTADO.semanaInicio, 6);
 
-  cerrarCalendarioFestivos_();
-  rangoEl.textContent = formatearRangoCorto_(inicio, fin);
-
-  ['festivos-prev', 'festivos-next'].forEach(function (id) {
-    const el = document.getElementById(id);
-    if (el) el.disabled = rangoPersonalizado;
-  });
+  pintarRangoFestivos_(inicio, fin, rangoPersonalizado);
 
   const idSolicitud = ++FESTIVOS_ESTADO.idSolicitud;
-  listaEl.classList.remove('festivos-con-columnas');
-  listaEl.style.height = '';
-  listaEl.innerHTML = '<div class="loader"><span class="spinner-navy"></span><div>Cargando…</div></div>';
-  const statsElCarga = document.getElementById('festivos-stats');
-  if (statsElCarga) statsElCarga.innerHTML = '';
+  if (FESTIVOS_ESTADO.rangoCargado === inicio + '|' + fin) {
+    // Los mismos días (se ha añadido, cambiado o borrado algo): se deja lo
+    // que hay, atenuado, hasta que lleguen los datos nuevos.
+    listaEl.classList.add('festivos-actualizando');
+  } else {
+    // Otra semana: la pantalla se queda igual y solo se vacían los datos.
+    FESTIVOS_ESTADO.cargando = true;
+    FESTIVOS_ESTADO.rangoCargado = null;
+    FESTIVOS_ESTADO.diasRango = diasDeRango_(inicio, fin);
+    FESTIVOS_ESTADO.datosCache = [];
+    listaEl.classList.remove('festivos-actualizando');
+    aplicarFiltrosFestivos_();
+  }
 
   const meses = mesesEnRango_(anioMesDe(inicio), anioMesDe(fin));
 
@@ -335,9 +372,10 @@ function cargarFestivos() {
       });
       // Fechas con conteo especial: en su columna sale "Conteo especial"
       // en vez del nombre del día de la semana.
-      FESTIVOS_ESTADO.fechasEspeciales = {};
+      // (Se recuerdan las de otros meses, para que al volver salgan ya.)
       Object.keys(infoPorFecha).forEach(function (f) {
         if (infoPorFecha[f].diaEspecial) FESTIVOS_ESTADO.fechasEspeciales[f] = true;
+        else delete FESTIVOS_ESTADO.fechasEspeciales[f];
       });
       const diasRango = diasDeRango_(inicio, fin);
       const fechasConContenido = diasRango.filter(function (fecha) {
@@ -374,6 +412,9 @@ function cargarFestivos() {
       if (idSolicitud !== FESTIVOS_ESTADO.idSolicitud) return; // ya no es la petición vigente
       FESTIVOS_ESTADO.diasRango = resultado.diasRango;
       FESTIVOS_ESTADO.datosCache = resultado.datosDias || [];
+      FESTIVOS_ESTADO.cargando = false;
+      FESTIVOS_ESTADO.rangoCargado = inicio + '|' + fin;
+      listaEl.classList.remove('festivos-actualizando');
       aplicarFiltrosFestivos_();
       if (resultado.fallidas && resultado.fallidas.length) {
         mostrarErrorServidor(new Error('No se han podido cargar las anotaciones de: ' +
@@ -382,6 +423,10 @@ function cargarFestivos() {
     })
     .catch(function (err) {
       if (idSolicitud !== FESTIVOS_ESTADO.idSolicitud) return;
+      FESTIVOS_ESTADO.cargando = false;
+      FESTIVOS_ESTADO.rangoCargado = null;
+      listaEl.classList.remove('festivos-actualizando', 'festivos-con-columnas');
+      listaEl.style.height = '';
       listaEl.innerHTML = '<div class="festivos-vacio">No se ha podido cargar la información.</div>';
       mostrarErrorServidor(err);
     });
@@ -590,39 +635,46 @@ function aplicarFiltrosFestivos_() {
     ? Object.keys(porFecha).sort().map(function (fecha) { return { fecha: fecha, items: porFecha[fecha] }; })
     : (FESTIVOS_ESTADO.diasRango || []).map(function (fecha) { return { fecha: fecha, items: porFecha[fecha] || [] }; });
 
+  if (FESTIVOS_ESTADO.cargando) {
+    renderStatsFestivos_(statsEl, null);
+    // Con texto o tipo filtrado no se sabe qué días saldrán: hueco en blanco.
+    if (hayFiltrosDeContenido) listaEl.innerHTML = '<div class="festivos-item-vacio">Cargando…</div>';
+    else renderListaFestivos_(listaEl, grupos, false);
+    ajustarAlturaListaScrollable_('festivos-lista');
+    return;
+  }
+
   renderStatsFestivos_(statsEl, grupos);
   renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido);
   ajustarAlturaListaScrollable_('festivos-lista');
 }
 
+/** Contadores. grupos = null mientras se carga: se quedan las cajas y solo
+ *  se borra el número. */
 function renderStatsFestivos_(statsEl, grupos) {
   if (!statsEl) return;
-  let totalCierres = 0, totalNotas = 0, totalCambios = 0, diasConContenido = 0;
-  grupos.forEach(function (g) {
-    if (g.items.length) diasConContenido++;
+  const total = { dia: 0, bloqueo: 0, nota: 0, cambio: 0 };
+  (grupos || []).forEach(function (g) {
+    if (g.items.length) total.dia++;
     g.items.forEach(function (it) {
-      if (it.tipo === 'cierre') totalCierres += it.idsBloque ? it.idsBloque.length : 1;
-      else if (it.tipo === 'cambio') totalCambios++;
-      else totalNotas++;
+      if (it.tipo === 'cierre') total.bloqueo += it.idsBloque ? it.idsBloque.length : 1;
+      else if (it.tipo === 'cambio') total.cambio++;
+      else total.nota++;
     });
   });
-  statsEl.innerHTML =
-    '<div class="festivos-stat">' +
-      '<span class="icono"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>' +
-      '<span class="txt"><span class="valor">' + diasConContenido + '</span><span class="etiqueta">día' + (diasConContenido === 1 ? '' : 's') + '</span></span>' +
-    '</div>' +
-    '<div class="festivos-stat cierre">' +
-      '<span class="icono">' + ICONO_CIERRE_ + '</span>' +
-      '<span class="txt"><span class="valor">' + totalCierres + '</span><span class="etiqueta">bloqueo' + (totalCierres === 1 ? '' : 's') + '</span></span>' +
-    '</div>' +
-    '<div class="festivos-stat nota">' +
-      '<span class="icono">' + ICONO_NOTA_ + '</span>' +
-      '<span class="txt"><span class="valor">' + totalNotas + '</span><span class="etiqueta">nota' + (totalNotas === 1 ? '' : 's') + '</span></span>' +
-    '</div>' +
-    '<div class="festivos-stat cambio">' +
-      '<span class="icono">' + ICONO_CAMBIO_ + '</span>' +
-      '<span class="txt"><span class="valor">' + totalCambios + '</span><span class="etiqueta">cambio' + (totalCambios === 1 ? '' : 's') + '</span></span>' +
-    '</div>';
+  if (!statsEl.children.length) {
+    const icoDia = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+    statsEl.innerHTML = [['dia', '', icoDia], ['bloqueo', 'cierre', ICONO_CIERRE_], ['nota', 'nota', ICONO_NOTA_], ['cambio', 'cambio', ICONO_CAMBIO_]].map(function (x) {
+      return '<div class="festivos-stat ' + x[1] + '" data-stat="' + x[0] + '"><span class="icono">' + x[2] + '</span>' +
+        '<span class="txt"><span class="valor"></span><span class="etiqueta"></span></span></div>';
+    }).join('');
+  }
+  const nombres = { dia: 'día', bloqueo: 'bloqueo', nota: 'nota', cambio: 'cambio' };
+  statsEl.querySelectorAll('[data-stat]').forEach(function (caja) {
+    const k = caja.getAttribute('data-stat');
+    caja.querySelector('.valor').textContent = grupos ? total[k] : '\u00a0';
+    caja.querySelector('.etiqueta').textContent = nombres[k] + (grupos && total[k] === 1 ? '' : 's');
+  });
 }
 
 function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
@@ -655,7 +707,7 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
     col.className = 'festivos-dia-col' + (esHoy ? ' es-hoy' : '') + (g.items.length ? '' : ' vacio');
     const itemsHtml = g.items.length
       ? itemsDiaFestivosHtml_(g)
-      : '<div class="festivos-item-vacio">Sin ninguna anotación</div>';
+      : '<div class="festivos-item-vacio">' + (FESTIVOS_ESTADO.cargando ? 'Cargando…' : 'Sin ninguna anotación') + '</div>';
     col.innerHTML =
       '<div class="festivos-dia-col-header">' +
         '<button type="button" class="festivos-dia-col-add" data-fecha="' + g.fecha + '" title="Añadir bloqueo / observación para este día">' +
