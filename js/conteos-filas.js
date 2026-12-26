@@ -33,6 +33,11 @@ const PESO_PALET_KG = { c60: 200, pta: 300, cart: 250 };
  *  estrella va por CSS (::after) para que el texto de la celda siga siendo
  *  solo el número (lo leen el PDF y el Excel). */
 function celdaLimiteHtml_(t) {
+  // Límite cambiado solo para este día (Bloqueos y cambios · Límite de palets).
+  if (t && t.limiteDia) {
+    const txt = function (l) { return l == null || l === '' ? 'sin límite' : l + ' palets'; };
+    return '<td class="limite lim-especial" title="' + escapeAttr('Límite solo este día: ' + txt(t.limiteDia.limite) + '\nEl de siempre: ' + txt(t.limiteDia.siempre) + (t.limiteDia.por ? '\nPuesto por ' + t.limiteDia.por : '')) + '">' + textoLimite_(t.limite) + '</td>';
+  }
   const esp = t && t.limiteEspecial;
   if (!esp) return '<td class="limite">' + textoLimite_(t.limite) + '</td>';
   const ddmm = function (iso) { const p = String(iso || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] : ''; };

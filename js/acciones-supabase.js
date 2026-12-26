@@ -59,6 +59,20 @@ const SUPABASE_ACCIONES_ = {
         // Palets que una agrupación manda por otra al ajustar la carga
         // ([{origen, destino, tienda, palets, naves, por, hora}]).
         if (data && res && Array.isArray(res.otrasAgrupacion)) data.otrasAgrupacion = res.otrasAgrupacion;
+        // Límites de palets cambiados solo para ese día (Bloqueos y cambios):
+        // mandan sobre el límite de siempre de la tienda (null = sin límite).
+        if (data && res && Array.isArray(res.limitesDia) && res.limitesDia.length) {
+          const porFila = {};
+          res.limitesDia.forEach(function (l) { porFila[l.agrupacion + '|' + l.fila] = l; });
+          (data.secciones || []).forEach(function (s) {
+            (s.tiendas || []).forEach(function (t) {
+              const l = porFila[s.nombre + '|' + t.row];
+              if (!l) return;
+              t.limiteDia = { limite: l.limite, siempre: t.limite, por: l.por || '' };
+              t.limite = l.limite;
+            });
+          });
+        }
         return data;
       })
       .catch(function (err) {
@@ -846,6 +860,14 @@ const SUPABASE_ACCIONES_ = {
   },
   quitarGruposPuntuales: function (args) {
     return llamarRpcSupabase_('quitar_grupos_puntuales', { p_fecha: args[0], p_agrupacion: args[1] });
+  },
+  // Límite de palets de algunas tiendas cambiado solo para una fecha.
+  // args[2] = [{ fila, limite: número o null (sin límite) }] ([] = como siempre)
+  getLimitesDia: function (args) {
+    return llamarRpcSupabase_('get_limites_dia', { p_fecha: args[0], p_agrupacion: args[1] });
+  },
+  guardarLimitesDia: function (args) {
+    return llamarRpcSupabase_('guardar_limites_dia', { p_fecha: args[0], p_agrupacion: args[1], p_limites: args[2] || [] });
   },
   // -- Supabase: Administración: Registro de actividad (solo admin) --
   getRegistroActividad: function (args) {
