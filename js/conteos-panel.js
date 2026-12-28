@@ -729,10 +729,11 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
 
   /* ---------------- CARGA AJUSTADA = CONTEO BLOQUEADO ----------------
    * En cuanto hay una carga ajustada (alguna tienda con cargar ≠ contados,
-   * o repartida entre camiones), el conteo queda bloqueado para todos los
-   * que no son administradores, y la app enseña por defecto la carga
+   * o repartida entre camiones), el conteo queda bloqueado para todos
+   * (también administradores), y la app enseña por defecto la carga
    * ajustada (con la pestaña "Ver conteo real sin ajustar" para ver lo
-   * contado). Solo un administrador puede desbloquearlo con el candado:
+   * contado). Solo un administrador o quien tenga «Ajustar carga» puede
+   * desbloquearlo con el candado, y hasta entonces tampoco escribe:
    * al desbloquear se borra el ajuste (la carga vuelve a ser lo contado).
    * No hace falta guardar nada nuevo en la base de datos: "bloqueado" es
    * simplemente "hay carga ajustada", así que todos los ordenadores lo ven
@@ -769,7 +770,15 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   function puedeDesbloquearCarga_() {
     return tienePermiso('ajustar_carga');
   }
+  // Casillas apagadas: con la carga ajustada (o la previsión enviada) lo
+  // están para TODOS, también para administradores: para cambiar un número
+  // hay que quitar antes el candado (decidido el 28/12/2026).
   function bloqueadoParaMi_() {
+    return editable && (hayCargaAjustada_() || ajusteAjeno_());
+  }
+  // Verificar no cambia los palets (solo pone a 0 las vacías), así que quien
+  // puede quitar el candado puede seguir verificando sin desbloquear.
+  function verificarBloqueado_() {
     return editable && ((!puedeDesbloquearCarga_() && hayCargaAjustada_()) || ajusteAjeno_());
   }
   // Otra persona tiene ahora abierta la ventana de "Ajustar carga" de esta
@@ -1132,7 +1141,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
       abierto: true, titulo: '¿Desbloquear el conteo?', agrupacion: titulo, fechaTexto: formatearFechaLarga(fecha),
       ficha: fichaBloqueo_(),
       puntos: [
-        'Los operarios podrán volver a corregir el conteo.',
+        'Se podrá volver a corregir el conteo.',
         esPrevision
           ? 'La previsión ya enviada no se deshace: el email ya salió. Si había carga ajustada, se borra.'
           : 'Se borra la carga ajustada, con sus camiones y matrículas, y se vuelve a ver el conteo real (' + totalContadoAhora_() + ' palets).',
@@ -2084,7 +2093,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     }
     // Conteo bloqueado por la carga: no se puede verificar (eso pone
     // casillas a 0 y guarda).
-    if (bloqueadoParaMi_()) {
+    if (verificarBloqueado_()) {
       wrap.innerHTML = icono('span', 'bloqueado', 'Conteo bloqueado: no se puede verificar');
       return;
     }
@@ -2100,7 +2109,7 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
   /** Pone a 0 las tiendas vacías de esa columna, guarda y deja constancia
    *  de la verificación en el servidor. */
   function ejecutarVerificacion_(campo) {
-    if (!editable || bloqueadoParaMi_()) return;
+    if (!editable || verificarBloqueado_()) return;
     const n = naveDeCampo_(campo);
     const btn = header.querySelector('.btn-header-verificar');
     // Por si algo falla por el camino: el botón vuelve a estar disponible
