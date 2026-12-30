@@ -8,6 +8,14 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.37',
+    fecha: '2026-12-30',
+    cambios: [
+      { tipo: 'nuevo',       texto: 'Añadir observación: con «Agrupación puntual» se puede añadir también otra salida de una agrupación que ya sale ese día, a otra hora o en otra nave de carga. Va aparte, con sus tiendas y sus palets, y no cambia la que ya estaba' },
+      { tipo: 'mejora',      texto: 'Bloqueos y cambios: la tarjeta de esa otra salida dice en qué nave y a qué hora carga' }
+    ]
+  },
+  {
     version: '2.1.36',
     fecha: '2026-12-26',
     cambios: [
