@@ -463,9 +463,12 @@ function aplanarDatosFestivos_(datosDias) {
       // cambio (filtro «Cambios») y se quita entera desde su tarjeta.
       if (seccion.puntual) {
         const nT = (seccion.tiendas || []).filter(function (t) { return !t.salePorExcepcion; }).length;
+        const pP = parsearNombreAgrupacion(seccion.nombre);
+        // Otra salida de una agrupación que ya está ese día: con su nave y hora.
+        const otraSalida = (data.secciones || []).some(function (s) { return !s.puntual && parsearNombreAgrupacion(s.nombre).titulo === pP.titulo; });
         lista.push({ fecha: data.fecha, tag: 'Agrupación puntual', tipo: 'cambio', puntual: true, agrPuntual: true,
           agrupacion: seccion.nombre, id: 'agrp:' + seccion.nombre,
-          texto: parsearNombreAgrupacion(seccion.nombre).titulo + ' sale solo este día (' + nT + (nT === 1 ? ' tienda)' : ' tiendas)') });
+          texto: (otraSalida ? 'Otra salida de ' + pP.titulo + ' en ' + partesSeccion_(seccion).ubicacion + ', solo este día (' : pP.titulo + ' sale solo este día (') + nT + (nT === 1 ? ' tienda)' : ' tiendas)') });
       }
       // Grupos de palets cambiados solo para este día (sin tocar la plantilla).
       if (seccion.gruposPuntuales) {

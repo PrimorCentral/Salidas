@@ -841,6 +841,21 @@ const SUPABASE_ACCIONES_ = {
       p_grupo_nuevo_limite: (c.grupo === '__nuevo__' && c.grupoNuevoLimite) ? Number(c.grupoNuevoLimite) : null
     });
   },
+  // Otra salida, solo para esa fecha, de una agrupación que ya sale ese día:
+  // lugar = 'PTA 18:00' (otra hora u otra nave). Lo demás, como arriba.
+  crearOtraSalidaPuntual: function (args) {
+    const c = args[0];
+    return llamarRpcSupabase_('crear_otra_salida_puntual', {
+      p_fecha: c.fecha,
+      p_agrupacion: c.agrupacion,
+      p_lugar: c.lugar,
+      p_tiendas: c.tiendas || [],
+      p_debajo: c.debajo || null,
+      p_grupo: c.grupo || null,
+      p_grupo_nuevo_texto: c.grupo === '__nuevo__' ? (c.grupoNuevoTexto || null) : null,
+      p_grupo_nuevo_limite: (c.grupo === '__nuevo__' && c.grupoNuevoLimite) ? Number(c.grupoNuevoLimite) : null
+    });
+  },
   // Modificar una tienda puntual. args: [{ id, agrupacion, limite, grupo,
   // grupoNuevoTexto, grupoNuevoLimite }] — grupo: '' no tocar, '__ninguno__',
   // '__nuevo__' o el id de un grupo de la agrupación.

@@ -63,6 +63,7 @@ function abrirGestorObservaciones(fechaInicial) {
     pill.closest('.gestor-tipos-dos').classList.add('con-lugar');
   };
   if (puedeLugarDia_(verLugar)) verLugar();
+  puedeOtraSalidaPuntual_(function () { pintarAgrpGestorObs_(); });
 
   // El botón Guardar solo se enciende cuando todo lo necesario está
   // rellenado. Se revisa tras cualquier cambio dentro del formulario.
@@ -138,7 +139,7 @@ function crearFormularioGestorObs_() {
             '<span class="gestor-tipo-txt"><span>Tienda puntual</span><small>Añadir una tienda que ese día no sale</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="agrpuntual">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>' +
-            '<span class="gestor-tipo-txt"><span>Agrupación puntual</span><small>Añadir una agrupación que ese día no sale</small></span></button>' +
+            '<span class="gestor-tipo-txt"><span>Agrupación puntual</span><small>Una que ese día no sale, o la misma a otra hora o en otra nave</small></span></button>' +
           '<button type="button" class="gestor-tipo-pill" data-tipo="grupos">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/></svg>' +
             '<span class="gestor-tipo-txt"><span>Grupos de palets</span><small>Cambiar los grupos, solo ese día</small></span></button>' +
@@ -228,6 +229,8 @@ function crearFormularioGestorObs_() {
         '<label for="gestor-agrp-agrupacion">Agrupación que se añade ese día</label>' +
         '<select id="gestor-agrp-agrupacion"></select>' +
         '<div class="gestor-campo-ayuda" id="gestor-agrp-ayuda-agr"></div>' +
+        // Otra salida de una agrupación que ya está ese día: otra hora u otra nave.
+        '<div id="gestor-agrp-lugar" style="display:none;"></div>' +
         '<div id="gestor-agrp-resto" style="display:none;">' +
           '<label for="gestor-agrp-buscar" class="gestor-puntual-sublabel">Tiendas</label>' +
           '<input type="text" id="gestor-agrp-buscar" placeholder="Buscar por número o nombre…" autocomplete="off">' +
@@ -2169,8 +2172,126 @@ function cargarListaAgrpGestorObs_() {
     });
 }
 
+/* Otra salida de una agrupación que YA sale ese día (a.repetida): la misma
+ * agencia con otra hora u otra nave de carga, solo para esa fecha.
+ * Supabase: crear_otra_salida_puntual. */
+let OTRA_SALIDA_PUNTUAL_ = null; // null = sin preguntar; true / false
+function puedeOtraSalidaPuntual_(alSaberlo) {
+  if (OTRA_SALIDA_PUNTUAL_ === null) {
+    OTRA_SALIDA_PUNTUAL_ = false;
+    llamarRpcSupabase_('admite_otra_salida_puntual', {})
+      .then(function (r) { OTRA_SALIDA_PUNTUAL_ = r === true; if (OTRA_SALIDA_PUNTUAL_ && alSaberlo) alSaberlo(); })
+      .catch(function (err) { if (!err || err.code !== 'PGRST202') OTRA_SALIDA_PUNTUAL_ = null; });
+  }
+  return OTRA_SALIDA_PUNTUAL_ === true;
+}
+
+/** Agrupaciones que ya salen ese día y se pueden repetir. */
+function repetiblesAgrpGestorObs_() {
+  if (!puedeOtraSalidaPuntual_()) return [];
+  return ((GESTOR_OBS.datosDia && GESTOR_OBS.datosDia.secciones) || []).filter(function (s) { return !s.puntual; });
+}
+
+function seccionRepetidaAgrpGestorObs_() {
+  const a = GESTOR_OBS.agrp || {};
+  if (!a.repetida) return null;
+  return repetiblesAgrpGestorObs_().filter(function (s) { return s.nombre === a.agrupacion; })[0] || null;
+}
+
+/** true si lo que se añade o modifica es otra salida de una agrupación que ya
+ *  está ese día: va aparte, con sus tiendas y sus palets. */
+function esOtraSalidaAgrpGestorObs_() {
+  const a = GESTOR_OBS.agrp || {};
+  if (!a.editando) return !!a.repetida;
+  const clave = claveAgrupacionJs_(a.agrupacion);
+  return ((GESTOR_OBS.datosDia && GESTOR_OBS.datosDia.secciones) || []).some(function (s) { return !s.puntual && claveAgrupacionJs_(s.nombre) === clave; });
+}
+
+/** { lugar, error } de lo que hay puesto en nave y hora. La nueva salida no
+ *  puede empezar a la misma hora en la misma nave que otra de la agencia. */
+function lugarAgrpGestorObs_() {
+  const a = GESTOR_OBS.agrp || {};
+  const ubic = document.getElementById('modal-ruta-ubicacion');
+  if (!a.repetida || !ubic || !ubic.closest('#gestor-agrp-lugar')) return { lugar: null, error: '' };
+  const h1 = document.getElementById('modal-ruta-hora').value, h2 = document.getElementById('modal-ruta-hora-hasta').value;
+  if (!ubic.value) return { lugar: null, error: 'Elige la nave de carga.' };
+  if (h2 && !h1) return { lugar: null, error: 'Falta la hora de inicio.' };
+  const lugar = parsearNombreAgrupacion(leerFormEditarRuta_({ nombre: 'X', hora: '' })).ubicacion;
+  const inicio = function (h) { const m = String(h || '').match(/\d{1,2}:\d{2}/); return m ? m[0].replace(/^0/, '') : ''; };
+  const nuevo = dividirNombreRutaPlantilla_('X (' + lugar + ')');
+  const clave = claveAgrupacionJs_(a.agrupacion);
+  const titulo = parsearNombreAgrupacion(a.agrupacion).titulo;
+  let error = '';
+  ((GESTOR_OBS.datosDia && GESTOR_OBS.datosDia.secciones) || []).forEach(function (s) {
+    if (error || claveAgrupacionJs_(s.nombre) !== clave) return;
+    [parsearNombreAgrupacion(s.nombre).ubicacion, s.lugarDia && s.lugarDia.lugar].forEach(function (otro) {
+      if (error || !otro) return;
+      const o = dividirNombreRutaPlantilla_('X (' + otro + ')');
+      if (o.ubicacion.toUpperCase() !== nuevo.ubicacion.toUpperCase()) return;
+      if (!inicio(nuevo.hora)) error = titulo + ' ya carga en ' + otro + ': pon otra hora o elige otra nave.';
+      else if (inicio(nuevo.hora) === inicio(o.hora)) error = titulo + ' ya carga en ' + otro + '. Tiene que ser a otra hora o en otra nave.';
+    });
+  });
+  return { lugar: error ? null : lugar, error: error };
+}
+
+/** Nave y hora de carga de la otra salida (solo si a.repetida). */
+function pintarLugarAgrpGestorObs_() {
+  const a = GESTOR_OBS.agrp || {};
+  const caja = document.getElementById('gestor-agrp-lugar');
+  if (!caja) return;
+  const sec = seccionRepetidaAgrpGestorObs_();
+  if (!sec) { caja.style.display = 'none'; caja.innerHTML = ''; a.lugarDe = null; return; }
+  caja.style.display = '';
+  // «Hora y lugar» usa los mismos campos: solo puede haber unos en la ventana.
+  const otro = document.getElementById('gestor-lugar-editor');
+  if (otro) otro.innerHTML = '';
+  if (a.lugarDe !== sec.nombre) {
+    a.lugarDe = sec.nombre;
+    const partes = partesSeccion_(sec);
+    const nave = dividirNombreRutaPlantilla_('X (' + (partes.ubicacion || '') + ')').ubicacion;
+    caja.innerHTML =
+      '<div class="gestor-lugar-comparar">' +
+        '<div><small>La que ya sale</small><b>' + escapeHtml(partes.ubicacion || 'sin hora ni lugar') + '</b></div>' +
+        '<span aria-hidden="true">+</span>' +
+        '<div class="nuevo"><small>La nueva, solo el ' + escapeHtml(ddmmGestorObs_(GESTOR_OBS.fecha)) + '</small><b id="gestor-agrp-lugar-nuevo"></b></div>' +
+      '</div>' +
+      '<div class="gestor-lugar-form">' + formEditarRutaHtml_({ ubicacion: nave, hora: '' }) + '</div>' +
+      '<div class="gestor-agrp-lugar-error" id="gestor-agrp-lugar-error"></div>';
+    ['modal-ruta-ubicacion', 'modal-ruta-hora', 'modal-ruta-hora-hasta'].forEach(function (id) {
+      const el = document.getElementById(id);
+      ['input', 'change'].forEach(function (ev) { el.addEventListener(ev, refrescarLugarAgrpGestorObs_); });
+    });
+  }
+  refrescarLugarAgrpGestorObs_();
+}
+
+function refrescarLugarAgrpGestorObs_() {
+  const nuevo = document.getElementById('gestor-agrp-lugar-nuevo');
+  if (!nuevo) return;
+  const l = lugarAgrpGestorObs_();
+  nuevo.textContent = l.lugar || '—';
+  nuevo.parentNode.classList.toggle('cambia', !!l.lugar);
+  document.getElementById('gestor-agrp-lugar-error').textContent = l.error || '';
+  actualizarBotonGuardarGestor_();
+}
+
 function agrpElegidaGestorObs_() {
   const a = GESTOR_OBS.agrp;
+  if (a.repetida) {
+    const sec = seccionRepetidaAgrpGestorObs_();
+    if (!sec) return null;
+    const vistos = {};
+    const grupos = [];
+    // Con grupos puntuales no se ofrecen: se copian los de siempre.
+    if (!sec.gruposPuntuales) (sec.tiendas || []).forEach(function (t) {
+      if (!t.notaGrupoId || !t.nota || vistos[t.nota]) return;
+      vistos[t.nota] = true;
+      grupos.push({ texto: t.nota, limite: t.notaLimite });
+    });
+    return { nombre: sec.nombre, dia: null, repetida: true, grupos: grupos,
+      tiendas: (sec.tiendas || []).filter(function (t) { return !t.salePorExcepcion && !t.entraPorExcepcion; }).map(function (t) { return t.nombre; }) };
+  }
   return (a.lista || []).filter(function (x) { return x.nombre === a.agrupacion; })[0] || null;
 }
 
@@ -2178,7 +2299,8 @@ function agrpElegidaGestorObs_() {
  *  ese día ya entran en algún sitio por un cambio puntual o tienda puntual. */
 function candidatasAgrpGestorObs_() {
   const elegida = agrpElegidaGestorObs_();
-  const enElDia = tiendasDelDiaPuntualGestorObs_();
+  // Otra salida: va aparte, da igual por dónde salga ya cada tienda.
+  const enElDia = esOtraSalidaAgrpGestorObs_() ? {} : tiendasDelDiaPuntualGestorObs_();
   const enOtra = {};
   const todas = (GESTOR_OBS.tiendasConfig || [])
     .filter(function (t) {
@@ -2200,6 +2322,10 @@ function candidatasAgrpGestorObs_() {
 function agrpCompletoGestorObs_() {
   const a = GESTOR_OBS.agrp || {};
   if (!GESTOR_OBS.datosDia || esDiaEspecialGestorObs_() || !a.agrupacion || !(a.seleccionadas && a.seleccionadas.length)) return false;
+  if (a.repetida) {
+    const sec = seccionRepetidaAgrpGestorObs_();
+    if (!sec || !lugarAgrpGestorObs_().lugar) return false;
+  }
   const enOtra = GESTOR_OBS.agrpEnOtra || {};
   if (!a.seleccionadas.every(function (k) { return !enOtra[k] || !!a.modos[k]; })) return false;
   if (((document.getElementById('gestor-agrp-grupo') || {}).value || '') === '__nuevo__') {
@@ -2285,19 +2411,30 @@ function pintarAgrpGestorObs_() {
   const selAgr = document.getElementById('gestor-agrp-agrupacion');
   const ayudaAgr = document.getElementById('gestor-agrp-ayuda-agr');
   if (a.agrupacion && !agrpElegidaGestorObs_()) a.agrupacion = null;
-  selAgr.innerHTML = '<option value="">' + (a.lista.length ? 'Elige la agrupación…' : 'Ese día ya salen todas las agrupaciones') + '</option>' +
-    a.lista.map(function (x) {
-      return '<option value="' + escapeAttr(x.nombre) + '"' + (x.nombre === a.agrupacion ? ' selected' : '') + '>' + escapeHtml(x.nombre) + '</option>';
-    }).join('');
-  selAgr.disabled = !a.lista.length || !!a.editando;
+  const repetibles = a.editando ? [] : repetiblesAgrpGestorObs_();
+  const opcionesAgr = a.lista.map(function (x) {
+    return '<option value="' + escapeAttr(x.nombre) + '"' + (!a.repetida && x.nombre === a.agrupacion ? ' selected' : '') + '>' + escapeHtml(x.nombre) + '</option>';
+  }).join('');
+  selAgr.innerHTML = '<option value="">' + (a.lista.length || repetibles.length ? 'Elige la agrupación…' : 'Ese día ya salen todas las agrupaciones') + '</option>' +
+    (repetibles.length
+      ? (opcionesAgr ? '<optgroup label="Ese día no salen">' + opcionesAgr + '</optgroup>' : '') +
+        '<optgroup label="Ya salen: otra salida a otra hora o en otra nave">' + repetibles.map(function (s) {
+          return '<option value="' + escapeAttr(s.nombre) + '" data-repetida="1"' + (a.repetida && s.nombre === a.agrupacion ? ' selected' : '') + '>' +
+            escapeHtml(s.nombre) + (s.lugarDia ? ' → ' + escapeHtml(s.lugarDia.lugar) : '') + '</option>';
+        }).join('') + '</optgroup>'
+      : opcionesAgr);
+  selAgr.disabled = !(a.lista.length || repetibles.length) || !!a.editando;
   const elegida = agrpElegidaGestorObs_();
   ayudaAgr.textContent = a.editando
     ? 'Estás modificando esta agrupación puntual: marca las tiendas que tiene que llevar (las que desmarques se quitan), y cambia el grupo de palets o la posición si hace falta.'
+    : a.repetida
+    ? 'Otra salida de la misma agencia, solo ese día y aparte: con sus tiendas y sus palets, sin tocar la que ya sale. Elige otra nave u otra hora.'
     : elegida
     ? 'Se copia del ' + String(elegida.dia || '').toLowerCase() + ' (agencia, notas de carga y grupos de palets). Solo salen las agrupaciones que ese día no tienen ya.'
-    : 'Solo salen las agrupaciones que ese día no tienen ya.';
+    : (repetibles.length ? 'Puedes añadir una que ese día no sale, u otra salida de una que ya está.' : 'Solo salen las agrupaciones que ese día no tienen ya.');
 
   const resto = document.getElementById('gestor-agrp-resto');
+  pintarLugarAgrpGestorObs_();
   if (!a.agrupacion) { resto.style.display = 'none'; actualizarBotonGuardarGestor_(); return; }
   resto.style.display = '';
   pintarListaAgrpGestorObs_();
@@ -2317,7 +2454,7 @@ function pintarGrupoAgrpGestorObs_() {
   const editando = !!(GESTOR_OBS.agrp && GESTOR_OBS.agrp.editando);
   sel.innerHTML =
     '<option value="">' + (editando ? 'Dejar los grupos como están'
-      : (grupos.length ? 'Cada tienda con su grupo de siempre (como el ' + escapeHtml(String((elegida && elegida.dia) || '').toLowerCase()) + ')' : 'Sin grupo')) + '</option>' +
+      : (grupos.length ? 'Cada tienda con su grupo de siempre (como ' + (elegida && elegida.repetida ? 'en la que ya sale' : 'el ' + escapeHtml(String((elegida && elegida.dia) || '').toLowerCase())) + ')' : 'Sin grupo')) + '</option>' +
     (grupos.length || editando ? '<option value="__ninguno__">Sin grupo</option>' : '') +
     grupos.map(function (g) {
       return '<option value="' + escapeAttr(g.texto) + '">Todas en: ' + escapeHtml(g.texto) + (g.limite != null ? ' (' + escapeHtml(String(g.limite)) + ' palets)' : '') + '</option>';
@@ -2349,6 +2486,8 @@ function pintarPosicionAgrpGestorObs_() {
     previa = posicionActualAgrupacion_(secciones, a.agrupacion);
     a.posInicial = true;
   }
+  // Otra salida: de primeras, debajo de la que ya está.
+  if (a.repetida && a.posDe !== a.agrupacion) { previa = a.agrupacion; a.posDe = a.agrupacion; }
   sel.innerHTML = opcionesPosicionAgrupacionHtml_(secciones, a.editando ? a.agrupacion : null, previa);
   if (previa && sel.querySelector('option[value="' + CSS.escape(previa) + '"]')) sel.value = previa;
 }
@@ -2435,7 +2574,7 @@ function actualizarAyudaListaAgrpGestorObs_() {
   if (!ayudaEl) return;
   const n = a.seleccionadas.length;
   let txt = n ? (n === 1 ? '1 tienda marcada.' : n + ' tiendas marcadas.') : '';
-  if (!a.verTodas) txt += (txt ? ' ' : '') + 'Salen las tiendas que la agrupación lleva otros días. ¿Falta alguna? Pulsa «Ver todas las tiendas» (tiene que estar activa en GIDT).';
+  if (!a.verTodas) txt += (txt ? ' ' : '') + 'Salen las tiendas que la agrupación lleva ' + (a.repetida ? 'ese día' : 'otros días') + '. ¿Falta alguna? Pulsa «Ver todas las tiendas» (tiene que estar activa en GIDT).';
   ayudaEl.textContent = txt;
 }
 
@@ -2500,6 +2639,9 @@ function conectarControlesAgrpGestorObs_(wrap) {
   wrap.querySelector('#gestor-agrp-agrupacion').addEventListener('change', function (e) {
     const a = st();
     a.agrupacion = e.target.value || null;
+    const opcion = e.target.options[e.target.selectedIndex];
+    a.repetida = !!(opcion && opcion.getAttribute('data-repetida'));
+    a.posDe = null;
     a.seleccionadas = [];
     a.modos = {};
     a.verTodas = false;
@@ -2691,15 +2833,18 @@ function guardarAgrpDesdeGestor_() {
   if (!a.agrupacion) { mostrarToast('Elige la agrupación', true); return; }
   if (!(a.seleccionadas && a.seleccionadas.length)) { mostrarToast('Marca al menos una tienda', true); return; }
   const enOtra = GESTOR_OBS.agrpEnOtra || {};
+  const otroLugar = a.repetida ? lugarAgrpGestorObs_() : null;
+  if (otroLugar && !otroLugar.lugar) { mostrarToast(otroLugar.error || 'Pon la nave y la hora de carga', true); return; }
   if (!agrpCompletoGestorObs_()) { mostrarToast('Elige por dónde sale cada tienda que ya sale por otra agrupación', true); return; }
 
   const btnGuardar = document.getElementById('modal-confirm-btn');
   GESTOR_OBS.guardando = true;
   if (btnGuardar) { btnGuardar.disabled = true; btnGuardar.textContent = 'Guardando…'; }
 
-  llamarApi_(a.editando ? 'editarAgrupacionPuntual' : 'crearAgrupacionPuntual', [{
+  llamarApi_(a.editando ? 'editarAgrupacionPuntual' : (a.repetida ? 'crearOtraSalidaPuntual' : 'crearAgrupacionPuntual'), [{
     fecha: fecha,
     agrupacion: a.agrupacion,
+    lugar: otroLugar ? otroLugar.lugar : null,
     // Al modificar se manda siempre ('' = al final); al crear, vacío = al final.
     debajo: a.editando ? ((document.getElementById('gestor-agrp-pos') || {}).value || '') : ((document.getElementById('gestor-agrp-pos') || {}).value || null),
     grupo: (document.getElementById('gestor-agrp-grupo') || {}).value || null,
@@ -2715,6 +2860,7 @@ function guardarAgrpDesdeGestor_() {
       cerrarModal();
       const nC = (res && res.cambios) || 0;
       if (a.editando) mostrarToast('Agrupación puntual modificada');
+      else if (a.repetida) mostrarToast('Añadida ' + ((res && res.nombre) || 'la otra salida') + ', solo ese día');
       else mostrarToast('Agrupación puntual añadida' + (nC ? ' (' + nC + (nC === 1 ? ' cambio puntual)' : ' cambios puntuales)') : ''));
       if (document.getElementById('calendar-body')) cargarCalendario();
       if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
@@ -3654,6 +3800,8 @@ function lugarCambiadoGestorObs_() {
 
 function pintarLugarGestorObs_() {
   if (GESTOR_OBS.tipo !== 'lugar') return;
+  const cajaAgrp = document.getElementById('gestor-agrp-lugar');
+  if (cajaAgrp) cajaAgrp.innerHTML = '';
   const l = GESTOR_OBS.lugar = GESTOR_OBS.lugar || { agrupacion: null };
   const sel = document.getElementById('gestor-lugar-agrupacion');
   const aviso = document.getElementById('gestor-lugar-aviso');
