@@ -3947,11 +3947,14 @@
     font-size: 11.5px; color: #888; background: #f4f5f7; border-radius: 6px;
     padding: 7px 10px; margin-bottom: 12px; overflow-wrap: anywhere;
   }
-  #error-fijo .error-fijo-pie { padding: 4px 20px 18px; text-align: right; }
-  #error-fijo .error-fijo-cerrar {
+  #error-fijo .error-fijo-fallo { margin: 0 20px 12px; font-size: 13.5px; font-weight: 600; color: var(--danger); }
+  #error-fijo .error-fijo-pie { padding: 4px 20px 18px; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+  #error-fijo .error-fijo-accion:disabled { opacity: .65; cursor: default; }
+  #error-fijo .error-fijo-cerrar, #error-fijo .error-fijo-accion {
     background: var(--danger); color: #fff; border: none; border-radius: 8px;
     padding: 10px 28px; font-weight: 700; font-size: 14px; cursor: pointer;
   }
+  #error-fijo .error-fijo-cerrar.secundario { background: #eef0f3; color: #333; }
   @media print { #error-fijo { display: none !important; } }
 
   .loader {

@@ -17,7 +17,15 @@ function mostrarToast(msg, esError) {
  *    donde:     a qué afecta (agrupación, nave...), opcional,
  *    queHaPasado: frase corta explicando la situación,
  *    pasos:     lista de lo que tiene que hacer el usuario,
- *    error:     el error original (sale aparte, en pequeño, para informática)
+ *    error:     el error original (sale aparte, en pequeño, para informática),
+ *    accion:    botón para volver a intentarlo desde el propio aviso, opcional:
+ *               { texto, textoHaciendo, hacer: function (fin) }. "hacer" llama
+ *               a fin(true) si ha salido bien (el aviso se cierra) o a
+ *               fin(false) si no (el aviso sigue y lo dice),
+ *    clave:     de qué es el aviso, opcional: si ya está abierto uno con la
+ *               misma clave y el mismo contenido no se vuelve a pintar (para
+ *               no quitar el botón de debajo del ratón), y sirve para
+ *               cerrarlo desde fuera con cerrarErrorFijo(clave)
  *  } */
 function mostrarErrorFijo(opts) {
   opts = opts || {};
@@ -34,6 +42,11 @@ function mostrarErrorFijo(opts) {
   const causa = causaLegibleDeError_(opts.error);
   const tecnico = textoDeError_(opts.error);
   const pasos = (opts.pasos || []).filter(Boolean);
+  const accion = opts.accion || null;
+  const firma = opts.clave ? JSON.stringify([opts.clave, opts.titulo, opts.donde, opts.queHaPasado, pasos, causa, tecnico]) : '';
+  if (firma && caja._firma === firma) return; // ya está en pantalla tal cual
+  caja._firma = firma;
+  caja._clave = opts.clave || '';
   caja.innerHTML =
     '<div class="error-fijo-caja">' +
       '<div class="error-fijo-cabecera">' +
@@ -53,11 +66,41 @@ function mostrarErrorFijo(opts) {
           : '') +
         (tecnico && tecnico !== causa ? '<div class="error-fijo-tecnico">Detalle técnico: ' + escapeHtml(tecnico) + '</div>' : '') +
       '</div>' +
-      '<div class="error-fijo-pie"><button type="button" class="error-fijo-cerrar">Entendido</button></div>' +
+      '<div class="error-fijo-fallo" role="status" hidden></div>' +
+      '<div class="error-fijo-pie">' +
+        '<button type="button" class="error-fijo-cerrar' + (accion ? ' secundario' : '') + '">Entendido</button>' +
+        (accion ? '<button type="button" class="error-fijo-accion">' + escapeHtml(accion.texto) + '</button>' : '') +
+      '</div>' +
     '</div>';
   const btnCerrar = caja.querySelector('.error-fijo-cerrar');
   btnCerrar.onclick = function () { caja.remove(); };
-  btnCerrar.focus();
+  if (!accion) { btnCerrar.focus(); return; }
+  const btnAccion = caja.querySelector('.error-fijo-accion');
+  const fallo = caja.querySelector('.error-fijo-fallo');
+  btnAccion.onclick = function () {
+    btnAccion.disabled = true;
+    btnAccion.textContent = accion.textoHaciendo || 'Un momento…';
+    fallo.hidden = true;
+    accion.hacer(function (ok) {
+      if (!btnAccion.isConnected) return; // el aviso ya se cerró o es otro
+      if (ok) { caja.remove(); return; }
+      btnAccion.disabled = false;
+      btnAccion.textContent = accion.texto;
+      const h = new Date();
+      fallo.textContent = 'Se ha vuelto a intentar a las ' + h.toLocaleTimeString('es-ES') + ' y sigue sin guardarse.';
+      fallo.hidden = false;
+    });
+  };
+  btnAccion.focus();
+}
+
+/** Cierra el aviso fijo si es el de esa clave (p.ej. el conteo se ha
+ *  guardado ya solo mientras el aviso seguía abierto). */
+function cerrarErrorFijo(clave) {
+  const caja = document.getElementById('error-fijo');
+  if (!caja || !clave || caja._clave !== clave) return false;
+  caja.remove();
+  return true;
 }
 
 /** Texto original de un error, venga de donde venga. */

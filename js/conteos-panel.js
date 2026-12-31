@@ -1751,15 +1751,18 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
     if (!editable) { if (onDone) onDone(false); return; } // por si acaso: no se guarda nada de una agrupación no editable
     if (!hayCambiosSinGuardar) { marcarTodoGuardado_(); if (onDone) onDone(true); return; }
     const tituloAgr_ = parsearNombreAgrupacion(seccion.nombre).titulo;
+    const claveAviso_ = 'conteo|' + fecha + '|' + seccion.nombre;
     const avisarNoGuardado_ = function (err) {
       const msg = textoDeError_(err);
       if (msg === '') return; // sesión caducada: ya se avisa al volver al login
       mostrarErrorFijo({
+        clave: claveAviso_,
+        accion: { texto: 'Guardar ahora', textoHaciendo: 'Guardando…', hacer: reintentarGuardado_ },
         titulo: 'No se ha guardado el conteo',
         donde: tituloAgr_ + ' · ' + formatearFechaLarga(fecha),
         queHaPasado: 'Los números que has escrito siguen en pantalla, pero NO están guardados.',
         pasos: [
-          'Pulsa «Guardar conteo» para intentarlo otra vez.',
+          'Pulsa «Guardar ahora» para intentarlo otra vez.',
           'Si vuelve a fallar, no recargues ni cierres la página: perderías lo escrito.',
           'Avisa a un responsable.'
         ],
@@ -1789,6 +1792,8 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         if (btnGuardarConteo) btnGuardarConteo.disabled = false;
         marcarTodoGuardado_();
         marcarGuardadoAhora_();
+        // Si seguía abierto el aviso de "No se ha guardado", ya no vale.
+        if (cerrarErrorFijo(claveAviso_)) mostrarToast('Conteo guardado: ' + tituloAgr_);
         // Tiendas que salen también por otra agrupación: se pinta allí ya.
         if (res && res.vinculadas) refrescarConteoDiaTrasEnvio_();
         if (onDone) onDone(true);
@@ -1820,6 +1825,13 @@ function crearSeccionPanel(seccion, dia, fecha, esHoy) {
         avisarNoGuardado_(err);
         if (onDone) onDone(false);
       });
+  }
+  // Botón "Guardar ahora" del aviso de "No se ha guardado el conteo". Si
+  // justo se está reintentando solo (cada 3 s), se espera a ese guardado
+  // en vez de mandar otro a la vez.
+  function reintentarGuardado_(fin) {
+    if (guardandoAhora_) { setTimeout(function () { reintentarGuardado_(fin); }, 200); return; }
+    autoguardarSeccion(fin);
   }
   // Alguien había cambiado la misma casilla mientras esta pantalla estaba
   // abierta: se ha guardado lo de aquí, pero se enseña lo que había para
