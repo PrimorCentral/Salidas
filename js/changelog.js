@@ -8,6 +8,18 @@
  * Redacción en impersonal (la lee todo el equipo). */
 const CHANGELOG_SALIDAS = [
   {
+    version: '2.1.38',
+    fecha: '2027-01-02',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Rutas y tiendas: se pueden marcar varias tiendas con un check, también de distintas rutas, para eliminarlas o moverlas a otra agrupación de una vez. El check de los títulos marca toda la ruta. Las acciones salen junto a «Editando…» (en el móvil, abajo)' },
+      { tipo: 'nuevo',      texto: 'Añadir ruta nueva: la hora de carga puede ser un intervalo, por ejemplo de 10:00 a 11:30' },
+      { tipo: 'mejora',     texto: 'Añadir ruta nueva: ventana renovada, con buscador de agrupaciones, las ubicaciones en botones y un resumen de lo que falta o de cómo quedará la ruta. Si falla al guardar, no se pierde lo que se había puesto' },
+      { tipo: 'mejora',     texto: 'Ventanas de Rutas y tiendas, Bloqueos y cambios, Hoja de notas, Usuarios, Tiendas, Agencias y matrículas: cabecera azul con los botones de guardar y cerrar arriba. Guardar sale en gris hasta que está todo puesto o hay algún cambio, y al pasar el ratón dice qué falta' },
+      { tipo: 'mejora',     texto: 'Bloqueos y cambios: carga más rápida. Cada día sale en cuanto llega, empezando por hoy, sin esperar a toda la semana. Al guardar o borrar algo solo se actualiza ese día' },
+      { tipo: 'correccion', texto: 'Bloqueos y cambios: si un día no se podía cargar, ponía «Sin ninguna anotación». Ahora avisa y deja reintentarlo' }
+    ]
+  },
+  {
     version: '2.1.37',
     fecha: '2026-12-30',
     cambios: [
