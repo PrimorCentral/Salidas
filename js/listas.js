@@ -177,7 +177,7 @@ function lstAjustarAltura(idTabla) {
  * icono (Cancelar, Guardar en verde y la ✕). Abajo no va ningún botón.
  * op = { sup, titulo, html, guardar: function (boton) {} | null } */
 const LST_FICHA_ICONOS_ = {
-  guardar: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  guardar: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>',
   cancelar: '<path d="M9 14l-5-5 5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   cerrar: '<path d="M18 6 6 18M6 6l12 12"/>',
   espera: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
