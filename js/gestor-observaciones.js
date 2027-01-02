@@ -1018,8 +1018,10 @@ function formularioGestorObsCompleto_() {
 /** Actualiza el botón "Guardar": texto (cuántos bloqueos/cambios se van a
  *  crear, si es más de uno) y encendido/apagado según el formulario. */
 function actualizarBotonGuardarGestor_() {
-  // Solo si la ventana abierta es la de este gestor.
-  if (!document.querySelector('#modal-custom .gestor-form')) return;
+  // Solo si la ventana abierta es la de este gestor. Se mira por su campo de
+  // fecha y no por .gestor-form, que también la usan «Añadir observación» del
+  // conteo diario y «Editar observación»: les dejaba el Guardar apagado.
+  if (!document.querySelector('#modal-custom #gestor-fecha')) return;
   const btn = document.getElementById('modal-confirm-btn');
   if (!btn || GESTOR_OBS.guardando) return;
   btn.disabled = !formularioGestorObsCompleto_();
