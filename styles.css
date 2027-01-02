@@ -6950,3 +6950,40 @@ table.conteo.conteo-ajustado tr[data-repetida-de] input.celda-total-visual { col
 /* Bloqueos y cambios: los días salen según llegan y, al guardar algo, solo se recarga su día. */
 .festivos-dia-cargando { display: flex; align-items: center; justify-content: center; gap: 7px; }
 .festivos-dia-col.actualizando .festivos-dia-col-items { opacity: .5; transition: opacity .15s; }
+
+/* ---------- Rutas y tiendas · marcar varias tiendas ---------- */
+.pl-sel-chk { width: 18px; height: 18px; flex-shrink: 0; margin: 0 2px; accent-color: var(--navy); cursor: pointer; }
+.pl-sel-hueco { width: 22px; flex-shrink: 0; }
+.plantilla-tiendas-cabecera .pl-sel-chk { margin: -4px 2px; }
+.plantilla-tienda.marcada { background: #eaf1ff; }
+.pl-fila-edicion { flex-basis: 100%; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.pl-fila-edicion:not(:has(.pl-bloq-franja)) { display: none; }
+.pl-fila-edicion > #pl-bloq-franja-wrap { flex-shrink: 0; max-width: 100%; }
+.pl-sel-barra {
+  display: flex; align-items: center; gap: 10px; min-width: 0; margin: 12px 0 0 auto; box-sizing: border-box;
+  background: #1a1a2e; color: #fff; border-radius: 10px; padding: 7px 8px 7px 16px; font-size: 13.5px;
+}
+.pl-sel-barra[hidden] { display: none; }
+.pl-sel-barra b { white-space: nowrap; }
+.pl-sel-barra .nombres { color: #b9c0d0; max-width: 420px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 6px; }
+.pl-sel-barra button {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff;
+  border-radius: 8px; padding: 8px 13px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.pl-sel-barra button:hover { background: rgba(255,255,255,.18); }
+.pl-sel-barra button.eliminar { background: #c94a4a; border-color: #c94a4a; }
+.pl-sel-barra button.eliminar:hover { background: #b33c3c; }
+.pl-sel-lista { list-style: none; margin: 0 0 14px; padding: 0; max-height: min(38vh, 320px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 8px; }
+.pl-sel-lista li { padding: 7px 11px; border-top: 1px solid #f0f2f5; font-size: 13px; color: var(--ink); }
+.pl-sel-lista li:first-child { border-top: none; }
+.pl-sel-lista small { display: block; margin-top: 1px; font-size: 11.5px; color: var(--ink-soft); }
+@media (max-width: 700px) {
+  /* En el móvil, fija abajo: arriba se iría al desplazar la lista. */
+  .pl-sel-barra { position: fixed; z-index: 60; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); margin: 0; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; box-shadow: 0 14px 36px rgba(0,0,0,.35); }
+  .pl-fila-edicion > #pl-bloq-franja-wrap { flex: 1 1 auto; }
+  .pl-sel-barra b { flex: 1 1 100%; }
+  .pl-sel-barra .nombres { display: none; }
+  .pl-sel-barra button { flex: 1 1 auto; justify-content: center; padding: 10px 8px; }
+  #plantilla-lista.con-marcadas { padding-bottom: 116px; }
+  body:has(.pl-sel-barra:not([hidden])) #toast { bottom: 126px; }
+}

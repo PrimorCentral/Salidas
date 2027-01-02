@@ -182,7 +182,12 @@ function pintarDiasPlantilla_() {
     '</div>' +
     (PLANTILLA_ESTADO.dia ? buscadoresPlantillaHtml_() : '') +
     '<div id="pl-aviso-especial-wrap">' + avisoDiaEspecialPlantillaHtml_() + '</div>' +
-    '<div id="pl-bloq-franja-wrap"></div>';
+    // «Editando…» y, a su derecha, la barra de las tiendas marcadas: siempre en
+    // su propia fila, para que la lista no se mueva al marcar la primera.
+    '<div class="pl-fila-edicion">' +
+      '<div id="pl-bloq-franja-wrap"></div>' +
+      '<div id="pl-sel-barra" class="pl-sel-barra" role="region" aria-label="Tiendas marcadas" hidden></div>' +
+    '</div>';
   // "Añadir ruta nueva" va arriba a la derecha de la tarjeta, junto al
   // título (como los botones de acción del resto de pantallas), y no en
   // la fila de días, que así queda solo para días y buscador.
@@ -216,6 +221,7 @@ function pintarDiasPlantilla_() {
   if (btnNuevo) btnNuevo.onclick = abrirModalNuevoDiaEspecial_;
   plEnlazarEliminarEspecial_();
   if (PLANTILLA_ESTADO.dia) inicializarBuscadoresPlantilla_();
+  pintarSeleccionPlantilla_();
   // La fila de días/buscador puede cambiar de alto: se recalcula el alto
   // de la caja con scroll de las agrupaciones.
   ajustarAlturaListaScrollable_('plantilla-lista');
@@ -1375,6 +1381,7 @@ function opcionesRutaPlantillaHtml_(s) {
  *  significan los colores de los botones de nave. */
 function cabeceraTiendasPlantillaHtml_() {
   return '<div class="plantilla-tiendas-cabecera">' +
+    (puedeEditarPlantilla_() ? '<input type="checkbox" class="pl-sel-chk" data-sel-ruta title="Marcar o desmarcar todas las tiendas de esta ruta" aria-label="Marcar todas las tiendas de esta ruta">' : '') +
     '<span class="plantilla-tienda-asa-hueco"></span>' +
     '<span class="col-lim">Límite palets</span>' +
     '<span class="col-num">Nº tienda</span>' +
@@ -1396,6 +1403,7 @@ function pintarPlantilla_() {
   if (!PLANTILLA_ESTADO.secciones.length) {
     listaEl.innerHTML = avisoConteosEnEsperaHtml_() + '<div class="festivos-vacio">Sin rutas configuradas para este día.</div>';
     engancharAvisoConteosEnEspera_();
+    engancharSeleccionPlantilla_(listaEl);
     return;
   }
 
@@ -1450,6 +1458,7 @@ function pintarPlantilla_() {
 
       piezasTiendas.push(
         '<div class="plantilla-tienda' + (ti === 0 ? ' primera' : '') + (tieneNota ? ' con-nota' : '') + (puntualSale ? (puntualSale.modo === 'doble' ? ' sale-puntual doble' : ' sale-puntual') : '') + (vueltaRep ? ' repetida' : '') + '" data-tienda-row="' + t.row + '">' +
+          (puedeEditarPlantilla_() ? '<input type="checkbox" class="pl-sel-chk" data-sel-tienda="' + escapeAttr(t.nombre) + '" title="Marcar para eliminar o mover varias a la vez" aria-label="Marcar ' + escapeAttr(t.nombre) + '">' : '') +
           // Asa para arrastrar la tienda dentro de su ruta (sustituye a las
           // antiguas flechas subir/bajar). Solo con permiso de plantilla.
           (puedeEditarPlantilla_() && (s.tiendas.length + puntualesEntran.length) > 1
@@ -1516,6 +1525,7 @@ function pintarPlantilla_() {
         : '';
       piezasPuntuales.push({ pos: Number(p.pos) || 0, html:
         '<div class="plantilla-tienda entra-puntual' + (p.grupoId ? ' con-nota' : '') + '" data-puntual-id="' + escapeAttr(p.id) + '">' +
+          (puedeEditarPlantilla_() ? '<span class="pl-sel-hueco"></span>' : '') +
           (puedeEditarPlantilla_()
             ? '<span class="plantilla-tienda-asa" data-asa-puntual="' + escapeAttr(p.id) + '" title="Arrastrar para cambiar de posición (solo este día)">' +
                 '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>' +
@@ -1638,6 +1648,7 @@ function pintarPlantilla_() {
     );
   }).join('');
 
+  engancharSeleccionPlantilla_(listaEl);
   listaEl.querySelectorAll('[data-nota-fila]').forEach(function (btn) {
     btn.onclick = function () {
       const row = Number(btn.getAttribute('data-nota-fila'));
@@ -2120,6 +2131,346 @@ function repetirTiendaPlantilla_(row, nombre) {
         .catch(mostrarErrorServidor);
     }
   );
+}
+
+/* ---------------- MARCAR VARIAS TIENDAS ----------------
+ * Editando, cada tienda lleva un check (y otro en los títulos de la ruta
+ * para marcarlas todas). Con alguna marcada sale una barra junto a «Editando…»
+ * (en el móvil, abajo) para eliminarlas o moverlas a otra agrupación de una vez.
+ *
+ * Lo marcado se recuerda por ruta y nombre de tienda, NO por su nº de fila:
+ * al borrar o mover una cambian las filas de las demás. Por eso, antes de
+ * cada una se vuelve a pedir el día y se busca su fila de ese momento. */
+let PL_SEL_ = { dia: null, claves: new Set() };
+function claveSelPlantilla_(ruta, tienda) { return JSON.stringify([ruta, tienda]); }
+
+/** Tiendas marcadas, en el orden en que se ven: [{ ruta, tienda, row }]. */
+function marcadasPlantilla_() {
+  const res = [];
+  (PLANTILLA_ESTADO.secciones || []).forEach(function (s) {
+    s.tiendas.forEach(function (t) {
+      if (PL_SEL_.claves.has(claveSelPlantilla_(s.nombre, t.nombre))) res.push({ ruta: s.nombre, tienda: t.nombre, row: t.row });
+    });
+  });
+  return res;
+}
+
+function engancharSeleccionPlantilla_(listaEl) {
+  // Otro día, o ya no se está editando: se empieza sin nada marcado.
+  if (PL_SEL_.dia !== PLANTILLA_ESTADO.dia || !puedeEditarPlantilla_()) PL_SEL_ = { dia: PLANTILLA_ESTADO.dia, claves: new Set() };
+  // Fuera las que ya no están.
+  PL_SEL_.claves = new Set(marcadasPlantilla_().map(function (m) { return claveSelPlantilla_(m.ruta, m.tienda); }));
+  const rutaDe = function (el) { return el.closest('.plantilla-ruta').getAttribute('data-ruta-nombre'); };
+  const marcar = function (ruta, tienda, si) { PL_SEL_.claves[si ? 'add' : 'delete'](claveSelPlantilla_(ruta, tienda)); };
+  listaEl.querySelectorAll('[data-sel-tienda]').forEach(function (c) {
+    c.onchange = function () { marcar(rutaDe(c), c.getAttribute('data-sel-tienda'), c.checked); pintarSeleccionPlantilla_(); };
+  });
+  listaEl.querySelectorAll('[data-sel-ruta]').forEach(function (c) {
+    c.onchange = function () {
+      c.closest('.plantilla-ruta').querySelectorAll('[data-sel-tienda]').forEach(function (x) { marcar(rutaDe(c), x.getAttribute('data-sel-tienda'), c.checked); });
+      pintarSeleccionPlantilla_();
+    };
+  });
+  pintarSeleccionPlantilla_();
+}
+
+function desmarcarTodasPlantilla_() { PL_SEL_.claves.clear(); pintarSeleccionPlantilla_(); }
+
+/** Checks, color de las filas y barra de acciones, sin repintar la lista. */
+function pintarSeleccionPlantilla_() {
+  const listaEl = document.getElementById('plantilla-lista');
+  const barra = document.getElementById('pl-sel-barra');
+  if (!listaEl || !barra) return;
+  listaEl.querySelectorAll('.plantilla-ruta').forEach(function (r) {
+    const ruta = r.getAttribute('data-ruta-nombre');
+    const checks = r.querySelectorAll('[data-sel-tienda]');
+    let n = 0;
+    checks.forEach(function (c) {
+      c.checked = PL_SEL_.claves.has(claveSelPlantilla_(ruta, c.getAttribute('data-sel-tienda')));
+      if (c.checked) n++;
+      c.closest('.plantilla-tienda').classList.toggle('marcada', c.checked);
+    });
+    const todas = r.querySelector('[data-sel-ruta]');
+    if (todas) { todas.checked = n > 0 && n === checks.length; todas.indeterminate = n > 0 && n < checks.length; }
+  });
+  const marcadas = marcadasPlantilla_();
+  barra.hidden = !marcadas.length;
+  listaEl.classList.toggle('con-marcadas', !!marcadas.length); // en el móvil deja sitio a la barra
+  if (!marcadas.length) { barra.innerHTML = ''; return; }
+  const nombres = marcadas.map(function (m) { return quitarCodigoTienda(quitarMarcadorNombre(m.tienda)); }).join(', ');
+  const ico = function (d) { return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+  barra.innerHTML =
+    '<b>' + nTiendasPlantilla_(marcadas.length) + (marcadas.length === 1 ? ' marcada' : ' marcadas') + '</b>' +
+    '<span class="nombres" title="' + escapeAttr(nombres) + '">' + escapeHtml(nombres) + '</span>' +
+    '<button type="button" data-sel-accion="nada">Quitar marcas</button>' +
+    (PLANTILLA_ESTADO.secciones.length > 1
+      ? '<button type="button" data-sel-accion="mover">' + ico('<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>') + 'Mover</button>' : '') +
+    '<button type="button" class="eliminar" data-sel-accion="eliminar">' + ico('<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/>') + 'Eliminar</button>';
+  const acciones = { nada: desmarcarTodasPlantilla_, mover: moverMarcadasPlantilla_, eliminar: eliminarMarcadasPlantilla_ };
+  barra.querySelectorAll('[data-sel-accion]').forEach(function (b) { b.onclick = acciones[b.getAttribute('data-sel-accion')]; });
+}
+
+function nTiendasPlantilla_(n) { return n + (n === 1 ? ' tienda' : ' tiendas'); }
+
+/** Lista de tiendas para las ventanas. nota(m) -> texto pequeño debajo. */
+function listaMarcadasHtml_(marcadas, nota) {
+  return '<ul class="pl-sel-lista">' + marcadas.map(function (m) {
+    const t = nota ? nota(m) : '';
+    return '<li><b>' + escapeHtml(m.tienda) + '</b>' + (t ? '<small>' + escapeHtml(t) + '</small>' : '') + '</li>';
+  }).join('') + '</ul>';
+}
+
+/** Hace algo con cada tienda, de una en una. hacer(row, tienda) devuelve una
+ *  promesa. Al acabar devuelve { hechas, fallos: [{ m, err }] }: si una falla,
+ *  sigue con las demás. Una que ya no está en su ruta cuenta como hecha solo
+ *  si siFalta es true (p. ej. se ha borrado junto con otra). */
+function porCadaMarcada_(dia, marcadas, texto, siFalta, hacer) {
+  const res = { hechas: 0, fallos: [] };
+  return marcadas.reduce(function (cadena, m, i) {
+    return cadena.then(function () {
+      mostrarModalCargando(texto + (marcadas.length > 1 ? ' ' + (i + 1) + ' de ' + marcadas.length : '') + '…');
+      return llamarApi_('getPlantillaDia', [dia]).then(function (datos) {
+        const sec = ((datos && datos.secciones) || []).find(function (s) { return s.nombre === m.ruta; });
+        const t = sec && sec.tiendas.find(function (x) { return x.nombre === m.tienda; });
+        if (!t) {
+          if (siFalta) return null;
+          throw new Error('Ya no está en ' + m.ruta + '.');
+        }
+        return hacer(t.row, m);
+      }).then(function () { res.hechas++; }, function (err) { res.fallos.push({ m: m, err: err }); });
+    });
+  }, Promise.resolve()).then(function () { return res; });
+}
+
+/** Aviso fijo con las que no se han podido hacer. */
+function avisarFallosMarcadas_(titulo, hechas, fallos) {
+  if (!fallos.length) return;
+  mostrarErrorFijo({
+    titulo: titulo,
+    queHaPasado: fallos.slice(0, 8).map(function (f) { return f.m.tienda + ': ' + (causaLegibleDeError_(f.err) || 'error').replace(/\.$/, '') + '.'; }).join(' ') +
+      (fallos.length > 8 ? ' Y ' + (fallos.length - 8) + ' más.' : ''),
+    pasos: [hechas ? nTiendasPlantilla_(hechas) + ' sí se ' + (hechas === 1 ? 'ha' : 'han') + ' hecho.' : '', 'Las que han fallado siguen marcadas: vuelve a intentarlo desde la barra azul.']
+  });
+}
+
+/* ---- Eliminar las marcadas ---- */
+function eliminarMarcadasPlantilla_() {
+  const dia = PLANTILLA_ESTADO.dia;
+  const marcadas = marcadasPlantilla_();
+  if (!marcadas.length || !puedeEditarPlantilla_()) return;
+  if (marcadas.length === 1) { confirmarEliminarTiendaPlantilla_(marcadas[0].row); return; }
+  const especial = especialPlantilla_(dia);
+  // De lunes a domingo se mira si están también en otros días (un conteo
+  // especial solo afecta a su fecha).
+  const mirar = especial
+    ? Promise.resolve(marcadas.map(function () { return []; }))
+    : conCargaGlobal(Promise.all(marcadas.map(function (m) {
+        return llamarApi_('otrasAparicionesTiendaPlantilla', [dia, m.row]).then(function (r) { return (r && r.dias) || []; });
+      })));
+  mirar.then(function (dias) {
+    if (PLANTILLA_ESTADO.dia !== dia) return;
+    marcadas.forEach(function (m, i) { m.otros = dias[i].filter(function (d) { return d !== dia; }); });
+    const conOtros = marcadas.filter(function (m) { return m.otros.length; }).length;
+    const rutas = new Set(marcadas.map(function (m) { return m.ruta; })).size;
+    appConfirmDeslizando({
+      titulo: 'Eliminar ' + nTiendasPlantilla_(marcadas.length),
+      texto: (especial ? 'Se quitan solo del conteo especial del ' + formatearFechaLarga(especial.fecha) + '.' : 'Se quitan de ' + dia + '.') +
+        (conOtros ? ' ' + (conOtros === 1 ? 'Una está' : conOtros + ' están') + ' también en otros días: elige si se borran solo aquí o en todos.' : '') +
+        ' Esta acción no se puede deshacer.',
+      opciones: conOtros
+        ? [{ valor: 'aqui', etiqueta: 'Borrar solo en ' + dia }, { valor: 'todos', etiqueta: 'Borrar en todos los días' }]
+        : null,
+      textoBarra: 'Desliza para eliminar las ' + marcadas.length,
+      onConfirmar: function (opcion) { borrarMarcadasPlantilla_(dia, marcadas, opcion === 'todos'); }
+    });
+    const custom = document.getElementById('modal-custom');
+    custom.style.display = 'block';
+    custom.insertAdjacentHTML('afterbegin', listaMarcadasHtml_(marcadas, function (m) {
+      return [rutas > 1 ? m.ruta : '', m.otros.length ? 'También en ' + m.otros.join(', ') : ''].filter(Boolean).join(' · ');
+    }));
+  }).catch(mostrarErrorServidor);
+}
+
+function borrarMarcadasPlantilla_(dia, marcadas, enTodos, modo) {
+  const conHistorico = [];
+  porCadaMarcada_(dia, marcadas, 'Eliminando', true, function (row, m) {
+    return llamarApi_(enTodos ? 'eliminarTiendaPlantillaTodosDias' : 'eliminarTiendaPlantilla', enTodos ? [dia, row] : [dia, row, modo || null])
+      .catch(function (err) {
+        // Tiene conteos de otros días: se pregunta al final, una vez para todas.
+        if (!/^REQUIERE_ELECCION_HISTORICO/.test((err && err.message) || '')) throw err;
+        conHistorico.push(m);
+      });
+  }).then(function (res) {
+    cerrarModal();
+    const n = res.hechas - conHistorico.length;
+    if (n) mostrarToast(n === 1 ? '1 tienda eliminada' : n + ' tiendas eliminadas');
+    cargarPlantilla_({ silencioso: true });
+    avisarFallosMarcadas_('No se han podido eliminar ' + nTiendasPlantilla_(res.fallos.length), n, res.fallos);
+    if (!conHistorico.length) return;
+    const una = conHistorico.length === 1;
+    appConfirmDeslizando({
+      titulo: una ? 'Una tienda tiene conteos guardados' : conHistorico.length + ' tiendas tienen conteos guardados',
+      texto: (n ? 'Las demás ya se han eliminado. ' : '') + '¿Qué quieres hacer con ' + (una ? 'su histórico' : 'el histórico de estas') + '? Si cancelas, ' + (una ? 'se queda' : 'se quedan') + ' como ' + (una ? 'está' : 'están') + '.',
+      opciones: [
+        { valor: 'conservar_historico', etiqueta: 'Conservar histórico (ocultar)' },
+        { valor: 'borrar_historico', etiqueta: 'Borrar también el histórico' }
+      ],
+      onConfirmar: function (opcion) { borrarMarcadasPlantilla_(dia, conHistorico, false, opcion); }
+    });
+    document.getElementById('modal-custom').insertAdjacentHTML('afterbegin', listaMarcadasHtml_(conHistorico));
+  });
+}
+
+/* ---- Mover las marcadas a otra agrupación ---- */
+function moverMarcadasPlantilla_() {
+  const dia = PLANTILLA_ESTADO.dia;
+  const marcadas = marcadasPlantilla_();
+  if (!marcadas.length || !puedeEditarPlantilla_()) return;
+  const destinos = PLANTILLA_ESTADO.secciones.map(function (s) { return s.nombre; })
+    .filter(function (n) { return marcadas.some(function (m) { return m.ruta !== n; }); });
+  const numero = function (nombre) { const p = dividirNombreTiendaPlantilla_(quitarMarcaRepetida(nombre)); return p ? p.numero : nombre; };
+
+  // Las que se pueden mover a ese destino; las demás, con el motivo.
+  function repartir(destino) {
+    const sec = PLANTILLA_ESTADO.secciones.find(function (s) { return s.nombre === destino; });
+    const ocupados = new Set(sec ? sec.tiendas.map(function (t) { return numero(t.nombre); }) : []);
+    const r = { van: [], motivo: new Map() };
+    marcadas.forEach(function (m) {
+      if (m.ruta === destino) { r.motivo.set(m, 'Ya está en esa agrupación'); return; }
+      if (ocupados.has(numero(m.tienda))) { r.motivo.set(m, 'No se mueve: allí ya hay una con ese número'); return; }
+      ocupados.add(numero(m.tienda));
+      r.van.push(m);
+    });
+    return r;
+  }
+
+  const box = document.getElementById('modal-box');
+  box.classList.remove('ancho', 'peligro', 'usuario-form');
+  box.classList.add('medio');
+  document.getElementById('modal-title').style.display = '';
+  document.getElementById('modal-title').textContent = 'Mover a otra agrupación';
+  document.getElementById('modal-text').style.display = 'none';
+  document.getElementById('modal-textarea').style.display = 'none';
+  const custom = document.getElementById('modal-custom');
+  custom.style.display = 'block';
+  custom.innerHTML =
+    '<div class="modal-campo"><label for="pl-sel-destino">Mover a</label><select id="pl-sel-destino"><option value="">Selecciona…</option>' +
+      destinos.map(function (d) { return '<option value="' + escapeAttr(d) + '">' + escapeHtml(d) + '</option>'; }).join('') +
+    '</select></div>' +
+    '<div id="pl-sel-mover-lista"></div>' +
+    '<p class="modal-campo-ayuda" style="margin:10px 0 0;font-size:12px;">Se ponen al final de la agrupación, en este orden, y salen del grupo de palets que tuvieran.</p>';
+  const select = document.getElementById('pl-sel-destino');
+  const pintar = function () {
+    const r = select.value ? repartir(select.value) : null;
+    document.getElementById('pl-sel-mover-lista').innerHTML = listaMarcadasHtml_(marcadas, function (m) { return (r && r.motivo.get(m)) || 'Ahora en ' + m.ruta; });
+  };
+  select.onchange = pintar;
+  pintar();
+  document.getElementById('modal-actions').innerHTML =
+    '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
+    '<button class="modal-confirm" id="modal-confirm-btn">Mover</button>';
+  document.getElementById('modal-overlay').style.display = 'flex';
+  document.getElementById('modal-cancel-btn').onclick = cerrarModal;
+  ventanaConCabecera_({
+    sup: plNombreDia_(dia) + ' · ' + nTiendasPlantilla_(marcadas.length),
+    listo: function () {
+      if (!select.value) return 'Elige a qué agrupación se mueven';
+      return repartir(select.value).van.length > 0 || 'Ninguna se puede mover a esa agrupación';
+    }
+  });
+  document.getElementById('modal-confirm-btn').onclick = function () {
+    const destino = select.value;
+    const van = destino ? repartir(destino).van : [];
+    if (!van.length) return;
+    cerrarModal();
+    if (especialPlantilla_(dia)) { hacerMoverMarcadas_(dia, van, destino, [], []); return; }
+    // De lunes a domingo: qué pasaría en los otros días donde están.
+    conCargaGlobal(Promise.all(van.map(function (m) { return llamarApi_('simularMoverTiendaAgrupacionDias', [dia, m.row, destino]); })))
+      .then(function (sims) {
+        if (PLANTILLA_ESTADO.dia !== dia) return;
+        van.forEach(function (m, i) { m.dias = (sims[i] && sims[i].dias) || []; });
+        preguntarDiasMarcadas_(dia, van, destino);
+      })
+      .catch(mostrarErrorServidor);
+  };
+}
+
+/** Las tiendas están también en otros días: en cuáles se mueven. */
+function preguntarDiasMarcadas_(dia, van, destino) {
+  const porDia = [];
+  van.forEach(function (m) {
+    m.dias.forEach(function (d) {
+      let x = porDia.find(function (y) { return y.dia === d.dia; });
+      if (!x) { x = { dia: d.dia, id: d.dia_id, ok: 0, falta: 0, igual: 0, otras: 0 }; porDia.push(x); }
+      x[d.estado === 'ok' || d.estado === 'falta' || d.estado === 'igual' ? d.estado : 'otras']++;
+    });
+  });
+  porDia.sort(function (a, b) { return a.id - b.id; });
+  if (!porDia.some(function (x) { return x.ok || x.falta; })) { hacerMoverMarcadas_(dia, van, destino, [], []); return; }
+
+  const mover = new Set(porDia.filter(function (x) { return x.ok; }).map(function (x) { return x.dia; }));
+  const crear = new Set();
+  const box = document.getElementById('modal-box');
+  box.classList.remove('ancho', 'usuario-form', 'peligro');
+  box.classList.add('medio');
+  document.getElementById('modal-title').style.display = '';
+  document.getElementById('modal-title').textContent = 'Estas tiendas están en más días';
+  document.getElementById('modal-text').style.display = 'none';
+  document.getElementById('modal-textarea').style.display = 'none';
+  const custom = document.getElementById('modal-custom');
+  custom.style.display = 'block';
+  custom.innerHTML =
+    '<p class="modal-campo-ayuda" style="margin:0 0 10px;font-size:13.5px;">Se ' + (van.length === 1 ? 'mueve 1 tienda' : 'mueven ' + van.length + ' tiendas') + ' a <b>' + escapeHtml(destino) + '</b> en ' + escapeHtml(dia) + '. ¿También en los demás días?</p>' +
+    '<div class="plantilla-dias-destino">' + porDia.map(function (x) {
+      const b = '<b>' + escapeHtml(x.dia) + '</b>';
+      const resto = (x.igual ? ' · ' + x.igual + ' ya ' + (x.igual === 1 ? 'está' : 'están') + ' allí' : '') + (x.otras ? ' · ' + x.otras + ' no se ' + (x.otras === 1 ? 'toca' : 'tocan') : '');
+      if (x.ok) return '<label class="plantilla-dia-destino"><input type="checkbox" data-dia-mover="' + escapeAttr(x.dia) + '" checked>' + b + '<span class="det">se ' + (x.ok === 1 ? 'mueve' : 'mueven') + ' ' + nTiendasPlantilla_(x.ok) + resto + '</span></label>';
+      if (x.falta) return '<div class="plantilla-dia-destino falta"><span class="plantilla-dia-destino-av">!</span>' + b + '<span class="det">la agrupación no está creada ese día</span>' +
+        '<label class="plantilla-dia-destino-crear"><input type="checkbox" data-dia-crear="' + escapeAttr(x.dia) + '">Crearla en ' + escapeHtml(x.dia) + ' y mover ' + nTiendasPlantilla_(x.falta) + '</label></div>';
+      return '<div class="plantilla-dia-destino deshabilitado">' + (x.otras ? '<span class="plantilla-dia-destino-av">!</span>' : '<span class="plantilla-dia-destino-ok">✓</span>') + b +
+        '<span class="det">' + escapeHtml(resto.replace(/^ · /, '')) + '</span></div>';
+    }).join('') + '</div>';
+  const actions = document.getElementById('modal-actions');
+  function botones() {
+    const n = mover.size + crear.size;
+    actions.innerHTML =
+      '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
+      '<button class="modal-cancel" id="modal-mover-aqui-btn">Solo ' + escapeHtml(dia) + '</button>' +
+      (n ? '<button class="modal-confirm" id="modal-mover-todos-btn">Mover en ' + escapeHtml(dia) + ' + ' + n + (n === 1 ? ' día' : ' días') + '</button>' : '');
+    document.getElementById('modal-cancel-btn').onclick = cerrarModal;
+    document.getElementById('modal-mover-aqui-btn').onclick = function () { hacerMoverMarcadas_(dia, van, destino, [], []); };
+    if (n) document.getElementById('modal-mover-todos-btn').onclick = function () { hacerMoverMarcadas_(dia, van, destino, Array.from(mover), Array.from(crear)); };
+  }
+  [['data-dia-mover', mover], ['data-dia-crear', crear]].forEach(function (x) {
+    custom.querySelectorAll('[' + x[0] + ']').forEach(function (c) {
+      c.onchange = function () { x[1][c.checked ? 'add' : 'delete'](c.getAttribute(x[0])); botones(); };
+    });
+  });
+  botones();
+  document.getElementById('modal-overlay').style.display = 'flex';
+}
+
+function hacerMoverMarcadas_(dia, van, destino, mover, crear) {
+  let omitidas = 0;
+  porCadaMarcada_(dia, van, 'Moviendo', false, function (row, m) {
+    const de = function (estado, lista) {
+      return (m.dias || []).filter(function (d) { return d.estado === estado && lista.indexOf(d.dia) !== -1; }).map(function (d) { return d.dia; });
+    };
+    const aCrear = de('falta', crear);
+    const dias = de('ok', mover).concat(aCrear);
+    if (!dias.length) return llamarApi_('moverTiendaAgrupacionPlantilla', [dia, row, destino]);
+    return llamarApi_('moverTiendaAgrupacionPlantillaDias', [dia, row, destino, dias, aCrear])
+      .then(function (r) { omitidas += (r && r.omitidas) || 0; });
+  }).then(function (res) {
+    cerrarModal();
+    const nDias = mover.length + crear.length;
+    if (res.hechas) {
+      mostrarToast(nTiendasPlantilla_(res.hechas) + (res.hechas === 1 ? ' movida a ' : ' movidas a ') + nombreCortoRutaPlantilla_(destino) +
+        (nDias ? ' (también en ' + nDias + (nDias === 1 ? ' día' : ' días') + ' más)' : '') + (omitidas ? '. ' + omitidas + ' sin cambios' : ''));
+    }
+    cargarPlantilla_({ silencioso: true });
+    avisarFallosMarcadas_('No se han podido mover ' + nTiendasPlantilla_(res.fallos.length), res.hechas, res.fallos);
+  });
 }
 
 function confirmarEliminarTiendaPlantilla_(row) {
