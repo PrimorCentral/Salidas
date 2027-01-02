@@ -6946,3 +6946,7 @@ table.conteo.conteo-ajustado tr[data-repetida-de] input.celda-total-visual { col
   .ruta-nueva-hora { flex-direction: column; align-items: stretch; }
   .ruta-nueva-tipo-hora .modal-limite-pill { flex: 1; }
 }
+
+/* Bloqueos y cambios: los días salen según llegan y, al guardar algo, solo se recarga su día. */
+.festivos-dia-cargando { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.festivos-dia-col.actualizando .festivos-dia-col-items { opacity: .5; transition: opacity .15s; }

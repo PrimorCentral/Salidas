@@ -10,7 +10,7 @@ function guardarObservacionYRecargar(obs) {
         cargarCalendario();
       }
       if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') {
-        cargarFestivos();
+        recargarDiaFestivos_(obs.fecha);
       }
     })
     .catch(mostrarErrorServidor);

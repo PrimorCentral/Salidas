@@ -1637,7 +1637,7 @@ function guardarCambioPuntualDesdeGestor_() {
     if (document.getElementById('calendar-body')) cargarCalendario();
     if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
     if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') {
-      cargarFestivos();
+      recargarDiaFestivos_(fecha);
     }
   }
 
@@ -2128,7 +2128,7 @@ function guardarTiendaPuntualDesdeGestor_() {
       mostrarToast(partes.join(' y ') || 'Guardado');
       if (document.getElementById('calendar-body')) cargarCalendario();
       if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
-      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') cargarFestivos();
+      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') recargarDiaFestivos_(fecha);
     })
     .catch(function (err) {
       GESTOR_OBS.guardando = false;
@@ -2794,7 +2794,7 @@ function guardarEdicionCambioPuntual_() {
   function refrescar() {
     if (document.getElementById('calendar-body')) cargarCalendario();
     if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
-    if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') cargarFestivos();
+    if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') recargarDiaFestivos_(fecha);
   }
   function fallo(err) {
     GESTOR_OBS.guardando = false;
@@ -2864,7 +2864,7 @@ function guardarAgrpDesdeGestor_() {
       else mostrarToast('Agrupación puntual añadida' + (nC ? ' (' + nC + (nC === 1 ? ' cambio puntual)' : ' cambios puntuales)') : ''));
       if (document.getElementById('calendar-body')) cargarCalendario();
       if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
-      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') cargarFestivos();
+      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') recargarDiaFestivos_(fecha);
     })
     .catch(function (err) {
       GESTOR_OBS.guardando = false;
@@ -3313,7 +3313,7 @@ function guardarGpDesdeGestor_() {
       mostrarToast(igual ? 'Vuelve a los grupos de siempre' : 'Grupos de palets guardados solo para ese día');
       if (document.getElementById('calendar-body')) cargarCalendario();
       if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
-      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') cargarFestivos();
+      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') recargarDiaFestivos_(fecha);
     })
     .catch(function (err) {
       GESTOR_OBS.guardando = false;
@@ -3873,7 +3873,7 @@ function guardarLugarDesdeGestor_(quitar) {
       mostrarToast(comoSiempre ? 'Vuelve a su hora y lugar de siempre' : 'Hora y lugar guardados solo para ese día');
       if (document.getElementById('calendar-body')) cargarCalendario();
       if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
-      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') cargarFestivos();
+      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') recargarDiaFestivos_(fecha);
     })
     .catch(function (err) {
       GESTOR_OBS.guardando = false;
@@ -4042,7 +4042,7 @@ function guardarLimDesdeGestor_() {
       mostrarToast(lista.length ? 'Límite de palets guardado solo para ese día' : 'Vuelve a los límites de siempre');
       if (document.getElementById('calendar-body')) cargarCalendario();
       if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
-      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') cargarFestivos();
+      if (ESTADO.vista === 'administracion' && ESTADO_ADMIN.seccionActiva === 'festivos') recargarDiaFestivos_(fecha);
     })
     .catch(function (err) {
       GESTOR_OBS.guardando = false;
@@ -4058,6 +4058,8 @@ function guardarLimDesdeGestor_() {
  *  visible con su loader y espera, igual que al eliminar una. */
 function agregarObservacionesACacheFestivos_(fecha, dia, guardados) {
   if (!guardados || !guardados.length) return;
+  // Ese día aún se está cargando (quizá sin lo que se acaba de guardar): se pide de nuevo.
+  if (FESTIVOS_ESTADO.diasPendientes[fecha]) { cargarFestivos(); return; }
 
   FESTIVOS_ESTADO.datosCache = FESTIVOS_ESTADO.datosCache || [];
   let data = FESTIVOS_ESTADO.datosCache.filter(function (d) { return d && d.fecha === fecha; })[0];

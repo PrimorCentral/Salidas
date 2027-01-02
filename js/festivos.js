@@ -20,6 +20,9 @@ let FESTIVOS_ESTADO = {
   cargando: false,       // se están pidiendo los días de otra semana o rango (columnas ya pintadas, sin datos)
   rangoCargado: null,    // 'inicio|fin' de lo que hay en datosCache
   datosCache: [],        // conteo completo (getConteoDia) de los días del rango que sí tienen notas/cierres
+  diasPendientes: {},    // fechas que se están pidiendo todavía: su columna sale con «Cargando…»
+  diasActualizando: {},  // fechas que se vuelven a pedir tras guardar o borrar algo (columna atenuada)
+  diasFallidos: {},      // fechas que no se han podido cargar: su columna lo dice y deja reintentar
   diasRango: [],         // TODAS las fechas del rango actual, en orden (aunque no tengan nada guardado)
   filtroTexto: '',
   filtroTipo: 'todos',   // 'todos' | 'cierre' | 'nota'
@@ -345,6 +348,8 @@ function cargarFestivos() {
   pintarRangoFestivos_(inicio, fin, rangoPersonalizado);
 
   const idSolicitud = ++FESTIVOS_ESTADO.idSolicitud;
+  FESTIVOS_ESTADO.diasPendientes = {};
+  FESTIVOS_ESTADO.diasFallidos = {};
   if (FESTIVOS_ESTADO.rangoCargado === inicio + '|' + fin) {
     // Los mismos días (se ha añadido, cambiado o borrado algo): se deja lo
     // que hay, atenuado, hasta que lleguen los datos nuevos.
@@ -359,12 +364,23 @@ function cargarFestivos() {
     aplicarFiltrosFestivos_();
   }
 
+  const esRefresco = !FESTIVOS_ESTADO.cargando;
+
   const meses = mesesEnRango_(anioMesDe(inicio), anioMesDe(fin));
   const cancelacionPrevia = consultaCanceladaEn;
+  const vigente = function () { return idSolicitud === FESTIVOS_ESTADO.idSolicitud; };
+  const cancelada = function () { return consultaCanceladaEn !== cancelacionPrevia; };
 
-  // Ventana «Cargando…» de toda la app (js/carga-global.js).
-  conCargaGlobal(Promise.all(meses.map(function (m) { return llamarApi_('getMesCalendario', [m]).catch(function () { return []; }); }))
+  // Ventana «Cargando…» de toda la app (js/carga-global.js): solo hasta que
+  // se ve el primer día; los demás van saliendo en su columna según llegan.
+  if (FESTIVOS_ESTADO.quitarVentana) FESTIVOS_ESTADO.quitarVentana(); // la de la semana anterior, si seguía
+  let quitarVentana = null;
+  conCargaGlobal(new Promise(function (r) { quitarVentana = r; }));
+  FESTIVOS_ESTADO.quitarVentana = quitarVentana;
+
+  Promise.all(meses.map(function (m) { return llamarApi_('getMesCalendario', [m]).catch(function () { return []; }); }))
     .then(function (resultadosMeses) {
+      if (!vigente() || cancelada()) return null;
       // Nos quedamos con la info (fecha, si tiene notas/cierres) de cada día
       // del rango exacto pedido, aunque no tenga nada guardado: así se puede
       // pintar la lista completa día a día (lunes a domingo) más abajo.
@@ -379,68 +395,124 @@ function cargarFestivos() {
         if (infoPorFecha[f].diaEspecial) FESTIVOS_ESTADO.fechasEspeciales[f] = true;
         else delete FESTIVOS_ESTADO.fechasEspeciales[f];
       });
-      const diasRango = diasDeRango_(inicio, fin);
-      const fechasConContenido = diasRango.filter(function (fecha) {
+      FESTIVOS_ESTADO.diasRango = diasDeRango_(inicio, fin);
+      // Primero hoy y los días que vienen; después los que ya han pasado.
+      const hoy = hoyStr();
+      const conContenido = FESTIVOS_ESTADO.diasRango.filter(function (fecha) {
         const info = infoPorFecha[fecha];
         return info && (info.tieneNotas || info.tieneCierres || info.tieneExcepciones);
       });
-      // Los días se piden DE UNO EN UNO (no todos a la vez): cada conteo
-      // completo pesa bastante y, lanzados en paralelo, Supabase los corta
-      // por tiempo (statement timeout) y la semana salía vacía sin avisar.
-      // Si uno falla se reintenta una vez; si vuelve a fallar se avisa.
-      const datosDias = [];
-      const fallidas = [];
-      function pedirDia_(fecha, intento) {
-        return llamarApi_('getConteoDia', [fecha]).catch(function (err) {
-          if (intento < 2) {
-            return new Promise(function (r) { setTimeout(r, 600); })
-              .then(function () { return pedirDia_(fecha, intento + 1); });
-          }
-          throw err;
-        });
+      const cola = conContenido.filter(function (f) { return f >= hoy; }).concat(conContenido.filter(function (f) { return f < hoy; }));
+      const nuevos = []; // refresco de lo mismo: se cambia todo junto al final
+      if (!esRefresco) cola.forEach(function (f) { FESTIVOS_ESTADO.diasPendientes[f] = true; });
+
+      // Los días se piden DE DOS EN DOS (no todos a la vez): cada conteo
+      // completo pesa bastante y, lanzados todos en paralelo, Supabase los
+      // corta por tiempo (statement timeout).
+      function siguiente_() {
+        if (!cola.length || !vigente() || cancelada()) return Promise.resolve();
+        const fecha = cola.shift();
+        return pedirDiaFestivos_(fecha)
+          .then(function (data) {
+            if (!vigente()) return;
+            if (esRefresco) { nuevos.push(data); return; }
+            delete FESTIVOS_ESTADO.diasPendientes[fecha];
+            ponerDiaEnCacheFestivos_(fecha, data);
+          }, function () {
+            if (!vigente()) return;
+            delete FESTIVOS_ESTADO.diasPendientes[fecha];
+            FESTIVOS_ESTADO.diasFallidos[fecha] = true;
+          })
+          .then(function () {
+            if (vigente() && !esRefresco && !cancelada()) {
+              FESTIVOS_ESTADO.cargando = false; // ya hay algo que enseñar
+              aplicarFiltrosFestivos_();
+              quitarVentana();
+            }
+            return siguiente_();
+          });
       }
-      return fechasConContenido.reduce(function (cadena, fecha) {
-        return cadena.then(function () {
-          if (idSolicitud !== FESTIVOS_ESTADO.idSolicitud) return; // ya se pidió otra semana
-          return pedirDia_(fecha, 1)
-            .then(function (data) { datosDias.push(data); })
-            .catch(function () { fallidas.push(fecha); });
-        });
-      }, Promise.resolve()).then(function () {
-        return { diasRango: diasRango, datosDias: datosDias, fallidas: fallidas };
-      });
-    }))
-    .then(function (resultado) {
-      if (idSolicitud !== FESTIVOS_ESTADO.idSolicitud) return; // ya no es la petición vigente
-      if (consultaCanceladaEn !== cancelacionPrevia) {
+      return Promise.all([siguiente_(), siguiente_()]).then(function () { return nuevos; });
+    })
+    .then(function (nuevos) {
+      if (!vigente()) return; // ya no es la petición vigente
+      listaEl.classList.remove('festivos-actualizando');
+      if (cancelada()) {
         // Se ha pulsado «Cancelar consulta»: lo que ha llegado está a medias.
-        listaEl.classList.remove('festivos-actualizando');
-        if (!FESTIVOS_ESTADO.cargando) return; // era un refresco: se queda lo que había
-        FESTIVOS_ESTADO.cargando = false;
-        listaEl.classList.remove('festivos-con-columnas');
-        listaEl.style.height = '';
-        listaEl.innerHTML = '<div class="festivos-vacio">Consulta cancelada. Cambia de semana para volver a cargar.</div>';
-        return;
+        if (esRefresco) { FESTIVOS_ESTADO.diasFallidos = {}; return; } // se queda lo que había
+        if (FESTIVOS_ESTADO.cargando) {
+          FESTIVOS_ESTADO.cargando = false;
+          listaEl.classList.remove('festivos-con-columnas');
+          listaEl.style.height = '';
+          listaEl.innerHTML = '<div class="festivos-vacio">Consulta cancelada. Cambia de semana para volver a cargar.</div>';
+          return;
+        }
+        Object.keys(FESTIVOS_ESTADO.diasPendientes).forEach(function (f) { FESTIVOS_ESTADO.diasFallidos[f] = true; });
       }
-      FESTIVOS_ESTADO.diasRango = resultado.diasRango;
-      FESTIVOS_ESTADO.datosCache = resultado.datosDias || [];
+      if (esRefresco) FESTIVOS_ESTADO.datosCache = nuevos;
+      FESTIVOS_ESTADO.diasPendientes = {};
       FESTIVOS_ESTADO.cargando = false;
       FESTIVOS_ESTADO.rangoCargado = inicio + '|' + fin;
-      listaEl.classList.remove('festivos-actualizando');
       aplicarFiltrosFestivos_();
-      if (resultado.fallidas && resultado.fallidas.length) {
+      const fallidas = Object.keys(FESTIVOS_ESTADO.diasFallidos).sort();
+      if (fallidas.length && !cancelada()) {
         mostrarErrorServidor(new Error('No se han podido cargar las anotaciones de: ' +
-          resultado.fallidas.map(formatearFechaCorta_).join(', ') + '. Cambia de semana para volver a intentarlo.'));
+          fallidas.map(formatearFechaCorta_).join(', ') + '. Pulsa «Reintentar» en ese día.'));
       }
     })
     .catch(function (err) {
-      if (idSolicitud !== FESTIVOS_ESTADO.idSolicitud) return;
+      if (!vigente()) return;
       FESTIVOS_ESTADO.cargando = false;
+      FESTIVOS_ESTADO.diasPendientes = {};
       FESTIVOS_ESTADO.rangoCargado = null;
       listaEl.classList.remove('festivos-actualizando', 'festivos-con-columnas');
       listaEl.style.height = '';
       listaEl.innerHTML = '<div class="festivos-vacio">No se ha podido cargar la información.</div>';
       mostrarErrorServidor(err);
+    })
+    .then(quitarVentana);
+}
+
+/** Conteo completo de un día. Si falla se reintenta una vez. */
+function pedirDiaFestivos_(fecha) {
+  return llamarApi_('getConteoDia', [fecha]).catch(function () {
+    return new Promise(function (r) { setTimeout(r, 600); })
+      .then(function () { return llamarApi_('getConteoDia', [fecha]); });
+  });
+}
+
+/** Pone en el caché el conteo de un día, en lugar del que hubiera. */
+function ponerDiaEnCacheFestivos_(fecha, data) {
+  FESTIVOS_ESTADO.datosCache = (FESTIVOS_ESTADO.datosCache || [])
+    .filter(function (d) { return d && d.fecha !== fecha; })
+    .concat(data ? [data] : [])
+    .sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+}
+
+/** Tras guardar o borrar algo de un día: se vuelve a pedir SOLO ese día (los
+ *  demás no cambian). Mientras, su columna se queda atenuada. */
+function recargarDiaFestivos_(fecha) {
+  if (ESTADO.vista !== 'administracion' || ESTADO_ADMIN.seccionActiva !== 'festivos') return;
+  // Sin la fecha, o con la semana todavía cargándose: se pide todo.
+  if (!fecha || !FESTIVOS_ESTADO.rangoCargado) { cargarFestivos(); return; }
+  if (FESTIVOS_ESTADO.diasRango.indexOf(fecha) === -1) return; // ese día no se está viendo
+  const turno = (FESTIVOS_ESTADO.diasActualizando[fecha] || 0) + 1;
+  FESTIVOS_ESTADO.diasActualizando[fecha] = turno;
+  aplicarFiltrosFestivos_();
+  pedirDiaFestivos_(fecha)
+    .then(function (data) { return { data: data }; }, function (err) { return { err: err }; })
+    .then(function (r) {
+      // Se ha vuelto a pedir el mismo día después: vale esa otra respuesta.
+      if (FESTIVOS_ESTADO.diasActualizando[fecha] !== turno) return;
+      delete FESTIVOS_ESTADO.diasActualizando[fecha];
+      // Otra semana, o la misma cargándose de nuevo: ya no hace falta.
+      if (!FESTIVOS_ESTADO.rangoCargado || FESTIVOS_ESTADO.diasRango.indexOf(fecha) === -1) return;
+      if (r.data) {
+        delete FESTIVOS_ESTADO.diasFallidos[fecha];
+        ponerDiaEnCacheFestivos_(fecha, r.data);
+      }
+      aplicarFiltrosFestivos_();
+      if (r.err) mostrarErrorServidor(r.err);
     });
 }
 
@@ -659,7 +731,10 @@ function aplicarFiltrosFestivos_() {
     return;
   }
 
-  renderStatsFestivos_(statsEl, grupos);
+  // Con días todavía por llegar, los contadores esperan a que estén todos.
+  const faltanDias = Object.keys(FESTIVOS_ESTADO.diasPendientes).length > 0;
+  renderStatsFestivos_(statsEl, faltanDias ? null : grupos);
+  if (faltanDias && !grupos.length) { listaEl.innerHTML = ''; return; } // filtrando: aún no se sabe si habrá algo
   renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido);
   ajustarAlturaListaScrollable_('festivos-lista');
 }
@@ -710,6 +785,11 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
     return;
   }
 
+  // Cada día tiene su propio scroll: al repintar se deja como estaba.
+  const scrolls = {};
+  listaEl.querySelectorAll('.festivos-dia-col').forEach(function (c) { scrolls[c.dataset.fecha] = c.querySelector('.festivos-dia-col-items').scrollTop; });
+  const scrollLista = { arriba: listaEl.scrollTop, izq: listaEl.scrollLeft };
+
   const hoy = hoyStr();
   const semana = document.createElement('div');
   semana.className = 'festivos-semana';
@@ -719,9 +799,15 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
     const esEspecial = !!(FESTIVOS_ESTADO.fechasEspeciales && FESTIVOS_ESTADO.fechasEspeciales[g.fecha]);
     const d = new Date(g.fecha + 'T12:00:00');
     const col = document.createElement('div');
-    col.className = 'festivos-dia-col' + (esHoy ? ' es-hoy' : '') + (g.items.length ? '' : ' vacio');
+    col.className = 'festivos-dia-col' + (esHoy ? ' es-hoy' : '') + (g.items.length ? '' : ' vacio') +
+      (FESTIVOS_ESTADO.diasActualizando[g.fecha] ? ' actualizando' : '');
+    col.dataset.fecha = g.fecha;
     const itemsHtml = g.items.length
       ? itemsDiaFestivosHtml_(g)
+      : FESTIVOS_ESTADO.diasPendientes[g.fecha]
+        ? '<div class="festivos-item-vacio festivos-dia-cargando"><span class="spinner-mini"></span>Cargando…</div>'
+      : FESTIVOS_ESTADO.diasFallidos[g.fecha]
+        ? '<div class="festivos-item-vacio">No se ha podido cargar.<br><button type="button" class="modal-link-btn" data-reintentar-dia="' + g.fecha + '">Reintentar</button></div>'
       : '<div class="festivos-item-vacio">' + (FESTIVOS_ESTADO.cargando ? '&nbsp;' : 'Sin ninguna anotación') + '</div>';
     col.innerHTML =
       '<div class="festivos-dia-col-header">' +
@@ -741,6 +827,14 @@ function renderListaFestivos_(listaEl, grupos, hayFiltrosDeContenido) {
   listaEl.innerHTML = '';
   listaEl.appendChild(semana);
   if (typeof ajustarAlturaListaScrollable_ === 'function') ajustarAlturaListaScrollable_('festivos-lista');
+  listaEl.scrollTop = scrollLista.arriba;
+  listaEl.scrollLeft = scrollLista.izq;
+  listaEl.querySelectorAll('.festivos-dia-col').forEach(function (c) {
+    if (scrolls[c.dataset.fecha]) c.querySelector('.festivos-dia-col-items').scrollTop = scrolls[c.dataset.fecha];
+  });
+  listaEl.querySelectorAll('[data-reintentar-dia]').forEach(function (b) {
+    b.onclick = function () { recargarDiaFestivos_(b.getAttribute('data-reintentar-dia')); };
+  });
 
   listaEl.querySelectorAll('.fg-grupo > .fg-cab').forEach(function (cab) {
     cab.onclick = function () {
@@ -1395,7 +1489,7 @@ function editarTiendaPuntualDesdeFestivos_(it) {
       .then(function () {
         cerrarModal();
         mostrarToast('Tienda puntual modificada');
-        cargarFestivos();
+        recargarDiaFestivos_(it.fecha);
         if (it.fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
       })
       .catch(function (err) {
@@ -1450,7 +1544,7 @@ function moverAgrupacionPuntualDesdeFestivos_(fecha, agrupacion) {
       .then(function () {
         cerrarModal();
         mostrarToast('Agrupación movida');
-        cargarFestivos();
+        recargarDiaFestivos_(fecha);
         if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
       })
       .catch(function (err) {
@@ -1473,7 +1567,7 @@ function eliminarAgrupacionPuntualDesdeFestivos_(fecha, agrupacion) {
       llamarApi_('eliminarAgrupacionPuntual', [fecha, agrupacion])
         .then(function () {
           mostrarToast('Agrupación puntual quitada');
-          cargarFestivos();
+          recargarDiaFestivos_(fecha);
           if (document.getElementById('calendar-body')) cargarCalendario();
           if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
         })
@@ -1494,7 +1588,7 @@ function quitarGruposPuntualesDesdeFestivos_(fecha, agrupacion) {
       llamarApi_('quitarGruposPuntuales', [fecha, agrupacion])
         .then(function () {
           mostrarToast('Vuelve a los grupos de siempre');
-          cargarFestivos();
+          recargarDiaFestivos_(fecha);
           if (document.getElementById('calendar-body')) cargarCalendario();
           if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
         })
@@ -1514,7 +1608,7 @@ function quitarLugarDiaDesdeFestivos_(fecha, agrupacion) {
       llamarApi_('guardarLugarDia', [fecha, agrupacion, ''])
         .then(function () {
           mostrarToast('Vuelve a su hora y lugar de siempre');
-          cargarFestivos();
+          recargarDiaFestivos_(fecha);
           if (document.getElementById('calendar-body')) cargarCalendario();
           if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
         })
@@ -1533,7 +1627,7 @@ function quitarLimitesDiaDesdeFestivos_(fecha, agrupacion) {
       llamarApi_('guardarLimitesDia', [fecha, agrupacion, []])
         .then(function () {
           mostrarToast('Vuelve a los límites de siempre');
-          cargarFestivos();
+          recargarDiaFestivos_(fecha);
           if (document.getElementById('calendar-body')) cargarCalendario();
           if (fecha === ESTADO.fecha && document.getElementById('dia-contenido')) cargarConteoDia();
         })
@@ -1583,7 +1677,8 @@ function eliminarObservacionDesdeFestivos_(id, tipo, esPuntual) {
       const accion = tipo === 'cambio' ? 'eliminarExcepcionTienda' : 'eliminarObservacion';
       llamarApi_(accion, [id])
         .catch(function (err) {
-          FESTIVOS_ESTADO.datosCache = copiaCache;
+          // Se ponen los días como estaban; los que hayan llegado entretanto se quedan.
+          copiaCache.forEach(function (d) { if (d) ponerDiaEnCacheFestivos_(d.fecha, d); });
           aplicarFiltrosFestivos_();
           mostrarErrorServidor(err);
         });
