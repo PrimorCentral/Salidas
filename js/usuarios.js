@@ -389,7 +389,22 @@ function abrirModalUsuario_(usuarioExistente) {
   actions.innerHTML =
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">' + (esNuevo ? 'Crear usuario' : 'Guardar cambios') + '</button>';
+  const firmaUsuario = firmaCampos_(custom);
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: esNuevo ? 'Usuarios' : (usuarioExistente.nombreCompleto || usuarioExistente.usuario),
+    listo: function () {
+      const usuario = document.getElementById('modal-usuario-usuario').value.trim();
+      const rol = custom.querySelector('#modal-usuario-rol-pills .modal-pill.activo');
+      if (!usuario) return 'Escribe el usuario';
+      if (!rol) return 'Elige un rol';
+      if (!esNuevo) return firmaCampos_(custom) !== firmaUsuario || 'No hay cambios que guardar';
+      const clave = document.getElementById('modal-usuario-password').value;
+      if (clave.length < 3) return 'La contraseña debe tener al menos 3 caracteres';
+      if (rol.getAttribute('data-rol') === 'admin' && clave.trim().toLowerCase() === usuario.toLowerCase()) return 'La contraseña no puede ser igual que el usuario';
+      return true;
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const inputNombre = document.getElementById('modal-usuario-nombre');
@@ -479,6 +494,15 @@ function abrirModalPasswordUsuario_(usuarioExistente) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Cambiar contraseña</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: usuarioExistente.nombreCompleto || usuarioExistente.usuario,
+    listo: function () {
+      const clave = document.getElementById('modal-usuario-password-nueva').value;
+      if (clave.length < 3) return 'La contraseña debe tener al menos 3 caracteres';
+      if (usuarioExistente.rol === 'admin' && clave.trim().toLowerCase() === String(usuarioExistente.usuario || '').trim().toLowerCase()) return 'La contraseña no puede ser igual que el usuario';
+      return true;
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const input = document.getElementById('modal-usuario-password-nueva');
@@ -574,6 +598,16 @@ function abrirModalMiUsuario_() {
     '<button class="modal-cancel" id="modal-cancel-btn">Cerrar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Cambiar contraseña</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: SESSION_NOMBRE || '',
+    listo: function () {
+      const nueva = document.getElementById('mi-usuario-password-nueva').value;
+      if (!document.getElementById('mi-usuario-password-actual').value) return 'Para cambiar la contraseña, escribe la actual y la nueva';
+      if (nueva.length < 3) return 'La contraseña nueva debe tener al menos 3 caracteres';
+      if (SESSION_ROL === 'admin' && nueva.trim().toLowerCase() === String(SESSION_USUARIO || '').trim().toLowerCase()) return 'La contraseña no puede ser igual que el usuario';
+      return document.getElementById('mi-usuario-password-repetir').value === nueva || 'Las dos contraseñas nuevas no coinciden';
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const inputActual = document.getElementById('mi-usuario-password-actual');

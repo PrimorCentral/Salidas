@@ -549,6 +549,15 @@ function abrirModalAnadirObservacionDia_(data) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    titulo: 'Añadir observación',
+    sup: data && data.dia ? data.dia : 'Conteo diario',
+    listo: function () {
+      if (!tipo) return 'Elige si es del día o de agrupación';
+      if (tipo === 'agrupacion' && !document.getElementById('obs-dia-agrupacion').value) return 'Elige la agrupación';
+      return !!textarea.value.trim() || 'Escribe la observación';
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     if (!tipo) { document.getElementById('obs-dia-tipo-error').style.display = ''; return; }

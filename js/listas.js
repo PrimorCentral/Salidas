@@ -205,6 +205,16 @@ function lstAbrirFicha(op) {
   if (op.guardar) {
     const g = document.getElementById('lst-ficha-guardar');
     g.onclick = function () { if (!g.disabled) op.guardar(g); };
+    // En gris hasta que haya algo que guardar (op.listo, o que se cambie algún campo).
+    const cuerpoFicha = custom.querySelector('.lst-ficha-cuerpo');
+    let inicial = null; // se mira al terminar de montarse la ficha
+    vigilarVentana_(cuerpoFicha, function () {
+      if (inicial === null) inicial = firmaCampos_(cuerpoFicha);
+      if (g.dataset.guardando === 'true') return;
+      const r = op.listo ? op.listo() : (firmaCampos_(cuerpoFicha) !== inicial || 'No hay cambios que guardar');
+      g.disabled = r !== true;
+      g.title = r === true ? 'Guardar' : r;
+    });
   }
   document.getElementById('modal-overlay').style.display = 'flex';
   return custom.querySelector('.lst-ficha-cuerpo');
@@ -214,7 +224,134 @@ function lstAbrirFicha(op) {
 function lstFichaGuardando(boton, si) {
   if (!boton) return;
   boton.disabled = !!si;
+  boton.dataset.guardando = String(!!si);
   boton.innerHTML = lstFichaIcono_(si ? 'espera' : 'guardar');
   boton.title = si ? 'Guardando…' : 'Guardar';
 }
 
+/* ── Cabecera azul para las ventanas de formulario ─────────────────────────
+ * La misma cabecera que las fichas, para las ventanas que usan el modal de
+ * siempre (#modal-box con #modal-title y #modal-actions): título a la
+ * izquierda y, arriba a la derecha, guardar y la X. Los botones de abajo
+ * siguen existiendo, ocultos por CSS: la cabecera los pulsa y copia su estado
+ * (apagado, «Guardando…»), así que cada ventana guarda igual que siempre.
+ *
+ * Se llama después de pintar los botones de la ventana (y otra vez si la
+ * ventana los vuelve a pintar). Si otra ventana ocupa su sitio, la cabecera se
+ * quita sola.
+ * op = {
+ *   titulo:     por defecto, el de #modal-title,
+ *   sup:        línea pequeña de encima (texto o function que lo devuelve),
+ *   listo:      function: true si ya se puede guardar, o el motivo por el que
+ *               no. Mientras no, el botón sale en gris; con true, en verde,
+ *   soloCerrar: sin botón de guardar (la X pulsa el único botón que haya),
+ *   caja:       otra caja que no sea #modal-box
+ * } */
+function ventanaConCabecera_(op) {
+  const caja = op.caja || document.getElementById('modal-box');
+  quitarCabeceraVentana_(caja);
+  const acciones = Array.prototype.find.call(caja.children, function (e) { return e.classList.contains('modal-actions'); });
+  const tituloEl = caja.querySelector('h3');
+  const SEL_CERRAR = '#modal-cancel-btn, [data-encima="cancelar"]';
+  const confirmar = function () { return acciones.querySelector('.modal-confirm[data-cab]'); };
+  const extras = [];
+  acciones.querySelectorAll('button').forEach(function (b) {
+    b.dataset.cab = '1';
+    if (!b.matches('.modal-confirm') && !b.matches(SEL_CERRAR)) extras.push(b);
+  });
+
+  const cab = document.createElement('div');
+  cab.className = 'lst-ficha-cab ventana-cab';
+  cab.innerHTML =
+    '<div class="lst-ficha-tit"><div class="lst-ficha-sup"></div><h2></h2></div>' +
+    extras.map(function (b, i) {
+      return '<button type="button" class="lst-ficha-btn" data-cab-extra="' + i + '" title="' + escapeAttr(b.textContent) + '" aria-label="' + escapeAttr(b.textContent) + '">' + lstIcono('borrar', 19) + '</button>';
+    }).join('') +
+    (op.soloCerrar ? '' : '<button type="button" class="lst-ficha-btn guardar" disabled aria-label="Guardar">' + lstFichaIcono_('guardar') + '</button>') +
+    '<button type="button" class="lst-ficha-btn cerrar" title="Cerrar" aria-label="Cerrar">' + lstFichaIcono_('cerrar') + '</button>';
+  caja.insertBefore(cab, caja.firstChild);
+  caja.classList.add('con-cab');
+  const supEl = cab.querySelector('.lst-ficha-sup');
+  const h2 = cab.querySelector('h2');
+  const guardar = cab.querySelector('.guardar');
+  cab.querySelectorAll('[data-cab-extra]').forEach(function (b) {
+    b.onclick = function () { extras[Number(b.dataset.cabExtra)].click(); };
+  });
+  cab.querySelector('.cerrar').onclick = function () {
+    const b = acciones.querySelector(SEL_CERRAR) || (op.soloCerrar ? confirmar() : null);
+    if (b) b.click(); else cerrarModal();
+  };
+  if (guardar) guardar.onclick = function () {
+    copiar(); // por si se acaba de cambiar algo
+    const b = confirmar();
+    if (b && !guardar.disabled) b.click();
+  };
+
+  function copiar() {
+    if (!cab.isConnected) return;
+    // Los botones ya no son los de esta ventana: hay otra en su sitio.
+    if (!acciones.querySelector('[data-cab]')) { quitarCabeceraVentana_(caja); return; }
+    // Paso intermedio con sus propios botones (p. ej. «¿también en otras
+    // hojas?»): se ven abajo, con su texto, y el de guardar se esconde.
+    const paso = Array.prototype.some.call(acciones.children, function (b) { return !b.dataset.cab; });
+    caja.classList.toggle('cab-paso', paso);
+    const poner = function (el, t) { if (el.textContent !== t) el.textContent = t; };
+    poner(h2, op.titulo && !paso ? op.titulo : tituloEl.textContent);
+    poner(supEl, String((typeof op.sup === 'function' ? op.sup() : op.sup) || ''));
+    if (!guardar) return;
+    const b = confirmar();
+    const texto = b ? b.textContent : '';
+    const guardando = !!b && b.disabled && /…$/.test(texto);
+    const r = guardando ? texto : (op.listo ? op.listo() : true);
+    const apagado = !b || b.disabled || r !== true;
+    if (guardar.disabled !== apagado) guardar.disabled = apagado;
+    if (guardar.dataset.guardando !== String(guardando)) {
+      guardar.dataset.guardando = String(guardando);
+      guardar.innerHTML = lstFichaIcono_(guardando ? 'espera' : 'guardar');
+    }
+    const ayuda = r !== true ? String(r) : ((b && b.title) || texto || 'Completa los datos para guardar');
+    if (guardar.title !== ayuda) guardar.title = ayuda;
+  }
+  const vigia = new MutationObserver(copiar);
+  vigia.observe(acciones, { attributes: true, childList: true, characterData: true, subtree: true });
+  vigia.observe(tituloEl, { childList: true, characterData: true, subtree: true });
+  cab._vigia = vigia;
+  vigilarVentana_(caja, copiar, cab);
+}
+
+/** Quita la cabecera azul y deja la caja como estaba. */
+function quitarCabeceraVentana_(caja) {
+  Array.prototype.slice.call(caja.children).forEach(function (e) {
+    if (!e.classList.contains('ventana-cab')) return;
+    if (e._vigia) e._vigia.disconnect();
+    e.remove();
+  });
+  caja.classList.remove('con-cab', 'cab-paso');
+}
+
+/** Llama a «mirar» cada vez que se toca algo dentro de la caja, hasta que
+ *  desaparece «testigo». También cada poco: en algunos equipos los
+ *  desplegables no avisan al elegir hasta que se pincha fuera. */
+function vigilarVentana_(caja, mirar, testigo) {
+  const t = testigo || caja;
+  const eventos = ['input', 'change', 'click', 'keyup'];
+  const ver = function () {
+    if (t.isConnected) { mirar(); return; }
+    clearInterval(reloj);
+    eventos.forEach(function (ev) { caja.removeEventListener(ev, ver); });
+  };
+  eventos.forEach(function (ev) { caja.addEventListener(ev, ver); });
+  const reloj = setInterval(ver, 250);
+  // Al terminar de montarse la ventana, antes de que se vea.
+  Promise.resolve().then(ver);
+}
+
+/** Lo que hay puesto en un formulario (campos y botones marcados), para
+ *  saber si ha cambiado algo. */
+function firmaCampos_(caja) {
+  return JSON.stringify(Array.prototype.map.call(
+    caja.querySelectorAll('input, select, textarea, button'), function (e) {
+      if (e.tagName === 'BUTTON') return e.classList.contains('activo') || e.classList.contains('activa') ? 1 : 0;
+      return e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value;
+    }));
+}

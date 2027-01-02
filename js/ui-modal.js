@@ -307,6 +307,9 @@ function appPrompt(titulo, placeholder, onSubmit, mayusculas) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    listo: function () { return !!textarea.value.trim() || 'Falta por escribir'; }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const texto = textarea.value.trim();
@@ -1227,6 +1230,15 @@ function mostrarModalMatriculasDefinitivo(datos) {
     }
     datos.onGuardar(lista);
   };
+  const matriculasAntes = JSON.stringify(lista);
+  ventanaConCabecera_({
+    titulo: 'Matrícula del camión',
+    sup: datos.titulo + (tipoTexto ? ' · ' + tipoTexto : '') + ' · ' + datos.fechaTexto,
+    listo: function () {
+      if (lista.some(function (c) { return !c.matricula.trim(); })) return 'Falta la matrícula';
+      return JSON.stringify(lista) !== matriculasAntes || 'No hay cambios que guardar';
+    }
+  });
   setTimeout(function () {
     const primero = cont.querySelector('input.cam-matricula');
     if (primero) primero.focus();
@@ -2850,6 +2862,7 @@ function mostrarModalSinPermiso(mensaje) {
 
 function cerrarModal() {
   quitarLapizModal_();
+  quitarCabeceraVentana_(document.getElementById('modal-box'));
   document.getElementById('modal-overlay').style.display = 'none';
   document.getElementById('modal-overlay').classList.remove('overlay-actualizacion');
   document.getElementById('modal-box').classList.remove('ancho');

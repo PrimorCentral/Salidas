@@ -533,6 +533,10 @@ function abrirModalNuevaAgrupacionConfig_() {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Crear agencia</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: 'Configuración agencias',
+    listo: function () { return !!inputNombre.value.trim() || 'Escribe el nombre de la agrupación'; }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
 
   document.getElementById('modal-confirm-btn').onclick = function () {

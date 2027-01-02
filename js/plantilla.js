@@ -354,6 +354,14 @@ function pintarModalSobrestockRutas_(lista) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn" disabled>Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: function () {
+      const t = (document.getElementById('modal-confirm-btn') || {}).textContent || '';
+      const m = t.match(/\(([^)]*)\)/);
+      return m ? 'Cambios sin guardar: ' + m[1] : 'Lunes a domingo';
+    },
+    listo: function () { return !document.getElementById('modal-confirm-btn').disabled || 'No hay cambios que guardar'; }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const activar = lista.filter(function (r) { return !original[r.id] && actual[r.id]; }).map(function (r) { return r.id; });
@@ -474,6 +482,9 @@ function abrirModalReordenarHora_() {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Confirmar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: plNombreDia_(PLANTILLA_ESTADO.dia)
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const btn = document.getElementById('modal-confirm-btn');
@@ -825,6 +836,15 @@ function abrirModalNuevoDiaEspecial_() {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Crear</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: 'Rutas y tiendas',
+    listo: function () {
+      if (!inputFecha.value) return 'Elige la fecha';
+      const mal = problemaFecha();
+      if (mal) return mal;
+      return !(selectBase.value === BASE_OTRO_ESPECIAL_ && !especialACopiar) || 'Elige qué conteo especial quieres copiar';
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
 
   const inputFecha = document.getElementById('modal-especial-fecha');
@@ -867,8 +887,14 @@ function abrirModalNuevoDiaEspecial_() {
   function baseElegida() {
     return selectBase.value === BASE_OTRO_ESPECIAL_ ? especialACopiar : selectBase.value;
   }
+  function problemaFecha() {
+    const f = inputFecha.value;
+    if (f && f < manana) return 'El conteo especial tiene que ser para una fecha a partir de mañana.';
+    return (PLANTILLA_ESTADO.especiales || []).some(function (e) { return e.fecha === f; }) ? 'Ya hay un conteo especial para esa fecha.' : '';
+  }
   inputFecha.onchange = function () {
     errorEl.style.display = 'none';
+    if (problemaFecha()) mostrarError(problemaFecha());
     if (!baseElegidaAMano && inputFecha.value) {
       const d = diaNormalDeFecha_(inputFecha.value);
       if (PLANTILLA_ESTADO.dias.indexOf(d) !== -1) { selectBase.value = d; actualizarAyuda(); }
@@ -2028,6 +2054,15 @@ function abrirModalEditarTiendaPlantilla_(row) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    titulo: 'Límite de palets',
+    sup: info.tienda.nombre,
+    listo: function () {
+      const v = inputLim.value.trim();
+      if (usaLimitePropio && (v === '' || isNaN(Number(v)))) return 'Escribe el límite';
+      return usaLimitePropio !== !!info.tienda.limiteOverride || (usaLimitePropio && Number(v) !== Number(info.tienda.limite)) || 'No hay cambios que guardar';
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
 
   const inputLim = document.getElementById('modal-editar-tienda-lim');
@@ -2232,6 +2267,7 @@ function mostrarModalMoverTiendaPlantilla_(row, nombreTienda, seccionActual, des
     '<div class="modal-campo">' +
       '<label for="modal-mover-destino">Mover a</label>' +
       '<select id="modal-mover-destino">' +
+        '<option value="">Selecciona…</option>' +
         destinos.map(function (d) { return '<option value="' + escapeAttr(d) + '">' + escapeHtml(d) + '</option>'; }).join('') +
       '</select>' +
     '</div>';
@@ -2241,9 +2277,14 @@ function mostrarModalMoverTiendaPlantilla_(row, nombreTienda, seccionActual, des
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Continuar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: plNombreDia_(PLANTILLA_ESTADO.dia),
+    listo: function () { return !!document.getElementById('modal-mover-destino').value || 'Elige a qué agrupación se mueve'; }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const destino = document.getElementById('modal-mover-destino').value;
+    if (!destino) return;
     cerrarModal();
     prepararMoverTiendaPlantilla_(row, destino);
   };
@@ -2737,6 +2778,7 @@ function abrirModalColocarRutaPlantilla_(nombreRuta) {
     document.getElementById('modal-cancel-btn').onclick = cerrarModal;
     const btn = document.getElementById('modal-confirm-btn');
     if (btn) btn.onclick = function () { colocarRutaPlantilla_(nombreRuta, 'debajo', select.value); };
+    ventanaConCabecera_({ sup: plNombreDia_(dia) });
   }
   select.addEventListener('change', pintarBotones);
   select.addEventListener('input', pintarBotones);
@@ -2834,6 +2876,12 @@ function abrirModalNotaTiendaPlantilla_(fila, notaActual) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: plNombreDia_(PLANTILLA_ESTADO.dia),
+    listo: function () {
+      return document.getElementById('modal-nota-texto').value.trim() !== String(notaActual || '').trim() || (notaActual ? 'No hay cambios que guardar' : 'Escribe el comentario');
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
 
   if (notaActual) {
@@ -2873,6 +2921,7 @@ function abrirModalOrdenRetiradaPlantilla_(nombreRuta) {
   // Se parte del orden ya guardado (seccion.ordenRetirada, ya viene
   // ordenado desde el backend).
   let orden = (seccion.ordenRetirada || []).map(function (o) { return o.row; });
+  const ordenAntes = JSON.stringify(orden);
 
   document.getElementById('modal-box').classList.add('ancho');
   document.getElementById('modal-box').classList.add('orden-retirada-modal');
@@ -2992,7 +3041,7 @@ function abrirModalOrdenRetiradaPlantilla_(nombreRuta) {
         } else {
           orden = orden.filter(function (r) { return r !== row; });
         }
-        pintar();
+        pintarTodo();
       };
     });
 
@@ -3014,6 +3063,11 @@ function abrirModalOrdenRetiradaPlantilla_(nombreRuta) {
         .then(function () { mostrarToast('Orden de retirada guardado'); cargarPlantilla_({ silencioso: true }); })
         .catch(mostrarErrorServidor);
     };
+    ventanaConCabecera_({
+      titulo: 'Orden de retirada',
+      sup: nombreRuta,
+      listo: function () { return JSON.stringify(orden) !== ordenAntes || 'No hay cambios que guardar'; }
+    });
   }
   function pintarTodo() { pintar(); pintarAcciones(); }
   pintarTodo();
@@ -3467,6 +3521,15 @@ function abrirModalGruposLimitePlantilla_(nombreRuta) {
 
   pintar();
   document.getElementById('modal-overlay').style.display = 'flex';
+  const gruposAntes = JSON.stringify(grupos);
+  ventanaConCabecera_({
+    titulo: 'Grupos de palets',
+    sup: function () {
+      const n = diasACopiar().length;
+      return nombreRuta + (n ? ' · ' + PLANTILLA_ESTADO.dia + ' + ' + n + (n === 1 ? ' día' : ' días') : '');
+    },
+    listo: function () { return JSON.stringify(grupos) !== gruposAntes || diasACopiar().length > 0 || 'No hay cambios que guardar'; }
+  });
 }
 
 /** "Añadir tienda" desde Rutas y tiendas ya NO crea tiendas nuevas -- eso
@@ -3787,6 +3850,18 @@ function pintarModalAnadirTiendaPlantilla_(nombreRuta, otrosDias, tiendasConfig)
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Añadir tienda</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    titulo: 'Añadir tienda',
+    sup: function () {
+      const n = seleccionadas.length;
+      return nombreRuta + (n ? ' · ' + n + (n === 1 ? ' tienda marcada' : ' tiendas marcadas') : '');
+    },
+    listo: function () {
+      if (!seleccionadas.length) return 'Marca primero qué tienda añadir';
+      const v = inputLimPropio.value.trim();
+      return !(limPropio && seleccionadas.length === 1 && (v === '' || isNaN(Number(v)))) || 'Escribe el límite de este día';
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     if (!seleccionadas.length) { mostrarToast('Elige primero qué tienda añadir', true); return; }
@@ -4031,6 +4106,11 @@ function abrirModalGrupoPuntualPlantilla_(puntualId) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    titulo: 'Grupo de palets',
+    sup: p.tienda,
+    listo: function () { return (document.getElementById('modal-grupo-puntual').value || null) !== (p.grupoId || null) || 'No hay cambios que guardar'; }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const valor = document.getElementById('modal-grupo-puntual').value || null;
@@ -4182,6 +4262,10 @@ function abrirModalExtrasDoblePlantilla_(puntualId) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    titulo: 'Casillas especiales',
+    sup: p.tienda
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const payload = {};
@@ -4329,26 +4413,34 @@ function formEditarRutaHtml_(partes) {
     '</div>';
 }
 
-/** Lee la ventana y devuelve el nombre completo "NOMBRE (UBICACION HORA)",
- *  o null si falta algo (y pone el foco en ese campo). El nombre de la
- *  agrupación se reenvía siempre igual (partes.nombre). */
-function leerFormEditarRuta_(partes) {
+/** Lo que hay puesto en la ventana de ubicación y hora: { nombre } con el
+ *  nombre completo "NOMBRE (UBICACION HORA)", o { falta, campo } si falta algo.
+ *  El nombre de la agrupación se reenvía siempre igual (partes.nombre). */
+function estadoFormEditarRuta_(partes) {
   const inputUbicacion = document.getElementById('modal-ruta-ubicacion');
   const inputHora = document.getElementById('modal-ruta-hora');
-  const inputHasta = document.getElementById('modal-ruta-hora-hasta');
   const ubicacion = inputUbicacion.value.trim();
-  if (!ubicacion) { inputUbicacion.focus(); return null; }
-  // El selector da "08:00"; se guarda como "8:00", igual que el resto.
-  const sinCero = function (h) { return String(h || '').trim().replace(/^0(\d:)/, '$1'); };
-  const h1 = sinCero(inputHora.value);
-  const h2 = sinCero(inputHasta.value);
-  if (h2 && !h1) { inputHora.focus(); return null; }
+  if (!ubicacion) return { falta: 'Elige la ubicación de carga', campo: inputUbicacion };
+  const h1 = horaSinCero_(inputHora.value);
+  const h2 = horaSinCero_(document.getElementById('modal-ruta-hora-hasta').value);
+  if (h2 && !h1) return { falta: 'Pon desde qué hora carga', campo: inputHora };
   const horaTxt = String(partes.hora || '').trim();
   const horaNoEsHora = horaTxt && horaTxt !== '-' && !/^(\d{1,2}:\d{2})(?:\s*-\s*(\d{1,2}:\d{2}))?$/.test(horaTxt);
   let hora = h1 ? (h2 ? h1 + ' - ' + h2 : h1) : '';
   if (!hora && horaNoEsHora) hora = horaTxt;
   // Mismo formato que "Añadir ruta nueva"; sin hora: "NOMBRE (UBICACION)".
-  return partes.nombre + ' (' + ubicacion + (hora ? ' ' + hora : '') + ')';
+  return { nombre: partes.nombre + ' (' + ubicacion + (hora ? ' ' + hora : '') + ')' };
+}
+
+/** El selector da "08:00"; se guarda como "8:00", igual que el resto. */
+function horaSinCero_(h) { return String(h || '').trim().replace(/^0(\d:)/, '$1'); }
+
+/** Nombre completo que se va a guardar, o null si falta algo (y pone el
+ *  foco en ese campo). */
+function leerFormEditarRuta_(partes) {
+  const r = estadoFormEditarRuta_(partes);
+  if (r.campo) { r.campo.focus(); return null; }
+  return r.nombre;
 }
 
 /** Guarda el nuevo nombre completo de la ruta (ubicación / hora). */
@@ -4379,7 +4471,16 @@ function abrirModalEditarRutaPlantilla_(nombreActual) {
   actions.innerHTML =
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
+  const rutaAntes = estadoFormEditarRuta_(partes).nombre;
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    titulo: 'Ubicación y hora de carga',
+    sup: partes.nombre,
+    listo: function () {
+      const r = estadoFormEditarRuta_(partes);
+      return r.falta || r.nombre !== rutaAntes || 'No hay cambios que guardar';
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     const nombreCompleto = leerFormEditarRuta_(partes);
@@ -4459,6 +4560,18 @@ function abrirEditarRutaEncima_(nombreActual, alGuardar) {
       : '';
   }
   pintarChips();
+
+  const rutaAntes = estadoFormEditarRuta_(partes).nombre;
+  ventanaConCabecera_({
+    caja: capa.querySelector('.modal-encima-box'),
+    titulo: 'Modificar ruta',
+    sup: partes.nombre,
+    listo: function () {
+      const r = estadoFormEditarRuta_(partes);
+      return r.falta || r.nombre !== rutaAntes ||
+        CASILLAS_RUTA_EDITAR_.some(function (c) { return !!sec[c.flag] !== marcadas[c.flag]; }) || 'No hay cambios que guardar';
+    }
+  });
 
   function cerrar() {
     capa.remove();
@@ -4735,10 +4848,10 @@ function ubicacionSinHoraRuta_(nombre) {
  *  ahora cualquier clave que no exista en Config_Agrupaciones, así que
  *  esto es defensa en profundidad además de guiar al usuario. */
 function anadirRutaPlantilla_() {
-  document.getElementById('modal-box').classList.remove('ancho');
-  document.getElementById('modal-box').classList.remove('medio');
-  document.getElementById('modal-box').classList.remove('peligro');
-  document.getElementById('modal-box').classList.remove('usuario-form');
+  const dia = PLANTILLA_ESTADO.dia || '';
+  const box = document.getElementById('modal-box');
+  box.classList.remove('ancho', 'peligro', 'usuario-form');
+  box.classList.add('medio');
   document.getElementById('modal-title').style.display = '';
   document.getElementById('modal-title').textContent = 'Añadir ruta nueva';
   document.getElementById('modal-text').style.display = 'none';
@@ -4746,21 +4859,21 @@ function anadirRutaPlantilla_() {
 
   const custom = document.getElementById('modal-custom');
   custom.style.display = 'block';
-  custom.innerHTML =
-    '<div class="modal-dia-aviso">Se creará en <strong>' + escapeHtml(PLANTILLA_ESTADO.dia || '') + '</strong></div>' +
-    '<div class="loader"><span class="spinner-navy"></span><div>Cargando agrupaciones disponibles…</div></div>';
+  custom.innerHTML = '<div class="loader"><span class="spinner-navy"></span><div>Cargando agrupaciones disponibles…</div></div>';
 
-  const actions = document.getElementById('modal-actions');
-  actions.innerHTML =
+  document.getElementById('modal-actions').innerHTML =
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn" disabled>Guardar</button>';
+  const btnConfirmar = document.getElementById('modal-confirm-btn');
   document.getElementById('modal-overlay').style.display = 'flex';
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
+  let queFalta = function () { return 'Cargando agrupaciones…'; };
+  ventanaConCabecera_({ sup: dia, listo: function () { return queFalta() || true; } });
 
   llamarApi_('getAgrupacionesConfig', [])
     .then(function (todas) {
-      // Puede que el modal se haya cerrado mientras llegaba la respuesta.
-      if (document.getElementById('modal-overlay').style.display === 'none') return;
+      // Puede que la ventana se haya cerrado (o sea otra) mientras llegaba.
+      if (!btnConfirmar.isConnected || document.getElementById('modal-overlay').style.display === 'none') return;
 
       // Agrupaciones que ya salen este día (clave -> sus salidas). También
       // se ofrecen: se crea OTRA salida de la misma agencia y se le pueden
@@ -4775,9 +4888,8 @@ function anadirRutaPlantilla_() {
         .sort(function (a, b) { return a.agrupacion.localeCompare(b.agrupacion, 'es'); });
 
       if (!disponibles.length) {
-        custom.innerHTML =
-          '<div class="modal-dia-aviso">Se creará en <strong>' + escapeHtml(PLANTILLA_ESTADO.dia || '') + '</strong></div>' +
-          '<p class="modal-campo-ayuda">Todas las agrupaciones ya dadas de alta en Configuración agencias se están usando hoy en ' + escapeHtml(PLANTILLA_ESTADO.dia || 'este día') + ', o todavía no hay ninguna. Crea una agencia nueva desde "Configuración agencias" (botón "Nueva agencia") y luego vuelve aquí para añadirla como ruta.</p>';
+        queFalta = function () { return 'No hay agrupaciones'; };
+        custom.innerHTML = '<p class="modal-campo-ayuda">Todavía no hay ninguna agrupación. Crea una en «Configuración agencias» (botón «Nueva agencia») y vuelve aquí para añadirla como ruta.</p>';
         return;
       }
 
@@ -4786,34 +4898,37 @@ function anadirRutaPlantilla_() {
       };
 
       custom.innerHTML =
-        '<div class="modal-dia-aviso">Se creará en <strong>' + escapeHtml(PLANTILLA_ESTADO.dia || '') + '</strong></div>' +
         '<div class="modal-campo">' +
-          '<label for="modal-ruta-agrupacion">Agrupación</label>' +
-          '<select id="modal-ruta-agrupacion">' +
-            '<option value="">Selecciona…</option>' +
-            disponibles.map(function (it) {
-              const ya = salidasHoy[claveAgrupacionJs_(it.agrupacion)];
-              return '<option value="' + escapeAttr(it.agrupacion) + '">' + escapeHtml(it.agrupacion) +
-                (ya ? ' — ya está este día (' + escapeHtml(ubicacionesDe(ya)) + ')' : '') + '</option>';
-            }).join('') +
-          '</select>' +
-          '<span class="modal-campo-ayuda">¿No está en la lista? Créala primero en "Configuración agencias" (botón "Nueva agencia").</span>' +
+          '<label for="modal-ruta-buscar">Agrupación</label>' +
+          '<div id="modal-ruta-elegir">' +
+            '<input type="text" id="modal-ruta-buscar" placeholder="Buscar agrupación…" autocomplete="off">' +
+            '<div class="ruta-nueva-lista" id="modal-ruta-lista"></div>' +
+            '<span class="modal-campo-ayuda">¿No está? Créala primero en «Configuración agencias».</span>' +
+          '</div>' +
+          '<div class="ruta-nueva-elegida" id="modal-ruta-elegida" hidden><b></b><button type="button" class="modal-link-btn">Cambiar</button></div>' +
         '</div>' +
         '<div class="modal-otra-salida-aviso" id="modal-otra-salida-aviso" style="display:none;"></div>' +
-        '<div class="modal-ruta-ubic-hora">' +
-          '<div class="modal-campo">' +
-            '<label for="modal-ruta-ubicacion">Ubicación de carga</label>' +
-            '<select id="modal-ruta-ubicacion">' +
-              '<option value="">Selecciona…</option>' +
-              // Mismas naves que el lápiz de la agrupación (UBICACIONES_CARGA_).
-              UBICACIONES_CARGA_.map(function (n) {
-                return '<option value="' + escapeAttr(n) + '">' + escapeHtml(n) + '</option>';
-              }).join('') +
-            '</select>' +
+        '<div class="modal-campo">' +
+          '<label>Ubicación de carga</label>' +
+          '<div class="ruta-nueva-naves" id="modal-ruta-naves">' +
+            // Mismas naves que el lápiz de la agrupación (UBICACIONES_CARGA_).
+            UBICACIONES_CARGA_.map(function (n) {
+              return '<button type="button" class="modal-limite-pill" data-nave="' + escapeAttr(n) + '">' + escapeHtml(n) + '</button>';
+            }).join('') +
           '</div>' +
-          '<div class="modal-campo">' +
-            '<label for="modal-ruta-hora">Hora de carga</label>' +
-            '<input type="time" id="modal-ruta-hora">' +
+        '</div>' +
+        '<div class="modal-campo">' +
+          '<label>Hora de carga</label>' +
+          '<div class="ruta-nueva-hora">' +
+            '<div class="ruta-nueva-tipo-hora">' +
+              '<button type="button" class="modal-limite-pill activa" data-tipo-hora="fija">Una hora</button>' +
+              '<button type="button" class="modal-limite-pill" data-tipo-hora="franja">Intervalo</button>' +
+            '</div>' +
+            '<div class="modal-horas">' +
+              '<input type="time" id="modal-ruta-hora" aria-label="Hora de carga">' +
+              '<span class="modal-horas-sep" data-solo-franja hidden>hasta</span>' +
+              '<input type="time" id="modal-ruta-hora-hasta" aria-label="Hasta qué hora carga" data-solo-franja hidden>' +
+            '</div>' +
           '</div>' +
         '</div>' +
         '<div class="modal-campo" id="modal-otra-salida-tiendas-campo" style="display:none;">' +
@@ -4821,134 +4936,180 @@ function anadirRutaPlantilla_() {
           '<div class="modal-plantilla-lista-tiendas modal-otra-salida-lista" id="modal-otra-salida-tiendas"></div>' +
           '<span class="modal-campo-ayuda">También puedes crearla vacía y luego pasar las tiendas con «Mover» o arrastrándolas.</span>' +
         '</div>' +
-        '<div class="modal-otra-salida-resumen" id="modal-otra-salida-resumen" style="display:none;"></div>';
+        '<div class="ruta-nueva-resumen" id="modal-ruta-resumen"></div>';
 
-      const selectAgrupacion = document.getElementById('modal-ruta-agrupacion');
-      const inputUbicacion = document.getElementById('modal-ruta-ubicacion');
+      const inputBuscar = document.getElementById('modal-ruta-buscar');
+      const listaAgr = document.getElementById('modal-ruta-lista');
       const inputHora = document.getElementById('modal-ruta-hora');
-      const btnConfirmar = document.getElementById('modal-confirm-btn');
+      const inputHasta = document.getElementById('modal-ruta-hora-hasta');
+      let agrupacion = '';
+      let ubicacion = '';
+      let franja = false;
       let tiendasSel = [];
 
-      // El campo de hora da "08:00"; se guarda como "8:00", igual que el
-      // resto de rutas ya existentes (p.ej. "GAITE 8:00").
-      const nombreCompletoActual = function () {
-        const hora = inputHora.value.trim().replace(/^0(\d:)/, '$1');
-        if (!selectAgrupacion.value || !inputUbicacion.value.trim() || !hora) return '';
-        return selectAgrupacion.value + ' (' + inputUbicacion.value.trim() + ' ' + hora + ')';
+      const salidasYa = function () { return agrupacion ? (salidasHoy[claveAgrupacionJs_(agrupacion)] || null) : null; };
+      const naveUsada = function (n) {
+        const ya = salidasYa();
+        return !esEspecial && !!ya && ya.some(function (s) { return ubicacionSinHoraRuta_(s.nombre) === n.toUpperCase(); });
+      };
+      // "NOMBRE (UBICACION 8:00)" o, con intervalo, "NOMBRE (UBICACION 8:00 - 10:00)".
+      const nombreCompleto = function () {
+        return agrupacion + ' (' + ubicacion + ' ' + horaSinCero_(inputHora.value) + (franja ? ' - ' + horaSinCero_(inputHasta.value) : '') + ')';
       };
 
-      // Pinta el aviso, la lista de tiendas y el resumen de "otra salida".
-      function pintarOtraSalida() {
-        const ya = salidasHoy[claveAgrupacionJs_(selectAgrupacion.value)] || null;
-        const aviso = document.getElementById('modal-otra-salida-aviso');
-        const campoTiendas = document.getElementById('modal-otra-salida-tiendas-campo');
-        const resumen = document.getElementById('modal-otra-salida-resumen');
-        document.getElementById('modal-box').classList.toggle('medio', !!ya);
-        btnConfirmar.textContent = ya ? 'Crear salida' : 'Guardar';
-        if (!ya) {
-          Array.prototype.forEach.call(inputUbicacion.options, function (op) { op.disabled = false; });
-          aviso.style.display = 'none';
-          campoTiendas.style.display = 'none';
-          resumen.style.display = 'none';
-          tiendasSel = [];
-          return;
-        }
-        const nombresYa = ya.map(function (s) { return s.nombre; });
-        aviso.style.display = '';
-        if (esEspecial) {
-          aviso.innerHTML = 'Ese día ya sale <b>' + escapeHtml(nombresYa.join(' y ')) + '</b>. Se creará <b>otra salida</b> de la misma agencia, solo para este conteo especial: tiene que cargar en <b>otra ubicación o a otra hora</b>.';
-        } else {
-          const usadas = ya.map(function (s) { return ubicacionSinHoraRuta_(s.nombre); }).filter(Boolean);
-          aviso.innerHTML = 'Ese día ya sale <b>' + escapeHtml(nombresYa.join(' y ')) + '</b>. Se creará <b>otra salida</b> de la misma agencia todos los ' +
-            escapeHtml(PLANTILLA_ESTADO.dia || '') + ': tiene que cargar en <b>otra ubicación</b>' +
-            (usadas.length ? ' (no en ' + escapeHtml(usadas.join(' ni ')) + ')' : '') + '. Las tiendas no se duplican: las que marques pasan a la nueva.';
-        }
-        // En un día normal no se puede elegir una ubicación que ya usa esa agencia.
-        Array.prototype.forEach.call(inputUbicacion.options, function (op) {
-          if (!op.value) return;
-          op.disabled = !esEspecial && ya.some(function (s) { return ubicacionSinHoraRuta_(s.nombre) === op.value.toUpperCase(); });
-        });
-        if (inputUbicacion.selectedOptions[0] && inputUbicacion.selectedOptions[0].disabled) inputUbicacion.value = '';
+      // Qué falta (o está mal) para poder guardar; '' si está todo.
+      queFalta = function () {
+        const faltan = [];
+        if (!agrupacion) faltan.push('la agrupación');
+        if (!ubicacion) faltan.push('la ubicación');
+        if (!inputHora.value) faltan.push(franja ? 'desde qué hora' : 'la hora');
+        if (franja && !inputHasta.value) faltan.push('hasta qué hora');
+        if (faltan.length) return 'Falta ' + (faltan.length > 1 ? faltan.slice(0, -1).join(', ') + ' y ' : '') + faltan[faltan.length - 1];
+        if (franja && inputHora.value === inputHasta.value) return 'El intervalo empieza y acaba a la misma hora';
+        const nombre = nombreCompleto();
+        if ((salidasYa() || []).some(function (s) { return s.nombre === nombre; })) return 'Ya hay una «' + nombre + '» este día: cambia la ubicación o la hora';
+        return '';
+      };
 
-        // Tiendas de las salidas que ya hay (si hay varias, con su ubicación al lado).
-        const tiendas = [];
-        ya.forEach(function (s) {
-          (s.tiendas || []).forEach(function (t) { tiendas.push({ nombre: t.nombre, de: s.nombre }); });
+      function pintarAgrupaciones() {
+        const f = inputBuscar.value.trim().toUpperCase();
+        const items = disponibles.filter(function (it) { return it.agrupacion.toUpperCase().indexOf(f) !== -1; });
+        listaAgr.innerHTML = items.map(function (it) {
+          const ya = salidasHoy[claveAgrupacionJs_(it.agrupacion)];
+          return '<button type="button" data-agr="' + escapeAttr(it.agrupacion) + '"><span>' + escapeHtml(it.agrupacion) + '</span>' +
+            (ya ? '<em title="Ya sale este día: se creará otra salida">ya sale · ' + escapeHtml(ubicacionesDe(ya)) + '</em>' : '') + '</button>';
+        }).join('') || '<div class="ruta-nueva-vacio">Ninguna agrupación con ese nombre.</div>';
+        listaAgr.querySelectorAll('[data-agr]').forEach(function (b) {
+          b.onclick = function () { elegirAgrupacion(b.getAttribute('data-agr')); };
         });
-        tiendasSel = tiendasSel.filter(function (n) { return tiendas.some(function (t) { return t.nombre === n; }); });
-        campoTiendas.style.display = tiendas.length ? '' : 'none';
-        document.getElementById('modal-otra-salida-tiendas-label').innerHTML = 'Tiendas que pasan a la nueva salida ' +
-          '<span class="modal-otra-salida-de">(salen de ' + escapeHtml(nombresYa.join(' / ')) + ')</span>';
-        const lista = document.getElementById('modal-otra-salida-tiendas');
-        lista.innerHTML = tiendas.map(function (t) {
-          const marcada = tiendasSel.indexOf(t.nombre) !== -1;
-          return '<button type="button" class="modal-plantilla-tienda-item' + (marcada ? ' activa' : '') + '" data-tienda="' + escapeAttr(t.nombre) + '">' +
-            '<span class="modal-plantilla-tienda-check">' + (marcada ? '✓' : '') + '</span>' +
-            '<span>' + escapeHtml(t.nombre) + '</span>' +
-            (ya.length > 1 ? '<span class="modal-plantilla-tienda-badge en-otra">' + escapeHtml(parsearNombreAgrupacion(t.de).ubicacion || '') + '</span>' : '') +
-          '</button>';
-        }).join('');
-        lista.querySelectorAll('[data-tienda]').forEach(function (btn) {
-          btn.onclick = function () {
-            const n = btn.getAttribute('data-tienda');
-            const i = tiendasSel.indexOf(n);
-            if (i === -1) tiendasSel.push(n); else tiendasSel.splice(i, 1);
-            pintarOtraSalida();
-          };
-        });
-
-        // Resumen: cuántas tiendas le quedan a cada salida.
-        const nuevo = nombreCompletoActual() || (selectAgrupacion.value + ' (nueva salida)');
-        resumen.style.display = '';
-        resumen.innerHTML = 'Quedará: ' + ya.map(function (s) {
-          const quedan = (s.tiendas || []).filter(function (t) { return tiendasSel.indexOf(t.nombre) === -1; }).length;
-          return '<b>' + escapeHtml(s.nombre) + '</b> · ' + quedan + (quedan === 1 ? ' tienda' : ' tiendas');
-        }).join(' &nbsp;|&nbsp; ') + ' &nbsp;|&nbsp; <b>' + escapeHtml(nuevo) + '</b> · ' + tiendasSel.length + (tiendasSel.length === 1 ? ' tienda' : ' tiendas');
+      }
+      function elegirAgrupacion(nombre) {
+        agrupacion = nombre;
+        tiendasSel = [];
+        if (ubicacion && naveUsada(ubicacion)) ubicacion = '';
+        document.getElementById('modal-ruta-elegir').hidden = !!nombre;
+        document.getElementById('modal-ruta-elegida').hidden = !nombre;
+        document.querySelector('#modal-ruta-elegida b').textContent = nombre;
+        pintar();
+        if (!nombre) { inputBuscar.value = ''; pintarAgrupaciones(); inputBuscar.focus(); }
       }
 
-      selectAgrupacion.onchange = pintarOtraSalida;
-      inputUbicacion.onchange = pintarOtraSalida;
-      inputHora.oninput = pintarOtraSalida;
+      // Pinta naves, hora, el aviso y las tiendas de "otra salida" y el resumen.
+      function pintar() {
+        const ya = salidasYa();
+        custom.querySelectorAll('[data-nave]').forEach(function (b) {
+          const n = b.getAttribute('data-nave');
+          b.disabled = naveUsada(n);
+          b.title = b.disabled ? agrupacion + ' ya carga aquí este día' : '';
+          b.classList.toggle('activa', n === ubicacion);
+        });
+        custom.querySelectorAll('[data-tipo-hora]').forEach(function (b) { b.classList.toggle('activa', (b.getAttribute('data-tipo-hora') === 'franja') === franja); });
+        custom.querySelectorAll('[data-solo-franja]').forEach(function (e) { e.hidden = !franja; });
+
+        const aviso = document.getElementById('modal-otra-salida-aviso');
+        const campoTiendas = document.getElementById('modal-otra-salida-tiendas-campo');
+        aviso.style.display = ya ? '' : 'none';
+        campoTiendas.style.display = 'none';
+        if (ya) {
+          const nombresYa = ya.map(function (s) { return s.nombre; });
+          aviso.innerHTML = 'Ese día ya sale <b>' + escapeHtml(nombresYa.join(' y ')) + '</b>. Se creará <b>otra salida</b> de la misma agencia' +
+            (esEspecial
+              ? ', solo para este conteo especial: tiene que cargar en <b>otra ubicación o a otra hora</b>.'
+              : ' todos los ' + escapeHtml(dia) + ': tiene que cargar en <b>otra ubicación</b>. Las tiendas no se duplican: las que marques pasan a la nueva.');
+
+          // Tiendas de las salidas que ya hay (si hay varias, con su ubicación al lado).
+          const tiendas = [];
+          ya.forEach(function (s) {
+            (s.tiendas || []).forEach(function (t) { tiendas.push({ nombre: t.nombre, de: s.nombre }); });
+          });
+          campoTiendas.style.display = tiendas.length ? '' : 'none';
+          document.getElementById('modal-otra-salida-tiendas-label').innerHTML = 'Tiendas que pasan a la nueva salida ' +
+            '<span class="modal-otra-salida-de">(salen de ' + escapeHtml(nombresYa.join(' / ')) + ')</span>';
+          const lista = document.getElementById('modal-otra-salida-tiendas');
+          const scroll = lista.scrollTop;
+          lista.innerHTML = tiendas.map(function (t) {
+            const marcada = tiendasSel.indexOf(t.nombre) !== -1;
+            return '<button type="button" class="modal-plantilla-tienda-item' + (marcada ? ' activa' : '') + '" data-tienda="' + escapeAttr(t.nombre) + '">' +
+              '<span class="modal-plantilla-tienda-check">' + (marcada ? '✓' : '') + '</span>' +
+              '<span>' + escapeHtml(t.nombre) + '</span>' +
+              (ya.length > 1 ? '<span class="modal-plantilla-tienda-badge en-otra">' + escapeHtml(parsearNombreAgrupacion(t.de).ubicacion || '') + '</span>' : '') +
+            '</button>';
+          }).join('');
+          lista.scrollTop = scroll;
+          lista.querySelectorAll('[data-tienda]').forEach(function (btn) {
+            btn.onclick = function () {
+              const n = btn.getAttribute('data-tienda');
+              const i = tiendasSel.indexOf(n);
+              if (i === -1) tiendasSel.push(n); else tiendasSel.splice(i, 1);
+              pintar();
+            };
+          });
+        }
+
+        // Resumen: lo que falta o, si está todo, cómo quedará.
+        const falta = queFalta();
+        const resumen = document.getElementById('modal-ruta-resumen');
+        resumen.classList.toggle('lista', !falta);
+        const nTiendas = function (n) { return ' · ' + n + (n === 1 ? ' tienda' : ' tiendas'); };
+        resumen.innerHTML = falta ? escapeHtml(falta) + '.'
+          : ya
+            ? 'Quedará: ' + ya.map(function (s) {
+                return '<b>' + escapeHtml(s.nombre) + '</b>' + nTiendas((s.tiendas || []).filter(function (t) { return tiendasSel.indexOf(t.nombre) === -1; }).length);
+              }).join(' &nbsp;|&nbsp; ') + ' &nbsp;|&nbsp; <b>' + escapeHtml(nombreCompleto()) + '</b>' + nTiendas(tiendasSel.length)
+            : 'Se creará <b>' + escapeHtml(nombreCompleto()) + '</b> al final de la lista de rutas.';
+      }
+
+      inputBuscar.oninput = pintarAgrupaciones;
+      inputBuscar.onkeydown = function (e) {
+        const items = listaAgr.querySelectorAll('[data-agr]');
+        if (e.key === 'Enter' && items.length === 1) { e.preventDefault(); items[0].click(); }
+      };
+      document.querySelector('#modal-ruta-elegida button').onclick = function () { elegirAgrupacion(''); };
+      custom.querySelectorAll('[data-nave]').forEach(function (b) {
+        b.onclick = function () { ubicacion = b.getAttribute('data-nave'); pintar(); };
+      });
+      custom.querySelectorAll('[data-tipo-hora]').forEach(function (b) {
+        b.onclick = function () {
+          franja = b.getAttribute('data-tipo-hora') === 'franja';
+          pintar();
+          (franja && inputHora.value ? inputHasta : inputHora).focus();
+        };
+      });
+      [inputHora, inputHasta].forEach(function (i) { i.oninput = pintar; i.onchange = pintar; });
 
       btnConfirmar.disabled = false;
       btnConfirmar.onclick = function () {
-        const nombre = selectAgrupacion.value;
-        if (!nombre) { selectAgrupacion.focus(); return; }
-        if (!inputUbicacion.value.trim()) { inputUbicacion.focus(); return; }
-        if (!inputHora.value.trim()) { inputHora.focus(); return; }
-        const nombreCompleto = nombreCompletoActual();
-        const ya = salidasHoy[claveAgrupacionJs_(nombre)] || null;
-        if (ya && ya.some(function (s) { return s.nombre === nombreCompleto; })) {
-          mostrarToast('Ya hay una «' + nombreCompleto + '» este día: cambia la ubicación o la hora de carga', true);
-          inputHora.focus();
-          return;
-        }
-        if (ya && !esEspecial && ya.some(function (s) { return ubicacionSinHoraRuta_(s.nombre) === ubicacionSinHoraRuta_(nombreCompleto); })) {
-          mostrarToast('Ese día ya sale «' + nombre + '» desde ' + inputUbicacion.value.trim() + ': la otra salida tiene que cargar en otra ubicación', true);
-          inputUbicacion.focus();
-          return;
-        }
-        const pasar = ya ? tiendasSel.slice() : [];
-        cerrarModal();
+        if (queFalta()) return;
+        const otraSalida = !!salidasYa();
+        const pasar = tiendasSel.slice();
+        btnConfirmar.disabled = true;
+        btnConfirmar.textContent = 'Guardando…';
         // Inserta un bloque de filas nuevo -- el backend decide dónde queda,
         // así que hace falta volver a pedir la plantilla; modo "silencioso"
         // (sin loader ni salto de scroll).
-        llamarApi_('añadirRutaPlantilla', [PLANTILLA_ESTADO.dia, nombreCompleto, pasar])
+        llamarApi_('añadirRutaPlantilla', [dia, nombreCompleto(), pasar])
           .then(function () {
-            mostrarToast(ya
+            if (btnConfirmar.isConnected) cerrarModal();
+            mostrarToast(otraSalida
               ? 'Salida añadida' + (pasar.length ? ' con ' + pasar.length + (pasar.length === 1 ? ' tienda' : ' tiendas') : '')
               : 'Ruta añadida');
             cargarPlantilla_({ silencioso: true });
           })
-          .catch(mostrarErrorServidor);
+          .catch(function (err) {
+            // La ventana sigue abierta con todo puesto, para corregir o repetir.
+            btnConfirmar.disabled = false;
+            btnConfirmar.textContent = 'Guardar';
+            mostrarErrorServidor(err);
+          });
       };
-      setTimeout(function () { selectAgrupacion.focus(); }, 50);
+      pintarAgrupaciones();
+      pintar();
+      setTimeout(function () { inputBuscar.focus(); }, 50);
     })
     .catch(function (err) {
-      if (document.getElementById('modal-overlay').style.display === 'none') return;
-      custom.innerHTML =
-        '<div class="modal-dia-aviso">Se creará en <strong>' + escapeHtml(PLANTILLA_ESTADO.dia || '') + '</strong></div>' +
-        '<p class="modal-campo-ayuda">No se ha podido cargar la lista de agrupaciones.</p>';
+      if (!btnConfirmar.isConnected || document.getElementById('modal-overlay').style.display === 'none') return;
+      queFalta = function () { return 'No se ha podido cargar la lista de agrupaciones'; };
+      custom.innerHTML = '<p class="modal-campo-ayuda">No se ha podido cargar la lista de agrupaciones.</p>';
       mostrarErrorServidor(err);
     });
 }
@@ -5074,6 +5235,11 @@ function abrirModalDobleSalidaPlantilla_(row) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn" disabled>Guardar doble salida</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    titulo: 'Doble salida',
+    sup: 'Solo el ' + formatearFechaLarga(esp.fecha),
+    listo: function () { return !btnOk.disabled || 'Elige por qué agrupación sale también y sus naves'; }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
 
   const sel = document.getElementById('modal-doble-destino');
@@ -5622,6 +5788,11 @@ function abrirModalRutasDetalladas_() {
   const actions = document.getElementById('modal-actions');
   actions.innerHTML = '<button class="modal-confirm" id="modal-confirm-btn">Terminar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    titulo: 'Rutas detalladas',
+    sup: plNombreDia_(PLANTILLA_ESTADO.dia) + ' · ' + secciones.length + ' rutas',
+    soloCerrar: true
+  });
   custom.querySelectorAll('[data-rd-ruta]').forEach(function (b) {
     b.onclick = function () {
       abrirEditarRutaEncima_(b.getAttribute('data-rd-ruta'), function () {

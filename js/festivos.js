@@ -1220,6 +1220,12 @@ function editarNotaDesdeFestivos_(id, textoActual, agrupacionActual, fecha) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Guardar</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: fechaTxt,
+    listo: function () {
+      return area.value.trim().toUpperCase() !== (textoActual || '') || agrupacionElegida() !== (agrupacionActual || '') || 'No hay cambios que guardar';
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
   document.getElementById('modal-confirm-btn').onclick = function () {
     agrupacion = agrupacionElegida();
@@ -1356,6 +1362,15 @@ function editarTiendaPuntualDesdeFestivos_(it) {
   document.getElementById('modal-tp-gn-limite').oninput = function (e) { e.target.value = e.target.value.replace(/[^0-9]/g, ''); };
   document.getElementById('modal-tp-lim').oninput = function (e) { e.target.value = e.target.value.replace(/[^0-9.,]/g, ''); };
 
+  const firmaPuntual = firmaCampos_(custom);
+  ventanaConCabecera_({
+    sup: fechaCortaConDiaFestivos_(it.fecha),
+    listo: function () {
+      if (selGrupo.value === '__nuevo__' && (!document.getElementById('modal-tp-gn-texto').value.trim() ||
+          Number(document.getElementById('modal-tp-gn-limite').value) < 1)) return 'Pon el nombre y el límite de palets del grupo nuevo';
+      return firmaCampos_(custom) !== firmaPuntual || 'No hay cambios que guardar';
+    }
+  });
   const btn = document.getElementById('modal-confirm-btn');
   btn.onclick = function () {
     const grupo = selGrupo.value;
@@ -1422,6 +1437,11 @@ function moverAgrupacionPuntualDesdeFestivos_(fecha, agrupacion) {
     '<button class="modal-confirm" id="modal-confirm-btn">Mover</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
+  const posInicial = document.getElementById('modal-agrp-pos').value;
+  ventanaConCabecera_({
+    sup: fechaCortaConDiaFestivos_(fecha),
+    listo: function () { return document.getElementById('modal-agrp-pos').value !== posInicial || 'Elige otra posición'; }
+  });
   const btn = document.getElementById('modal-confirm-btn');
   btn.onclick = function () {
     btn.disabled = true;

@@ -974,6 +974,14 @@ function abrirModalNuevaTiendaConfig_() {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn">Crear tienda</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: 'Configuración tiendas',
+    listo: function () {
+      if (!inputNumero.value) return 'Escribe el número de tienda';
+      if (!inputNombre.value.trim()) return 'Escribe el nombre';
+      return !isNaN(Number(document.getElementById('modal-nueva-tienda-limite').value.trim())) || 'El límite tiene que ser un número';
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
 
   document.getElementById('modal-confirm-btn').onclick = function () {
@@ -1073,6 +1081,15 @@ function abrirModalRenombrarTiendaConfig_(claveActual) {
     '<button class="modal-cancel" id="modal-cancel-btn">Cancelar</button>' +
     '<button class="modal-confirm" id="modal-confirm-btn" disabled>Cambiar nombre</button>';
   document.getElementById('modal-overlay').style.display = 'flex';
+  ventanaConCabecera_({
+    sup: claveActual,
+    listo: function () {
+      const nom = inputNombre.value.trim().replace(/\s+/g, ' ').toUpperCase();
+      if (!inputNumero.value) return 'Escribe el número de tienda';
+      if (!nom) return 'Escribe el nombre';
+      return inputNumero.value.padStart(3, '0') + ' - ' + nom !== claveActual || 'No hay cambios que guardar';
+    }
+  });
   document.getElementById('modal-cancel-btn').onclick = cerrarModal;
 
   llamarApi_('aparicionesTiendaConfig', [claveActual])

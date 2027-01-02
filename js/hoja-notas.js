@@ -628,6 +628,11 @@ function hnModalNuevaEspecial_() {
       '</select></div>' +
       '<p class="modal-campo-ayuda" id="hn-e-ayuda"></p>' +
       '<div class="hn-modal-error" id="hn-e-error" style="display:none"></div>',
+    listo: function () {
+      const f = document.getElementById('hn-e-fecha').value;
+      return !f ? 'Elige la fecha' : f < hoyStr() ? 'Esa fecha ya ha pasado'
+        : (HN.especiales || []).some(function (e) { return e.fecha === f; }) ? 'Ya hay una hoja especial para esa fecha' : true;
+    },
     guardar: function (btn) {
       const fecha = inpFecha.value;
       if (!fecha) { error('Elige la fecha de la hoja especial.'); inpFecha.focus(); return; }
@@ -659,7 +664,12 @@ function hnModalNuevaEspecial_() {
     if (!aMano && HN_DIAS.some(function (d) { return d.id === sem; })) selBase.value = sem;
     ayuda();
   };
-  inpFecha.onchange = function () { errorEl.style.display = 'none'; ponerBase(); };
+  inpFecha.onchange = function () {
+    errorEl.style.display = 'none';
+    ponerBase();
+    if (inpFecha.value && inpFecha.value < hoyStr()) error('Esa fecha ya ha pasado.');
+    else if ((HN.especiales || []).some(function (e) { return e.fecha === inpFecha.value; })) error('Ya hay una hoja especial para esa fecha.');
+  };
   selBase.onchange = function () { aMano = true; ayuda(); };
   ponerBase();
   setTimeout(function () { inpFecha.focus(); }, 50);
@@ -1281,6 +1291,14 @@ function hnModalLinea_(seccionId, linea, numInicial) {
     };
   }
 
+  const firmaLinea = firmaCampos_(document.getElementById('modal-custom'));
+  ventanaConCabecera_({
+    sup: HN.nave + ' · ' + hnDiaLargo_(HN.dia),
+    listo: function () {
+      if (nueva) return tiendaElegida ? true : 'Elige la tienda de la lista';
+      return firmaCampos_(document.getElementById('modal-custom')) !== firmaLinea || 'No hay cambios que guardar';
+    }
+  });
   document.getElementById('modal-confirm-btn').onclick = function () {
     const btn = this;
     const seccionDestino = document.getElementById('hn-l-seccion').value;
@@ -1464,6 +1482,14 @@ function hnModalSeccion_(sec, despuesDe) {
     };
   }
 
+  const firmaSeccion = firmaCampos_(document.getElementById('modal-custom'));
+  ventanaConCabecera_({
+    sup: HN.nave + ' · ' + hnDiaLargo_(HN.dia),
+    listo: function () {
+      if (!document.getElementById('hn-s-nombre').value.trim()) return 'Escribe el nombre';
+      return nueva || firmaCampos_(document.getElementById('modal-custom')) !== firmaSeccion || 'No hay cambios que guardar';
+    }
+  });
   document.getElementById('modal-confirm-btn').onclick = function () {
     const btn = this;
     const nombre = document.getElementById('hn-s-nombre').value.trim();
@@ -1564,6 +1590,7 @@ function hnModalFestivos_() {
     '<div class="hn-subtitulo">Nuevo festivo</div>' +
     '<div id="hn-fe-nuevo">' + filaHtml({ etiqueta: '', fecha: '', dias: [hnDiaSemana_(HN.dia)] }) + '</div>';
   hnAbrirModal_('Festivos', cuerpo, '<button class="modal-cancel" id="modal-cancel-btn">Cerrar</button>', true);
+  ventanaConCabecera_({ sup: 'Hoja de notas', soloCerrar: true });
 
   const cont = document.getElementById('modal-custom');
   cont.querySelectorAll('.hn-fe-etq').forEach(hnInputMayus_);
