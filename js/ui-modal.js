@@ -281,7 +281,8 @@ function appPrompt(titulo, placeholder, onSubmit, mayusculas) {
   // teclea. Se desactiva explícitamente para prompts numéricos (p.ej.
   // "Número de palets a forzar"), donde no aplica.
   if (mayusculas === undefined) mayusculas = true;
-  document.getElementById('modal-box').classList.remove('ancho');
+  // Para escribir un texto, ancha; para un número (sin mayúsculas), pequeña.
+  document.getElementById('modal-box').classList.toggle('ancho', !!mayusculas);
   document.getElementById('modal-box').classList.remove('medio');
   document.getElementById('modal-box').classList.remove('usuario-form');
   document.getElementById('modal-title').style.display = '';
